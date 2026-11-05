@@ -1,0 +1,65 @@
+{
+  description = "chartta Flutter prototype: Android toolchain dev shell";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        # The Android SDK and its license are unfree; a flake does not inherit
+        # the user's nixpkgs config.
+        config.allowUnfree = true;
+        config.android_sdk.accept_license = true;
+      };
+
+      # Must match the defaults of the Flutter Gradle plugin (FlutterExtension.kt
+      # in the SDK), which android/app/build.gradle.kts uses as compileSdk and
+      # ndkVersion; AGP cannot install missing pieces into the Nix store.
+      platformVersion = "36";
+      buildToolsVersion = "36.0.0";
+      ndkVersion = "28.2.13676358";
+
+      androidComposition = pkgs.androidenv.composeAndroidPackages {
+        platformVersions = [ platformVersion ];
+        buildToolsVersions = [ buildToolsVersion ];
+        # platform-tools provides adb; "latest" is pinned by flake.lock.
+        platformToolsVersion = "latest";
+        cmdLineToolsVersion = "latest";
+        # Only system images care about ABIs; none are included.
+        includeSystemImages = false;
+        includeEmulator = false;
+        includeNDK = true;
+        inherit ndkVersion;
+        includeCmake = false;
+      };
+      androidSdk = androidComposition.androidsdk;
+      sdkRoot = "${androidSdk}/libexec/android-sdk";
+
+      # Drop the Linux-desktop and web engine artifacts; only Android is targeted.
+      flutter = pkgs.flutter.override {
+        supportedTargetFlutterPlatforms = [
+          "universal"
+          "android"
+        ];
+      };
+    in
+    {
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          flutter
+          androidSdk
+          pkgs.jdk17
+        ];
+
+        ANDROID_HOME = sdkRoot;
+        ANDROID_SDK_ROOT = sdkRoot;
+        JAVA_HOME = pkgs.jdk17.home;
+        # The aapt2 Gradle downloads from Maven is dynamically linked and cannot
+        # run on NixOS; point it at the Nix-patched one from build-tools.
+        GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2";
+      };
+    };
+}
