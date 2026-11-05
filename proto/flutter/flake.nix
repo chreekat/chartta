@@ -34,6 +34,20 @@
         includeNDK = true;
         inherit ndkVersion;
         includeCmake = false;
+        # Accept every license the SDK repository carries, not just the ones the
+        # included packages need: the store is read-only, so `sdkmanager --licenses`
+        # can never record an acceptance itself.
+        extraLicenses = [
+          "android-googletv-license"
+          "android-googlexr-license"
+          "android-sdk-arm-dbt-license"
+          "android-sdk-preview-license"
+          "google-gdk-license"
+          "intel-android-extra-license"
+          "intel-android-sysimage-license"
+          "microxr-sysimage-license"
+          "mips-android-sysimage-license"
+        ];
       };
       androidSdk = androidComposition.androidsdk;
       sdkRoot = "${androidSdk}/libexec/android-sdk";

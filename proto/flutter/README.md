@@ -137,11 +137,9 @@ commit this README is part of, with no phone attached.
   debug after a one-line edit to `lib/main.dart` 26.7 s; first release build
   5 min 23 s. Debug APK 168 MB (all ABIs, debug engine), release APK 45 MB
   (fat; `flutter build apk --split-per-abi` makes per-ABI ones, not measured).
-- **`flutter doctor` noise.** It reports "Some Android licenses not
-  accepted" even though the license files are in the SDK and builds succeed;
-  I did not chase it (my guess is that the check wants to write to the SDK).
-  It also flags the missing Linux desktop toolchain and Chrome: intentional,
-  the flake builds Flutter with Android artifacts only.
+- **`flutter doctor` noise.** It flags the missing Linux desktop toolchain
+  and Chrome: intentional, the flake builds Flutter with Android artifacts
+  only.
 - **`aapt2` override.** `GRADLE_OPTS` points Gradle at the Nix-patched
   `aapt2` from build-tools, the standard NixOS fix for the Maven one being
   dynamically linked against `/lib64/ld-linux-x86-64.so.2`. It was set from
