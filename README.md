@@ -18,6 +18,25 @@ source" to "see it on the phone".
 
 The phone is Android. iOS is not a target while the dev machine is Linux.
 
+Measured on this machine on 2026-11-05, without a phone, so nothing on the
+device side is verified yet. Each prototype's README says exactly what was.
+
+| | Cold toolchain (`nix develop`, first time) | Toolchain closure | Rebuild after a one-line edit | Phone needs |
+|---|---|---|---|---|
+| web | under a minute after nixpkgs is fetched | Node | instant, page reloads itself | a browser |
+| expo | 8 min (default shell); 52 min with the Android SDK shell | Node; SDK shell adds ~5 GiB | 85 ms to serve the new bundle | Expo Go from the Play Store |
+| flutter | 66 min, plus 14 min for the first Gradle run | 6.35 GiB | 27 s for a debug APK; hot reload untested | developer options, adb pairing |
+
+Expo and Flutter both hit the same NixOS wall: the Android SDK in the Nix
+store is read-only, and Gradle's reflex when a component is missing is to
+download it in place. Every missing piece is one failed build and one more
+line in `composeAndroidPackages`. The web prototype never meets Gradle until
+it is wrapped in Capacitor.
+
+Not prototyped: native Kotlin with Jetpack Compose (the baseline everything
+above abstracts over), and the Haskell options, Hatter and Miso Native, which
+are young enough that they went into someday/maybe instead.
+
 ## Phone setup shared by the prototypes
 
 Everything needs the phone and the laptop on the same network. Same Wi-Fi
