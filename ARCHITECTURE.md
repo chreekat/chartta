@@ -50,14 +50,24 @@ enforceable.
    Mercator natively; ETRS-TM35FIN appears only as a coordinate *display*
    format in the status row, and later as a grid overlay drawn on top.
 
-3. **MML open interface as the map source.** Raster topographic map
-   (`maastokartta`) over WMTS, and topographic-database vector tiles
-   (MVT 2.1) with MML's own Mapbox GL styles, both free with a personal
-   API key under MML's open data license **(verified: endpoints, key,
-   formats; the license page is the CC 4.0 one but its exact terms, and
-   any clause on caching tiles for offline use, are unread)**. Reading
-   those terms is a prerequisite for the AREAS feature, not for the
-   tracer bullets.
+3. **MML data, repackaged by us; the app never talks to MML.** MML's open
+   interface serves the raster topographic map (`maastokartta`) over WMTS
+   and topographic-database vector tiles (MVT 2.1) with MML's own Mapbox
+   GL styles, free under MML's open data license but behind a personal
+   API key **(verified: endpoints, key, formats)**. A personal key cannot
+   ship inside an app, and a proxy would put a server in the loop for
+   every tile. So a scheduled job of ours fetches each MML edition once,
+   from the open interface or from MML's bulk file download service
+   **(inferred: the file service exists and carries the raster map and
+   the topographic database)**, and writes one PMTiles archive per map
+   product onto static object storage. PMTiles is a single file read by
+   HTTP range requests, so AREAS fetches exactly the byte ranges of the
+   chosen area from a static host, with no server code and no key at all
+   **(inferred from the PMTiles spec)**. The personal key is used only by
+   that job and by developers. Prerequisite before the AREAS feature
+   ships: read the open interface terms and the CC 4.0 license page for
+   anything restricting bulk download or redistribution **(open; CC BY
+   itself permits redistribution with attribution)**.
 
 4. **Offline is the only path.** The map layer reads tiles from a local
    store, full stop. Filling that store is a separate, explicit activity:
@@ -171,7 +181,13 @@ engine that wins becomes `app/`; the other prototype is deleted.
   interval are the only ongoing costs. Track recording in TRIP mode is the
   one background activity and needs a foreground service on Android.
 - **Data volume.** Area downloads are the only large transfers and happen
-  only on the user's explicit action, with the size shown first.
+  only on the user's explicit action, with the size shown first. They
+  come from static storage with cheap or free egress, the one running
+  cost per user.
+- **Map edition refresh.** One out-of-process job per MML edition
+  rebuilds the archives and uploads them beside the old ones; the app
+  learns about a new edition from a small static index file. Old editions
+  stay until no supported app version reads them.
 - **Privacy.** Position never leaves the phone. No account, no telemetry.
 - **Testing.** Domain: unit and property tests. Modes: the layout function
   and transitions tested as data. Shell: widget tests for boxing and key
