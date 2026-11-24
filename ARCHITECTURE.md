@@ -115,8 +115,9 @@ our SQLite tile store.
   the zoom levels a trekker needs); labels rotate with the map in
   heading-up orientation; no feature picking (tapping a hut on the map
   knows nothing about the hut) without separate vector data.
-- Note: `flutter_map_tile_caching` is GPL-3.0 **(verified)**, which would
-  make the app GPL. The tile store is small enough to write; do that.
+- Note: `flutter_map_tile_caching` is GPL-3.0 **(verified)**, compatible
+  with the app's AGPL. Whether to use it or write the small tile store is
+  a question of fit, not license **(open)**.
 
 ### B. MapLibre Native via the `maplibre` Flutter package, MML vector tiles
 
@@ -138,8 +139,9 @@ point.
 
 Both tracer bullets implement the same slice, measured the same way:
 
-1. Show the MML map of one test area (proposal: Pallas-Yllästunturi,
-   roughly 60 by 60 km) with pan and pinch-zoom, rotation gesture dead.
+1. Show the MML map of the test area, Pallas-Yllästunturi national park
+   plus Olos, so the area reaches the author's front door, with pan and
+   pinch-zoom, rotation gesture dead.
 2. Download that area for offline use at the zoom levels a trekker needs,
    then run with the network off.
 3. A `N-UP`/`HDG-UP` soft key, boxed when active, that rotates the map.
@@ -162,10 +164,9 @@ engine that wins becomes `app/`; the other prototype is deleted.
 
 ## Cross-cutting
 
-- **License exposure.** MML attribution shown as DESIGN.md says. Every
-  dependency's license checked before it is added; GPL and AGPL are out
-  unless the app is to be GPL too, which is a product decision not yet
-  made.
+- **License exposure.** MML attribution shown as DESIGN.md says. The app
+  is AGPL-3.0, so GPL-3.0 and more permissive dependencies are fine; every
+  dependency's license is still checked before it is added.
 - **Battery.** Rendering from local tiles and reading GPS at a chosen
   interval are the only ongoing costs. Track recording in TRIP mode is the
   one background activity and needs a foreground service on Android.

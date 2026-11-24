@@ -38,6 +38,10 @@ hundred euros. The numbers are placeholders; the constraint they encode is
 real: per-user costs must stay near zero, so map data comes from open or
 flat-rate sources and the app runs without a server wherever possible.
 
+The code is free software under the AGPL. That is a fact about the code,
+not a selling point: the audience is trekkers, and the app is sold and
+described as a map, never as a free-software project.
+
 ## Principles
 
 These settle design arguments. When two designs both satisfy the vision,
