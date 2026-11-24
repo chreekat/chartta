@@ -138,60 +138,60 @@ class _MapPageState extends State<MapPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: Column(
+      // DESIGN.md: the map fills the display; status and soft keys sit over
+      // its edges.
+      child: Stack(
         children: [
-          _StatusRow(zoom: _zoom, picked: _picked, note: _note),
-          Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  child: MapLibreMap(
-                    options: MapOptions(
-                      style: _style,
-                      initCamera: initialCamera,
-                      // DESIGN.md: pan and scale-only pinch; orientation
-                      // and tilt are never a gesture.
-                      movements: const MapMovements(
-                        rotate: false,
-                        pitch: false,
-                      ),
-                      gestures: const MapGestures(
-                        doubleTap: false,
-                        doubleTapDrag: false,
-                        twoFingerDrag: false,
-                        secondaryDrag: false,
-                        scrollWheel: false,
-                      ),
-                    ),
-                    onMapCreated: (controller) => _map = controller,
-                    onClick: _pick,
-                    onCameraMove: (event) =>
-                        setState(() => _zoom = event.camera.zoom),
-                    onError: (event) =>
-                        setState(() => _note = 'ERR ${event.message}'),
-                  ),
+          Positioned.fill(
+            child: MapLibreMap(
+              options: MapOptions(
+                style: _style,
+                initCamera: initialCamera,
+                // DESIGN.md: pan and scale-only pinch; orientation and tilt
+                // are never a gesture.
+                movements: const MapMovements(rotate: false, pitch: false),
+                gestures: const MapGestures(
+                  doubleTap: false,
+                  doubleTapDrag: false,
+                  twoFingerDrag: false,
+                  secondaryDrag: false,
+                  scrollWheel: false,
                 ),
-                SizedBox(
-                  width: 104,
-                  child: Column(
-                    children: [
-                      SoftKey(
-                        label: 'N-UP',
-                        active: !_headingUp,
-                        onPressed: () => _setHeadingUp(false),
-                      ),
-                      SoftKey(
-                        label: 'HDG-UP',
-                        active: _headingUp,
-                        onPressed: () => _setHeadingUp(true),
-                      ),
-                      SoftKey(
-                        label: 'LOAD AREA',
-                        active: _offlineStyle != null,
-                        onPressed: _toggleArea,
-                      ),
-                    ],
-                  ),
+              ),
+              onMapCreated: (controller) => _map = controller,
+              onClick: _pick,
+              onCameraMove: (event) =>
+                  setState(() => _zoom = event.camera.zoom),
+              onError: (event) =>
+                  setState(() => _note = 'ERR ${event.message}'),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: _StatusRow(zoom: _zoom, picked: _picked, note: _note),
+          ),
+          Positioned(
+            right: 0,
+            top: 72,
+            width: 104,
+            child: Column(
+              children: [
+                SoftKey(
+                  label: 'N-UP',
+                  active: !_headingUp,
+                  onPressed: () => _setHeadingUp(false),
+                ),
+                SoftKey(
+                  label: 'HDG-UP',
+                  active: _headingUp,
+                  onPressed: () => _setHeadingUp(true),
+                ),
+                SoftKey(
+                  label: 'LOAD AREA',
+                  active: _offlineStyle != null,
+                  onPressed: _toggleArea,
                 ),
               ],
             ),
@@ -217,7 +217,8 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const style = TextStyle(fontFamily: 'monospace', fontSize: 13);
-    return Padding(
+    return Container(
+      color: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

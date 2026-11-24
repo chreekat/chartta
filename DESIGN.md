@@ -49,8 +49,8 @@ a thing on the map by tapping it.
     +----------------------------------+
 
 - The map fills the whole display. Status row, columns and mode row are
-  drawn over its edges, each label on its own opaque background; the map
-  shows between and around them.
+  drawn over its edges. Soft keys are bare text with no background, as
+  on the TSD; only the status row sits on an opaque strip.
 - The bottom row selects the mode. The current mode is boxed.
 - Left and right columns hold the mode's options. A column key is a
   toggle (boxed when on), a momentary action, or a selector that opens a

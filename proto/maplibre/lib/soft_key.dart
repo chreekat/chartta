@@ -43,7 +43,7 @@ class _SoftKeyState extends State<SoftKey> {
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
-          color: filled ? foreground : null,
+          color: filled ? foreground : Colors.transparent,
           border: widget.active
               ? Border.all(color: foreground, width: 2)
               : null,
