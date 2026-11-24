@@ -210,9 +210,16 @@ the live MML style but then needs the key on the phone.
 
 ## Rough edges
 
-- **Nothing device-verified.** Rendering, gestures, feature picking, the
-  MBTiles source and the glyph paths are all argued from documentation and
-  source, not observed.
+- **Fresh maps render at logical size.** On a Pixel 9 Pro XL (dpr 2.25)
+  the map first draws in the bottom-left 1/2.25 of its area; any resize
+  fixes it, so `main.dart` forces one right after creation. The plugin
+  follows the C API's contract (attach at logical size, the session renders
+  at the map's scale factor), so the fault looks like the library's attach
+  path. Not reported upstream yet; not in the issue tracker as of
+  2026-11-24.
+- **Feature picking, the MBTiles source and the glyph paths** are argued
+  from documentation and source, not yet observed on a device; rendering
+  and gestures are.
 - **Build-time downloads outside Nix.** `maplibre_native_ffi` ships a Dart
   build hook that downloads the prebuilt `libmaplibre-native-c.so` per ABI
   from GitHub releases (sha256-pinned in the package, ~tens of MB per ABI)
