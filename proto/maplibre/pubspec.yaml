@@ -1,0 +1,25 @@
+name: chartta_tb_maplibre
+description: "chartta prototype: MapLibre Native rendering MML vector tiles, offline from an MBTiles file."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  maplibre: ^0.4.0
+  path: ^1.9.1
+  path_provider: ^2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/mml/backgroundmap.json
