@@ -37,17 +37,20 @@ a thing on the map by tapping it.
 
     +----------------------------------+
     | status: coords   scale   heading |   one status row, read-only
-    +----+------------------------+----+
+    |----+                        +----|
     | L1 |                        | R1 |
     | L2 |                        | R2 |
     | L3 |          map           | R3 |   left and right columns:
     | L4 |                        | R4 |   mode-specific soft keys
     | L5 |                        | R5 |
     | L6 |                        | R6 |
-    +----+------------------------+----+
+    |----+------------------------+----|
     | MAP  | PLAN  | TRIP  | AREAS | ..|   bottom row: modes (pages)
     +----------------------------------+
 
+- The map fills the whole display. Status row, columns and mode row are
+  drawn over its edges, each label on its own opaque background; the map
+  shows between and around them.
 - The bottom row selects the mode. The current mode is boxed.
 - Left and right columns hold the mode's options. A column key is a
   toggle (boxed when on), a momentary action, or a selector that opens a
