@@ -2,13 +2,13 @@
 
 A living document and, for now, a proposal. It commits early to the
 decisions that ripple widely, names the ones still open, and says which
-tracer bullet settles each. When code and this document disagree, fix
+prototype settles each. When code and this document disagree, fix
 whichever is wrong. [VISION.md](VISION.md) has the goals; [DESIGN.md](DESIGN.md)
 the UI language.
 
 Claims are tagged **(verified)** when checked against documentation or a
 build on 2026-11-24, **(inferred)** when they follow from how the pieces
-are known to work, and **(open)** when a tracer bullet has to decide.
+are known to work, and **(open)** when a prototype has to decide.
 
 ## Problem
 
@@ -110,7 +110,7 @@ enforceable.
 ## The open decision: map engine
 
 Two candidates. This is the one choice that reshapes everything above it,
-so it gets tracer bullets before anything else is built.
+so it gets throwaway prototypes before anything else is built.
 
 ### A. `flutter_map` with MML raster tiles
 
@@ -147,7 +147,7 @@ point.
 
 ### What decides it
 
-Both tracer bullets implement the same slice, measured the same way:
+Both prototypes implement the same slice, measured the same way:
 
 1. Show the MML map of the test area, Pallas-Yllästunturi national park
    plus Olos, so the area reaches the author's front door, with pan and
@@ -159,12 +159,14 @@ Both tracer bullets implement the same slice, measured the same way:
 
 Measured: bytes on disk for the area; frames dropped while panning on
 the real phone; cold start; whether 1 and 3 could be made exactly as
-DESIGN.md specifies; how much native code ended up in the tree. The
-engine that wins becomes `app/`; the other prototype is deleted.
+DESIGN.md specifies; how much native code ended up in the tree. Both are
+prototypes, not tracer bullets: neither is kept. The winner's lessons
+become the first tracer bullet in `app/`, written fresh; both prototype
+directories are deleted.
 
 ## Repository layout after the decision
 
-    app/                 the Flutter app (the winning prototype, moved)
+    app/                 the Flutter app
       lib/domain/        pure Dart, no Flutter imports
       lib/map/           the engine behind the map widget, tile store
       lib/modes/         Mode sum type, soft-key layout, transitions
