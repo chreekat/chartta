@@ -1,14 +1,13 @@
 # Chartta: architecture
 
-A living document and, for now, a proposal. It commits early to the
-decisions that ripple widely, names the ones still open, and says which
-prototype settles each. When code and this document disagree, fix
+A living document. It commits early to the decisions that ripple widely
+and names what is still open. When code and this document disagree, fix
 whichever is wrong. [VISION.md](VISION.md) has the goals; [DESIGN.md](DESIGN.md)
 the UI language.
 
-Claims are tagged **(verified)** when checked against documentation or a
-build on 2026-11-24, **(inferred)** when they follow from how the pieces
-are known to work, and **(open)** when a prototype has to decide.
+Claims are tagged **(verified)** when checked against documentation, a
+build or the phone, **(inferred)** when they follow from how the pieces
+are known to work, and **(open)** when still to be settled.
 
 ## Problem
 
@@ -69,6 +68,16 @@ enforceable.
    anything restricting bulk download or redistribution **(open; CC BY
    itself permits redistribution with attribution)**.
 
+   The map products, in order. First the raster `maastokartta` as MML
+   renders it: the official symbology with no style work. Then vector
+   tiles built by our pipeline from the Maastotietokanta, MML's open
+   topographic database, with a style that reads like the `maastokartta`.
+   MML's own vector tileset is not that product: MML documents it as
+   carrying less content than even the raster background map **(verified
+   2026-11-24, MML's vector tile page)**, and the maplibre prototype
+   showed the gap on the phone. The pipeline is therefore a component in
+   its own right, and where new regions plug in later (VISION.md).
+
 4. **Offline is the only path.** The map layer reads tiles from a local
    store, full stop. Filling that store is a separate, explicit activity:
    the AREAS mode downloads a bounding box over a zoom range, and the
@@ -107,64 +116,28 @@ enforceable.
    single logger; nothing in domain code. Crash reporting is a later,
    explicit, opt-in addition.
 
-## The open decision: map engine
+10. **MapLibre Native via the `maplibre` Flutter package.** The map
+    products end in vector tiles of our own, and MapLibre is the one
+    candidate that draws them; it draws the raster `maastokartta` today,
+    so starting raster costs nothing. Decided from two throwaway
+    prototypes, `proto/flutter-map` (pure-Dart raster) and
+    `proto/maplibre` (MapLibre, vector), both run on the phone; the
+    measurements are in the README's comparison table. What they showed:
+    the better-looking map was the product, not the engine (the raster
+    prototype drew the `maastokartta`, the vector one MML's lighter
+    tileset); MapLibre's gestures can be cut down to pan and scale-only
+    pinch as DESIGN.md asks **(inferred from the plugin's API; the phone
+    runs raised no gesture complaint)**; feature picking is a plugin
+    call there **(not yet seen on the phone)** and impossible with
+    raster. The cost is a native
+    library downloaded at build time, outside Nix and hot reload.
+    **(open)** before the tracer bullet: `maplibre` 0.4.0 draws a freshly
+    attached Android map at logical size, 1/dpr of its area; the
+    prototype's forced resize is not yet reliable on a cold start, so a
+    dependable fix is needed, in our code, as a plugin patch through
+    `dependency_overrides`, or upstream.
 
-Two candidates. This is the one choice that reshapes everything above it,
-so it gets throwaway prototypes before anything else is built.
-
-### A. `flutter_map` with MML raster tiles
-
-Pure Dart rendering of raster tiles. A custom `TileProvider` reads from
-our SQLite tile store.
-
-- For: the UI owns gestures completely (`InteractionOptions` lets rotation
-  be disabled outright **(verified in its API docs)**); one language, hot
-  reload covers the map; the official MML raster look with zero style
-  work; widget tests can drive the map.
-- Against: raster tiles are large offline (**open**: megabytes per area at
-  the zoom levels a trekker needs); labels rotate with the map in
-  heading-up orientation; no feature picking (tapping a hut on the map
-  knows nothing about the hut) without separate vector data.
-- Note: `flutter_map_tile_caching` is GPL-3.0 **(verified)**, compatible
-  with the app's AGPL. Whether to use it or write the small tile store is
-  a question of fit, not license **(open)**.
-
-### B. MapLibre Native via the `maplibre` Flutter package, MML vector tiles
-
-GPU vector rendering in a platform view, MML's style JSON as a starting
-point.
-
-- For: small offline areas (vector tiles compress well; **open** by how
-  much against raster for the same area); upright labels in any
-  orientation; built-in offline region download; feature picking for
-  free; hillshade and contour styling possible later.
-- Against: a native plugin, so part of the stack is Kotlin/C++ and
-  outside hot reload; gesture control is whatever the plugin exposes
-  (**open**: can rotation be disabled, and does disabling it also kill
-  the two-finger tilt?); the MML style would need tuning to read like
-  the raster map; one more layer of version coupling (plugin, MapLibre
-  Native, NDK).
-
-### What decides it
-
-Both prototypes implement the same slice, measured the same way:
-
-1. Show the MML map of the test area, Pallas-Yllästunturi national park
-   plus Olos, so the area reaches the author's front door, with pan and
-   pinch-zoom, rotation gesture dead.
-2. Download that area for offline use at the zoom levels a trekker needs,
-   then run with the network off.
-3. A `N-UP`/`HDG-UP` soft key, boxed when active, that rotates the map.
-4. A tap on a hut reports what was tapped, if the engine can.
-
-Measured: bytes on disk for the area; frames dropped while panning on
-the real phone; cold start; whether 1 and 3 could be made exactly as
-DESIGN.md specifies; how much native code ended up in the tree. Both are
-prototypes, not tracer bullets: neither is kept. The winner's lessons
-become the first tracer bullet in `app/`, written fresh; both prototype
-directories are deleted.
-
-## Repository layout after the decision
+## Repository layout
 
     app/                 the Flutter app
       lib/domain/        pure Dart, no Flutter imports
@@ -172,6 +145,7 @@ directories are deleted.
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/ui/            the TSD shell: status row, columns, mode row
       test/
+    pipeline/            turns official map data into the PMTiles the app reads
     proto/               deleted once app/ exists
 
 ## Cross-cutting

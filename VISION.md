@@ -25,10 +25,22 @@ the screen, a battery that must last days.
 - Not a fitness tracker, a social feed, or a route marketplace.
 - Not a turn-by-turn navigator. It shows where you are on a map you can
   read; it does not talk.
-- Not global. Finland first, with the data quality that focus buys. Other
-  Nordic countries only once Finland is done.
+- Not global. Finland first, with the data quality that focus buys.
+  Norway, Sweden and Switzerland follow, each only when its data is as good.
 - Not free, and not ad-funded. No analytics beyond crash reports, no data
   harvesting, no account required to use the map.
+
+## Later
+
+Decided direction, not current work:
+
+- The map comes from a data pipeline of our own that turns official
+  topographic data into what the app consumes. Finland's starts from the
+  National Land Survey's raster map and grows into our own vector tiles
+  from its topographic database. Each new region is a new source in that
+  pipeline: Norway and Sweden, then Switzerland.
+- Cycling, once trekking is solid. Its defining feature is route planning
+  on algorithms of our own; details when we get there.
 
 ## Business shape
 

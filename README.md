@@ -7,13 +7,15 @@ guide trainees. Nothing of that exists yet.
 how it looks and handles, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
 built.
 
-## Status: Flutter chosen, map engine being decided
+## Status: Flutter and MapLibre chosen, tracer bullet next
 
-Flutter won the framework bake-off below. The map engine is the open
-decision in ARCHITECTURE.md; `proto/flutter-map` and `proto/maplibre` are
-the two throwaway prototypes that settle it, built to the same spec and
-measured on the laptop on 2026-11-24. Neither has run on a phone yet; that
-judgement decides.
+Flutter won the framework bake-off below. MapLibre won the engine
+comparison below, decided on 2026-11-24 after both prototypes ran on the
+phone: the map will start as MML's raster `maastokartta` and grow into
+vector tiles built by our own pipeline, which only MapLibre draws
+(ARCHITECTURE.md, decisions 3 and 10). One blocker before the tracer
+bullet: the maplibre plugin's Android sizing bug, see
+`proto/maplibre/README.md`.
 
 | | `proto/flutter-map`: raster `maastokartta` | `proto/maplibre`: MML vector tiles |
 |---|---|---|
