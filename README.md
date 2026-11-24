@@ -7,10 +7,25 @@ guide trainees. Nothing of that exists yet.
 how it looks and handles, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
 built.
 
-## Status: Flutter chosen, map engine next
+## Status: Flutter chosen, map engine being decided
 
-Flutter won the framework bake-off below; the next decision, which map
-engine, is laid out in ARCHITECTURE.md.
+Flutter won the framework bake-off below. The map engine is the open
+decision in ARCHITECTURE.md; `proto/flutter-map` and `proto/maplibre` are
+the two throwaway prototypes that settle it, built to the same spec and
+measured on the laptop on 2026-11-24. Neither has run on a phone yet; that
+judgement decides.
+
+| | `proto/flutter-map`: raster `maastokartta` | `proto/maplibre`: MML vector tiles |
+|---|---|---|
+| Test area on disk | 331 MB for zoom 8 to 15 (8 to 14: 113 MB); zoom 16 would add ~830 MB | 75 MB for zoom 8 to 14, the source's maximum, plus 1.5 MB glyphs |
+| Map look | the printed map, as is | MML's style for its topographic database; contours from zoom 11 |
+| Rotation gesture off, pinch kept | yes, pure Dart; pinch zoom anchors to the pinch point only with two-finger pan also on | yes, gestures recognised in Dart |
+| Labels when rotated | rotate with the map | point labels stay upright |
+| Tap to identify a hut | impossible | yes |
+| Native code in the tree | none; one plugin pulls in a C build for one directory lookup | MapLibre Native, downloaded prebuilt at build time from GitHub, outside Nix |
+| Incremental debug build | 1.5 min under load, against 27 s for a bare app | 4 min |
+| Release APK | 50 MB | 75 MB |
+| Dependency risk | flutter_map 8, mature | `maplibre` 0.4, API rewritten days before |
 
 `proto/` holds the same toy app built three ways: a fake topo map and one
 button that shows or hides a "you are here" marker. Each prototype is a
