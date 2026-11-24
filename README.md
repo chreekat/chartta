@@ -49,13 +49,14 @@ are young enough that they went into someday/maybe instead.
 Everything needs the phone and the laptop on the same network. Same Wi-Fi
 works; Tailscale on both works from anywhere (laptop: `100.68.0.118`).
 
-Anything that pushes an APK over `adb` (Flutter, and a future Capacitor or
-native build) also needs one of:
+Anything that pushes an APK over `adb` needs the laptop set up once
+(`nixos/mods/android-dev.nix` in the dotfiles does all of it) and then one
+of:
 
 - **Wireless debugging** (Android 11+): Settings, Developer options, Wireless
-  debugging, "Pair device with pairing code", then on the laptop
-  `adb pair <phone-ip>:<pair-port>` and `adb connect <phone-ip>:<port>`. No
-  udev rules needed.
-- **USB debugging**: NixOS needs `programs.adb.enable = true;` and the user in
-  the `adbusers` group, or adb reports "no permissions". Neither is in place on
-  this machine yet.
+  debugging. Pair once with "Pair device with pairing code" and
+  `adb pair <ip>:<pairing-port>`. After that, whenever wireless debugging is
+  on and the phone is on the same Wi-Fi, adb finds it by itself and
+  `flutter devices` lists it. Over Tailscale there is no discovery: read the
+  address on that screen and `adb connect <ip>:<port>` each time.
+- **USB debugging**: plug in, accept the prompt on the phone.
