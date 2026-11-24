@@ -1,2 +1,4 @@
 .direnv/
 result
+# MML API key, personal; see ARCHITECTURE.md
+.maanmittauslaitos
