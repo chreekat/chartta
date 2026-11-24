@@ -76,6 +76,9 @@ With `flutter run` attached, edit `lib/main.dart` and press:
 - `R`: hot restart (resets state),
 - `q`: quit.
 
+`./run-hot.sh` in place of `flutter run` hot reloads on every save under
+`lib/` instead; the keys still work.
+
 `flutter run` picks the only connected device automatically; with several,
 `flutter run -d <id>` using an id from `flutter devices`.
 

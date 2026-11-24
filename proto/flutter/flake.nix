@@ -66,6 +66,8 @@
           flutter
           androidSdk
           pkgs.jdk17
+          # For run-hot.sh
+          pkgs.watchexec
         ];
 
         ANDROID_HOME = sdkRoot;
