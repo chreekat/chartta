@@ -3,7 +3,14 @@
 A trip planning app for multi-day hiking. First target: a class of wilderness
 guide trainees. Nothing of that exists yet.
 
-## Status: picking an architecture
+[VISION.md](VISION.md) says what chartta is for, [DESIGN.md](DESIGN.md)
+how it looks and handles, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
+built.
+
+## Status: Flutter chosen, map engine next
+
+Flutter won the framework bake-off below; the next decision, which map
+engine, is laid out in ARCHITECTURE.md.
 
 `proto/` holds the same toy app built three ways: a fake topo map and one
 button that shows or hides a "you are here" marker. Each prototype is a
