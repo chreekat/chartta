@@ -69,9 +69,9 @@ Anything that pushes an APK over `adb` needs the laptop set up once
 of:
 
 - **Wireless debugging** (Android 11+): Settings, Developer options, Wireless
-  debugging. Pair once with "Pair device with pairing code" and
-  `adb pair <ip>:<pairing-port>`. After that, whenever wireless debugging is
-  on and the phone is on the same Wi-Fi, adb finds it by itself and
-  `flutter devices` lists it. Over Tailscale there is no discovery: read the
-  address on that screen and `adb connect <ip>:<port>` each time.
+  debugging. Pair once: "Pair device with pairing code" on the phone, then
+  `bin/phone pair <code>` from a prototype's devShell. After that, whenever
+  wireless debugging is on and the phone is on the same Wi-Fi, adb finds it
+  by itself and `flutter devices` lists it. Over Tailscale there is no
+  discovery: read the address on that screen and `adb connect <ip>:<port>`.
 - **USB debugging**: plug in, accept the prompt on the phone.
