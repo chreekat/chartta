@@ -3,34 +3,57 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child) => MaterialApp(
+  theme: ThemeData(
+    colorScheme: const ColorScheme.dark(
+      surface: Colors.black,
+      onSurface: Colors.white,
+    ),
+  ),
   home: Scaffold(body: SizedBox(width: 120, child: child)),
 );
 
-Border? borderOf(WidgetTester tester) {
-  final box = tester.widget<Container>(find.byType(Container));
-  return (box.decoration as BoxDecoration?)?.border as Border?;
+/// The decoration of the box around the label.
+BoxDecoration? boxOf(WidgetTester tester) {
+  final box = tester.widgetList<Container>(find.byType(Container)).last;
+  return box.decoration as BoxDecoration?;
 }
 
 void main() {
-  testWidgets('an active key is boxed, an inactive one is not', (tester) async {
-    await tester.pumpWidget(
-      host(SoftKey(label: 'n-up', active: false, onPressed: () {})),
-    );
-    expect(borderOf(tester), isNull);
-    await tester.pumpWidget(
-      host(SoftKey(label: 'n-up', active: true, onPressed: () {})),
-    );
-    expect(borderOf(tester), isNotNull);
-  });
+  testWidgets(
+    'an active key is boxed a hair wider than its label, filled with the '
+    'background; an inactive one is not boxed and shows the map',
+    (tester) async {
+      await tester.pumpWidget(
+        host(SoftKey(label: 'n-up', active: false, onPressed: () {})),
+      );
+      expect(boxOf(tester)?.border, isNull);
+      expect(boxOf(tester)?.color, Colors.transparent);
+      await tester.pumpWidget(
+        host(SoftKey(label: 'n-up', active: true, onPressed: () {})),
+      );
+      expect((boxOf(tester)?.border as Border?)?.top.color, Colors.white);
+      expect(boxOf(tester)?.color, Colors.black);
+      final boxWidth = tester.getSize(find.byType(Container).last).width;
+      final textWidth = tester.getSize(find.byType(Text)).width;
+      expect(boxWidth, closeTo(textWidth, 2 * (SoftKey.boxMargin + 2)));
+      expect(boxWidth, lessThan(120));
+    },
+  );
 
-  testWidgets('the label is uppercase and fixed-width', (tester) async {
-    await tester.pumpWidget(
-      host(SoftKey(label: 'load area', active: false, onPressed: () {})),
-    );
-    final text = tester.widget<Text>(find.byType(Text));
-    expect(text.data, 'LOAD AREA');
-    expect(text.style?.fontFamily, 'monospace');
-  });
+  testWidgets(
+    'the label is uppercase, fixed-width, and on a backdrop the size of '
+    'its glyphs',
+    (tester) async {
+      await tester.pumpWidget(
+        host(SoftKey(label: 'load area', active: false, onPressed: () {})),
+      );
+      final text = tester.widget<Text>(find.byType(Text));
+      expect(text.data, 'LOAD AREA');
+      expect(text.style?.fontFamily, 'monospace');
+      expect(text.style?.color, Colors.white);
+      expect(text.style?.backgroundColor, Colors.black);
+    },
+  );
 
   testWidgets('a tap calls onPressed; a key is at least 56 dp tall', (
     tester,

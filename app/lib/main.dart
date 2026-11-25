@@ -9,6 +9,9 @@ import 'map/map_view.dart';
 import 'modes/mode.dart';
 import 'ui/shell.dart';
 
+/// The AH-64D's MPD symbology green (DESIGN.md, Visual).
+const mpdGreen = Color(0xFF33FF33);
+
 void main() => runApp(const CharttaApp());
 
 class CharttaApp extends StatelessWidget {
@@ -21,7 +24,7 @@ class CharttaApp extends StatelessWidget {
       brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
         surface: Colors.black,
-        onSurface: Colors.white,
+        onSurface: mpdGreen,
       ),
       fontFamily: 'monospace',
     ),

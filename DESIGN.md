@@ -21,7 +21,9 @@ Chartta borrows four things from it:
 2. **A box means active.** An option that is on, or the page you are on,
    draws a box around its label. Momentary press feedback is a filled
    label. Unavailable options are dimmed but stay in place; they never
-   disappear, so the layout does not shift.
+   disappear, so the layout does not shift. A key that opens another
+   page carries an arrow above its label, and its box, when active,
+   encloses arrow and label.
 3. **Modes change the keys, not the map.** The current mode decides which
    soft keys exist. The map underneath stays, with the same pan and zoom
    gestures in every mode.
@@ -100,9 +102,16 @@ own.
 
 - UI chrome is monochrome: one foreground color on one background color,
   with a dim variant for unavailable keys. The map carries all other color.
+  The foreground is the AH-64D MPD's symbology green on black; white
+  vanished against the pale map, green does not.
 - A high-contrast day scheme and a dim night scheme, switched explicitly.
 - Fixed-width typeface for soft keys and the status row; the map's own
   labels are the map's.
+- Text drawn over the map sits on a backdrop in the background color
+  exactly the size of its glyphs, with no margin, as on the TSD; that is
+  what makes it read over any map color without a strip behind it. A box
+  hugs its label with a hair of margin and is filled the same way; only
+  a box that encloses an arrow and a label is see-through between them.
 - No animation beyond the press feedback. Nothing slides, fades, or
   bounces; a mode switch is instant.
 
