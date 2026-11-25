@@ -1,4 +1,33 @@
 # app
 
-The chartta Flutter app. See the root README for what it is and how to
-run it.
+The chartta Flutter app. The root README says how to run it.
+
+## What's here
+
+- `flake.nix` / `flake.lock` / `.envrc`: the dev shell: Flutter, the Android
+  SDK (platforms 36 and 35, build tools, NDK, CMake; all pinned, since AGP
+  cannot add to the Nix store), JDK 17, watchexec for `run-hot.sh`.
+- `patches/`: our changes to pub packages. `flake.nix` fetches each
+  package's archive from pub.dev, applies its patches, and the dev shell
+  copies the result to `vendor/` (git-ignored; a copy, because Gradle
+  needs a plugin's directory writable). `pubspec_overrides.yaml` points
+  pub at the copy. One patch today: `maplibre_native` creates its map only
+  once Flutter has the view's metrics, see the comment in the patch. Not
+  reported upstream yet (not in the plugin's issue tracker as of
+  2026-11-25). Behind it is a rule of the C library: a map's scale factor
+  is fixed when the map is created, so a device pixel ratio that changes
+  while a map lives is not followed either, by the patch or by the plugin.
+- `lib/modes/`: the mode and its soft keys as data (ARCHITECTURE.md,
+  decision 5). `lib/map/`: the MapLibre widget and the style that reads
+  the archive. `lib/ui/`: the soft key and the shell. Tests in `test/`.
+- `run-hot.sh`: `flutter run`, hot reloading on save.
+- `android/`: the stock `flutter create --platforms=android` project plus
+  the `gradle.properties` line that turns SDK auto-download off.
+
+## Rough edges
+
+- **Build-time downloads outside Nix.** `maplibre_native_ffi` downloads
+  the prebuilt MapLibre Native C library from GitHub releases on the first
+  build.
+- **The archive is pushed by hand** to the app's external files directory;
+  the AREAS mode will fetch it from static storage instead.
