@@ -39,8 +39,8 @@ enforceable.
 
 ## Decisions committed to
 
-1. **Flutter, Dart, Android first.** Picked after the three prototypes in
-   `proto/` (see the root README). One language for UI and domain, hot
+1. **Flutter, Dart, Android first.** Picked after three throwaway
+   prototypes (the root README keeps the comparison). One language for UI and domain, hot
    reload, widget tests, and a self-contained Nix toolchain.
 
 2. **Web Mercator (EPSG:3857) inside the app.** MML serves both its raster
@@ -55,7 +55,9 @@ enforceable.
    GL styles, free under MML's open data license but behind a personal
    API key **(verified: endpoints, key, formats)**. A personal key cannot
    ship inside an app, and a proxy would put a server in the loop for
-   every tile. So a scheduled job of ours fetches each MML edition once,
+   every tile. So no build of the app carries the key or names an MML
+   address; `pipeline/` alone talks to MML. A scheduled job of ours
+   fetches each MML edition once,
    from the open interface or from MML's bulk file download service
    **(inferred: the file service exists and carries the raster map and
    the topographic database)**, and writes one PMTiles archive per map
@@ -74,9 +76,12 @@ enforceable.
    topographic database, with a style that reads like the `maastokartta`.
    MML's own vector tileset is not that product: MML documents it as
    carrying less content than even the raster background map **(verified
-   2026-11-24, MML's vector tile page)**, and the maplibre prototype
+   2026-11-24, MML's vector tile page)**, and the engine prototypes
    showed the gap on the phone. The pipeline is therefore a component in
-   its own right, and where new regions plug in later (VISION.md).
+   its own right, and where new regions plug in later (VISION.md). Today
+   it crawls the `maastokartta` WMTS for a bounding box into a PMTiles
+   archive that is pushed to the phone by hand **(verified on the phone,
+   2026-11-25: MapLibre reads a `pmtiles://file://` raster archive)**.
 
 4. **Offline is the only path.** The map layer reads tiles from a local
    store, full stop. Filling that store is a separate, explicit activity:
@@ -120,9 +125,8 @@ enforceable.
     products end in vector tiles of our own, and MapLibre is the one
     candidate that draws them; it draws the raster `maastokartta` today,
     so starting raster costs nothing. Decided from two throwaway
-    prototypes, `proto/flutter-map` (pure-Dart raster) and
-    `proto/maplibre` (MapLibre, vector), both run on the phone; the
-    measurements are in the README's comparison table. What they showed:
+    prototypes, a pure-Dart raster map and MapLibre with vector tiles,
+    both run on the phone; the measurements are in the root README. What they showed:
     the better-looking map was the product, not the engine (the raster
     prototype drew the `maastokartta`, the vector one MML's lighter
     tileset); MapLibre's gestures can be cut down to pan and scale-only
@@ -132,9 +136,9 @@ enforceable.
     raster. The cost is a native
     library downloaded at build time, outside Nix and hot reload.
     `maplibre_native` 0.4.0 runs with one patch of ours, applied by
-    `proto/maplibre/flake.nix` (its map waits for the view's metrics
-    before it is created) **(verified on the phone, 2026-11-25)**; it is
-    headed upstream, see the prototype's README.
+    `app/flake.nix` (its map waits for the view's metrics before it is
+    created) **(verified on the phone, 2026-11-25)**; it is headed
+    upstream, see `app/README.md`.
 
 ## Repository layout
 
@@ -143,9 +147,9 @@ enforceable.
       lib/map/           the engine behind the map widget, tile store
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/ui/            the TSD shell: status row, columns, mode row
+      patches/           our changes to pub packages, applied by flake.nix
       test/
     pipeline/            turns official map data into the PMTiles the app reads
-    proto/               deleted once app/ exists
 
 ## Cross-cutting
 
