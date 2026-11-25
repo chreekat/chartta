@@ -14,7 +14,7 @@ The chartta Flutter app. The root README says how to run it.
   pub at the copy. One patch today: `maplibre_native` creates its map only
   once Flutter has the view's metrics, see the comment in the patch. Not
   reported upstream yet (not in the plugin's issue tracker as of
-  2026-11-25). Behind it is a rule of the C library: a map's scale factor
+  2026-11-25); the report to file is the `.upstream.md` beside the patch. Behind it is a rule of the C library: a map's scale factor
   is fixed when the map is created, so a device pixel ratio that changes
   while a map lives is not followed either, by the patch or by the plugin.
 - `lib/modes/`: the mode and its soft keys as data (ARCHITECTURE.md,
