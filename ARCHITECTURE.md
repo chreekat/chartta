@@ -131,11 +131,10 @@ enforceable.
     call there **(not yet seen on the phone)** and impossible with
     raster. The cost is a native
     library downloaded at build time, outside Nix and hot reload.
-    **(open)** before the tracer bullet: `maplibre` 0.4.0 draws a freshly
-    attached Android map at logical size, 1/dpr of its area; the
-    prototype's forced resize is not yet reliable on a cold start, so a
-    dependable fix is needed, in our code, as a plugin patch through
-    `dependency_overrides`, or upstream.
+    `maplibre_native` 0.4.0 runs with one patch of ours, applied by
+    `proto/maplibre/flake.nix` (its map waits for the view's metrics
+    before it is created) **(verified on the phone, 2026-11-25)**; it is
+    headed upstream, see the prototype's README.
 
 ## Repository layout
 

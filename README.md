@@ -13,9 +13,8 @@ Flutter won the framework bake-off below. MapLibre won the engine
 comparison below, decided on 2026-11-24 after both prototypes ran on the
 phone: the map will start as MML's raster `maastokartta` and grow into
 vector tiles built by our own pipeline, which only MapLibre draws
-(ARCHITECTURE.md, decisions 3 and 10). One blocker before the tracer
-bullet: the maplibre plugin's Android sizing bug, see
-`proto/maplibre/README.md`.
+(ARCHITECTURE.md, decisions 3 and 10). The maplibre plugin needs one
+patch, carried by `proto/maplibre/flake.nix` and headed upstream.
 
 | | `proto/flutter-map`: raster `maastokartta` | `proto/maplibre`: MML vector tiles |
 |---|---|---|
