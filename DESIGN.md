@@ -71,11 +71,13 @@ Exactly these, in every mode:
 |---|---|
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
+| two-finger twist | turn the map, only while `N-UP` is off |
 | tap | select what is under the finger, as the mode defines |
 
-No rotation gesture: orientation is a soft key (`N-UP`, `HDG-UP`,
-`TRK-UP`). No long press, no double tap, no two-finger tilt. A gesture
-that is not in the table does nothing.
+Orientation is a soft key: `N-UP` boxed holds north up and the twist does
+nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
+turns it back north. No long press, no double tap, no two-finger tilt. A
+gesture that is not in the table does nothing.
 
 ## Modes
 
