@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# flutter run with the MML key, hot reloading on save instead of on `r`. Extra
-# arguments go to flutter run. The key file is git-ignored and never copied
-# anywhere; it reaches the app only as a compile-time define.
+# flutter run, hot reloading on save instead of on `r`. Extra arguments go to flutter run.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,5 +10,4 @@ watchexec --quiet --postpone --watch lib --exts dart -- \
 watcher=$!
 trap 'kill "$watcher" 2>/dev/null' EXIT
 
-flutter run --pid-file "$pid_file" \
-  --dart-define=MML_API_KEY="$(cat ../.maanmittauslaitos)" "$@"
+flutter run --pid-file "$pid_file" "$@"
