@@ -67,9 +67,6 @@ class _MapPageState extends State<MapPage> {
   MapController? _map;
   bool _headingUp = false;
 
-  /// Extra bottom inset of the map; see [_forceResize].
-  double _nudge = 0;
-
   /// The offline style JSON while an area is loaded, else null (online).
   String? _offlineStyle;
   double? _zoom;
@@ -80,19 +77,6 @@ class _MapPageState extends State<MapPage> {
     final json? => MapStyle.json(json),
     null => const MapStyle.asset(styleAsset),
   };
-
-  /// maplibre 0.4.0 on Android draws a freshly attached map at logical
-  /// size on a device-pixel surface, 1/dpr of its area; only a resize sizes
-  /// it right. Shrink the map by a pixel for one frame, then grow it back.
-  void _forceResize() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() => _nudge = 1);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _nudge = 0);
-      });
-    });
-  }
 
   Future<void> _setHeadingUp(bool headingUp) async {
     await _map?.moveCamera(
@@ -159,7 +143,6 @@ class _MapPageState extends State<MapPage> {
       child: Stack(
         children: [
           Positioned.fill(
-            bottom: _nudge,
             child: MapLibreMap(
               options: MapOptions(
                 style: _style,
@@ -175,10 +158,7 @@ class _MapPageState extends State<MapPage> {
                   scrollWheel: false,
                 ),
               ),
-              onMapCreated: (controller) {
-                _map = controller;
-                _forceResize();
-              },
+              onMapCreated: (controller) => _map = controller,
               onClick: _pick,
               onCameraMove: (event) =>
                   setState(() => _zoom = event.camera.zoom),

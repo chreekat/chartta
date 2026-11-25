@@ -225,12 +225,11 @@ packages:
     source: hosted
     version: "0.4.0"
   maplibre_native:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: maplibre_native
-      sha256: "5178073f1a096032a7ab3e26a5504181c3a0ff80ec3ac7c5ebd47fbf7ceb776e"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/maplibre_native"
+      relative: true
+    source: path
     version: "0.4.0"
   maplibre_native_ffi:
     dependency: transitive

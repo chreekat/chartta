@@ -53,6 +53,12 @@ verified on a device.
   into a directory. Tests in `tool/test/`.
 - `run-hot.sh`: `../flutter/run-hot.sh` plus
   `--dart-define=MML_API_KEY=$(cat ../../.maanmittauslaitos)`.
+- `patches/`: changes to pub packages. `flake.nix` fetches each package's
+  archive from pub.dev, applies its patches, and the dev shell copies the
+  result to `vendor/` (git-ignored; a copy, because Gradle needs a plugin's
+  directory writable). `pubspec_overrides.yaml` points pub at the copy. One
+  patch today: `maplibre_native` creates its map only once Flutter has the
+  view's metrics, see the comment in the patch.
 - `android/`: the stock `flutter create --platforms=android` project plus
   `../flutter`'s `gradle.properties` line that turns SDK auto-download off.
   No Kotlin, Gradle or manifest edits beyond that.
@@ -210,13 +216,12 @@ the live MML style but then needs the key on the phone.
 
 ## Rough edges
 
-- **Fresh maps render at logical size.** On a Pixel 9 Pro XL (dpr 2.25)
-  the map first draws in the bottom-left 1/2.25 of its area; any resize
-  fixes it, so `main.dart` forces one right after creation. The plugin
-  follows the C API's contract (attach at logical size, the session renders
-  at the map's scale factor), so the fault looks like the library's attach
-  path. Not reported upstream yet; not in the issue tracker as of
-  2026-11-24.
+- **The `maplibre_native` patch is ours alone.** Not reported upstream yet
+  (not in the plugin's issue tracker as of 2026-11-25). Behind it is a rule
+  of the C library: a map's scale factor is fixed when the map is created,
+  and a session resize carries only a logical size. So a device pixel ratio
+  that changes while a map lives, as on a desktop window moved between
+  displays, is not followed either, by the patch or by the plugin.
 - **Feature picking, the MBTiles source and the glyph paths** are argued
   from documentation and source, not yet observed on a device; rendering
   and gestures are.

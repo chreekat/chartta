@@ -58,6 +58,22 @@
       androidSdk = androidComposition.androidsdk;
       sdkRoot = "${androidSdk}/libexec/android-sdk";
 
+      # The maplibre_native plugin with patches/ applied; pubspec_overrides.yaml
+      # points pub at the vendor/ copy the shellHook makes of it.
+      maplibreNative = pkgs.stdenvNoCC.mkDerivation {
+        pname = "maplibre_native";
+        version = "0.4.0";
+        src = pkgs.fetchurl {
+          url = "https://pub.dev/api/archives/maplibre_native-0.4.0.tar.gz";
+          hash = "sha256-UXgHPxoJYDKnqz4mpVBBgcOg/4DsOsfF69R/v3zrd24=";
+        };
+        # pub archives have no top-level directory.
+        sourceRoot = ".";
+        patches = [ ./patches/maplibre_native-map-waits-for-view-metrics.patch ];
+        dontBuild = true;
+        installPhase = "cp -r . $out && rm $out/env-vars";
+      };
+
       # Drop the Linux-desktop and web engine artifacts; only Android is targeted.
       flutter = pkgs.flutter.override {
         supportedTargetFlutterPlatforms = [
@@ -87,6 +103,18 @@
         # The aapt2 Gradle downloads from Maven is dynamically linked and cannot
         # run on NixOS; point it at the Nix-patched one from build-tools.
         GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2";
+
+        # Gradle wants a plugin's project directory writable, so vendor/ holds
+        # a copy of the store path, replaced when the store path changes.
+        shellHook = ''
+          if [ "$(cat vendor/maplibre_native/.store-path 2>/dev/null)" != "${maplibreNative}" ]; then
+            rm -rf vendor/maplibre_native
+            mkdir -p vendor
+            cp -r ${maplibreNative} vendor/maplibre_native
+            chmod -R u+w vendor/maplibre_native
+            echo "${maplibreNative}" > vendor/maplibre_native/.store-path
+          fi
+        '';
       };
     };
 }

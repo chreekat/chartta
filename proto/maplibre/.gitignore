@@ -50,3 +50,6 @@ app.*.map.json
 # Crawled map data for the phone: tool/ writes it, adb pushes it
 /area/
 *.mbtiles
+
+# Patched pub packages, copied in by the flake's shellHook
+/vendor/
