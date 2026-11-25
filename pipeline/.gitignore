@@ -1,0 +1,3 @@
+.dart_tool/
+# Crawled map data, for adb push
+/out/

@@ -1,0 +1,22 @@
+name: pipeline
+description: Turns official map data into the archives the app reads. Today, MML raster maastokartta tiles of a bounding box into MBTiles, for pmtiles convert.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  args: ^2.7.0
+  http: ^1.6.0
+  path: ^1.9.1
+  sqlite3: ^3.9.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.31.0
+
+hooks:
+  user_defines:
+    sqlite3:
+      # The devShell's libsqlite3.so, see flake.nix.
+      source: system
