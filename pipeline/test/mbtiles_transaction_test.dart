@@ -11,24 +11,24 @@ void main() {
     () async {
       final dir = Directory.systemTemp.createTempSync('mbtiles_tx');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final db = Mbtiles.create(p.join(dir.path, 't.mbtiles'));
+      final db = createMbtiles(p.join(dir.path, 't.mbtiles'));
 
-      final n = await db.transaction(() async {
+      final n = await transaction(db, () async {
         await Future<void>.delayed(const Duration(milliseconds: 1));
-        db.putTile((zoom: 8, column: 1, row: 1), Uint8List.fromList([1]));
+        putTile(db, (zoom: 8, column: 1, row: 1), Uint8List.fromList([1]));
         return 1;
       });
       expect(n, 1);
-      expect(db.tileCount(), 1);
+      expect(tileCount(db), 1);
 
       await expectLater(
-        db.transaction(() async {
-          db.putTile((zoom: 8, column: 1, row: 2), Uint8List.fromList([2]));
+        transaction(db, () async {
+          putTile(db, (zoom: 8, column: 1, row: 2), Uint8List.fromList([2]));
           throw StateError('boom');
         }),
         throwsStateError,
       );
-      expect(db.tileCount(), 1);
+      expect(tileCount(db), 1);
       db.close();
     },
   );

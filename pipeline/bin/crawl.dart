@@ -56,8 +56,8 @@ Future<void> main(List<String> arguments) async {
   final name = args.option('name')!;
   final mbtilesPath = p.join(outDir.path, '$name.mbtiles');
   final resume = args.flag('resume');
-  final db = resume ? Mbtiles.open(mbtilesPath) : Mbtiles.create(mbtilesPath);
-  db.setMetadata({
+  final db = resume ? openMbtiles(mbtilesPath) : createMbtiles(mbtilesPath);
+  setMetadata(db, {
     'name': 'maastokartta',
     'format': 'png',
     'type': 'baselayer',
@@ -75,14 +75,15 @@ Future<void> main(List<String> arguments) async {
   final total = Stopwatch()..start();
   for (final zoom in zooms) {
     final tiles = tilesCovering(bbox, zoom: zoom).toList();
-    final todo = resume ? tiles.where((t) => !db.hasTile(t)).toList() : tiles;
+    final todo = resume ? tiles.where((t) => !hasTile(db, t)).toList() : tiles;
     stdout.write('z$zoom: ${tiles.length} tiles, ${todo.length} to fetch ');
     final watch = Stopwatch()..start();
-    final report = await db.transaction(
+    final report = await transaction(
+      db,
       () => crawl(
         [
           for (final tile in todo)
-            (url: tileUrl(tile), store: (body) => db.putTile(tile, body)),
+            (url: tileUrl(tile), store: (body) => putTile(db, tile, body)),
         ],
         fetch: fetch,
         maxConcurrent: concurrency,
@@ -102,11 +103,11 @@ Future<void> main(List<String> arguments) async {
       exit(2);
     }
   }
-  final tileCount = db.tileCount();
+  final stored = tileCount(db);
   db.close();
   client.close();
   stdout.writeln(
-    'MBTiles: $mbtilesPath, $tileCount tiles, '
+    'MBTiles: $mbtilesPath, $stored tiles, '
     '${_mb(File(mbtilesPath).lengthSync())} on disk, ${_s(total.elapsed)}',
   );
 
