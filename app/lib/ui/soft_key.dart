@@ -28,6 +28,12 @@ class SoftKey extends StatefulWidget {
   /// The margin between the label and its box, on each side.
   static const double boxMargin = 2;
 
+  /// The width of the box's line.
+  static const double boxWidth = 2;
+
+  /// The space between the key's box and the screen edge.
+  static const double edgeMargin = 8;
+
   @override
   State<SoftKey> createState() => _SoftKeyState();
 }
@@ -51,12 +57,17 @@ class _SoftKeyState extends State<SoftKey> {
       onTap: widget.onPressed,
       child: Container(
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
+        padding: const EdgeInsets.symmetric(horizontal: SoftKey.edgeMargin),
         alignment: widget.alignment,
         child: Container(
           padding: const EdgeInsets.all(SoftKey.boxMargin),
           decoration: BoxDecoration(
             color: boxed || inverse ? paper : Colors.transparent,
-            border: boxed ? Border.all(color: ink, width: 2) : null,
+            // Present but invisible when unboxed, so a box never moves the label.
+            border: Border.all(
+              color: boxed ? ink : Colors.transparent,
+              width: SoftKey.boxWidth,
+            ),
           ),
           child: Text(
             widget.label.toUpperCase(),

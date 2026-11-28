@@ -34,7 +34,7 @@ void main() {
           ),
         ),
       );
-      expect(boxOf(tester)?.border, isNull);
+      expect((boxOf(tester)?.border as Border?)?.top.color, Colors.transparent);
       expect(boxOf(tester)?.color, Colors.transparent);
       await tester.pumpWidget(
         host(
@@ -50,7 +50,10 @@ void main() {
       expect(boxOf(tester)?.color, Colors.black);
       final boxWidth = tester.getSize(find.byType(Container).last).width;
       final textWidth = tester.getSize(find.byType(Text)).width;
-      expect(boxWidth, closeTo(textWidth, 2 * (SoftKey.boxMargin + 2)));
+      expect(
+        boxWidth,
+        closeTo(textWidth, 2 * (SoftKey.boxMargin + SoftKey.boxWidth)),
+      );
       expect(boxWidth, lessThan(120));
     },
   );
@@ -93,7 +96,7 @@ void main() {
     final text = tester.widget<Text>(find.byType(Text));
     expect(text.style?.color, Colors.black);
     expect(text.style?.backgroundColor, Colors.white);
-    expect(boxOf(tester)?.border, isNull);
+    expect((boxOf(tester)?.border as Border?)?.top.color, Colors.transparent);
     expect(boxOf(tester)?.color, Colors.white);
   });
 
