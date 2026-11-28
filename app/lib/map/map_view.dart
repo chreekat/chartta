@@ -16,8 +16,8 @@ const _initialCamera = CameraUpdate.position(
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
 /// pan, scale-only pinch, double-tap-and-drag zoom, the rotation gesture
-/// while the orientation is free, and [drop], if armed, sending where it
-/// touched to [onDrop].
+/// while the orientation is free, and the tap or long press of [drop], if
+/// armed, sending where it touched to [onDrop].
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
@@ -56,6 +56,10 @@ class MapView extends StatelessWidget {
     onClick: switch (drop) {
       modes.DropInput.tap => (event) => onDrop(event.point),
       modes.DropInput.hold || modes.DropInput.crosshair || null => null,
+    },
+    onLongClick: switch (drop) {
+      modes.DropInput.hold => (event) => onDrop(event.point),
+      modes.DropInput.tap || modes.DropInput.crosshair || null => null,
     },
     children: [
       WidgetLayer(

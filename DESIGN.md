@@ -53,8 +53,8 @@ The POINT sub-page's left column:
 
 - `ADD`, maintained: the ADD format, for adding a waypoint. Its status
   window shows the ident the next waypoint gets: `W` and the lowest
-  number no waypoint holds, `W01` first. A tap on the map drops the
-  waypoint there, and the status window turns into the prompt
+  number no waypoint holds, `W01` first. The `INPUT` gesture drops the
+  waypoint, and the status window turns into the prompt
   `W01 FREE:` for its free text, with the keyboard up: up to 8
   characters, uppercase. Enter adds the waypoint and leaves ADD format;
   entered blank, the waypoint has no free text. Leaving ADD format at
@@ -73,12 +73,12 @@ Exactly these:
 | pinch | zoom, about the pinch center, scale only |
 | double tap, then drag the second touch | zoom about where it went down: drag down to zoom in, up to zoom out |
 | two-finger twist | turn the map, only while `N-UP` is off |
-| tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format before its free text prompt |
+| tap | drop a waypoint where it touched, only in ADD format with `INPUT` on `TAP`, before the free text prompt |
+| long press | drop a waypoint where it touched, only in ADD format with `INPUT` on `HOLD`, before the free text prompt |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
-turns it back north. No long press, no plain double tap, no two-finger
-tilt. A gesture that is not in the table does nothing.
+turns it back north. No plain double tap, no two-finger tilt. A gesture that is not in the table does nothing.
 
 ## Visual
 
