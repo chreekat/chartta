@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'map/map_view.dart';
 import 'modes/mode.dart';
+import 'points/waypoint.dart';
 import 'ui/shell.dart';
 
 /// The AH-64D's MPD symbology green (DESIGN.md, Visual).
@@ -42,6 +43,7 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   Mode _mode = const MapMode();
   MapController? _map;
+  final List<Waypoint> _waypoints = const [];
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -88,6 +90,7 @@ class _MapPageState extends State<MapPage> {
           }
           return Shell(
             mode: _mode,
+            status: status(_mode, _waypoints),
             map: MapView(
               archivePath: path,
               orientation: switch (_mode) {

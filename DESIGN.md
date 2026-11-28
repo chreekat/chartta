@@ -27,9 +27,10 @@ Chartta borrows from it:
 ## Screen layout (phone, portrait)
 
 The map fills the whole display. The soft keys are drawn over its edges:
-a column on the right edge and a row along the bottom ending at the
-bottom right corner, bare text with no strip behind them, as on the TSD.
-A key is at least 56 dp tall, and its whole cell takes the touch.
+a column on each side and a row along the bottom ending at the bottom
+right corner, bare text with no strip behind them, as on the TSD. A key
+is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
+status window, a boxed line of text, sits just above the bottom row.
 
 ## Soft keys
 
@@ -42,6 +43,12 @@ The right column, top down, on every sub-page:
 The bottom row selects a sub-page, as the TSD's does:
 
 - `POINT`, maintained: the POINT sub-page, for the points on the map.
+
+The POINT sub-page's left column:
+
+- `ADD`, maintained: the ADD format, for adding a waypoint. Its status
+  window shows the ident the next waypoint gets: `W` and the lowest
+  number no waypoint holds, `W01` first.
 
 ## Gestures
 

@@ -2,6 +2,8 @@
 /// which soft keys that mode shows, and what a key press does. Pure Dart.
 library;
 
+import '../points/waypoint.dart';
+
 /// How the map is turned.
 enum MapOrientation {
   /// North at the top; the map never turns.
@@ -21,6 +23,9 @@ enum SubPage {
 
   /// Points on the map.
   point,
+
+  /// The POINT sub-page in ADD format: adding a waypoint.
+  pointAdd,
 }
 
 /// The display's mode (the TSD's page).
@@ -69,6 +74,7 @@ enum Action {
   toggleNorthUp,
   centerOnMe,
   togglePoint,
+  toggleAdd,
 
   /// The search for the position is over, found or not.
   centeringEnded,
@@ -97,13 +103,29 @@ enum KeyDisplay {
 /// A soft key as a mode shows it, and what pressing it sends.
 typedef SoftKeySpec = ({String label, KeyDisplay display, Action action});
 
-/// A mode's soft keys: the right column top down, and the bottom row
-/// ending at the right edge.
-typedef SoftKeyLayout = ({List<SoftKeySpec> right, List<SoftKeySpec> bottom});
+/// A mode's soft keys: the left and right columns top down, and the bottom
+/// row ending at the right edge.
+typedef SoftKeyLayout = ({
+  List<SoftKeySpec> left,
+  List<SoftKeySpec> right,
+  List<SoftKeySpec> bottom,
+});
 
 /// The soft keys of [mode].
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   MapMode(:final orientation, :final centering, :final subPage) => (
+    left: switch (subPage) {
+      SubPage.none => [],
+      SubPage.point || SubPage.pointAdd => [
+        (
+          label: 'ADD',
+          display: subPage == SubPage.pointAdd
+              ? KeyDisplay.boxed
+              : KeyDisplay.plain,
+          action: Action.toggleAdd,
+        ),
+      ],
+    },
     right: [
       (
         label: 'N-UP',
@@ -127,7 +149,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
         label: 'POINT',
         display: switch (subPage) {
           SubPage.none => KeyDisplay.plain,
-          SubPage.point => KeyDisplay.boxed,
+          SubPage.point || SubPage.pointAdd => KeyDisplay.boxed,
         },
         action: Action.togglePoint,
       ),
@@ -156,10 +178,20 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     map.copyWith(subPage: SubPage.point),
     null,
   ),
-  (MapMode(subPage: SubPage.point) && final map, Action.togglePoint) => (
-    map.copyWith(subPage: SubPage.none),
+  (
+    MapMode(subPage: SubPage.point || SubPage.pointAdd) && final map,
+    Action.togglePoint,
+  ) =>
+    (map.copyWith(subPage: SubPage.none), null),
+  (MapMode(subPage: SubPage.point) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: SubPage.pointAdd),
     null,
   ),
+  (MapMode(subPage: SubPage.pointAdd) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: SubPage.point),
+    null,
+  ),
+  (MapMode(subPage: SubPage.none), Action.toggleAdd) => (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,
@@ -170,4 +202,11 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
 Action? after(Effect effect) => switch (effect) {
   Effect.faceNorth => null,
   Effect.centerOnPosition => Action.centeringEnded,
+};
+
+/// The status window's text in [mode], given the [waypoints] on the map;
+/// null when the window is not shown.
+String? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
+  MapMode(subPage: SubPage.pointAdd) => nextIdent(waypoints),
+  MapMode(subPage: SubPage.none || SubPage.point) => null,
 };

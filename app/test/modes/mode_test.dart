@@ -1,4 +1,6 @@
 import 'package:chartta/modes/mode.dart';
+import 'package:chartta/points/waypoint.dart';
+import 'package:maplibre/maplibre.dart' show Geographic;
 import 'package:test/test.dart';
 
 void main() {
@@ -129,6 +131,47 @@ void main() {
       );
       expect(step(free, Action.togglePoint), (open, null));
       expect(step(open, Action.togglePoint), (free, null));
+    });
+  });
+
+  group('the ADD format', () {
+    test('ADD shows on the POINT sub-page only, boxed in ADD format', () {
+      const add = (label: 'ADD', action: Action.toggleAdd);
+      expect(softKeys(const MapMode()).left, isEmpty);
+      expect(softKeys(const MapMode(subPage: SubPage.point)).left, [
+        (label: add.label, display: KeyDisplay.plain, action: add.action),
+      ]);
+      expect(softKeys(const MapMode(subPage: SubPage.pointAdd)).left, [
+        (label: add.label, display: KeyDisplay.boxed, action: add.action),
+      ]);
+      expect(
+        softKeys(const MapMode(subPage: SubPage.pointAdd))
+            .bottom
+            .single
+            .display,
+        KeyDisplay.boxed,
+      );
+    });
+
+    test('pressing ADD enters it, and pressing it again leaves it', () {
+      const point = MapMode(subPage: SubPage.point);
+      const add = MapMode(subPage: SubPage.pointAdd);
+      expect(step(point, Action.toggleAdd), (add, null));
+      expect(step(add, Action.toggleAdd), (point, null));
+    });
+
+    test('pressing POINT in ADD format closes the sub-page', () {
+      expect(
+        step(const MapMode(subPage: SubPage.pointAdd), Action.togglePoint),
+        (const MapMode(), null),
+      );
+    });
+
+    test('shows the ident the next waypoint will get', () {
+      const here = Geographic(lon: 24.1, lat: 68.0);
+      const one = [Waypoint(index: 1, position: here)];
+      expect(status(const MapMode(subPage: SubPage.pointAdd), one), 'W02');
+      expect(status(const MapMode(subPage: SubPage.point), one), isNull);
     });
   });
 

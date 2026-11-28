@@ -7,6 +7,28 @@ import 'package:flutter_test/flutter_test.dart';
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('the left column sits against the left edge, and the status '
+      'window above the bottom row', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: SubPage.pointAdd),
+          status: 'W01',
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Shell));
+    final add = tester.getRect(find.widgetWithText(SoftKey, 'ADD'));
+    expect(add.left, screen.left);
+    final window = tester.getRect(find.text('W01'));
+    expect(
+      window.bottom,
+      lessThan(tester.getRect(find.widgetWithText(SoftKey, 'POINT')).top),
+    );
+  });
+
   testWidgets('the bottom row ends at the bottom right corner', (tester) async {
     await tester.pumpWidget(
       host(
