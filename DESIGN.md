@@ -19,9 +19,10 @@ Chartta borrows four things from it:
    symbol set. Labels are uppercase, fixed-width, and abbreviated the same
    way everywhere (`N-UP`, `TRK-UP`, `PLAN`, `AREAS`).
 2. **A box means active.** An option that is on, or the page you are on,
-   draws a box around its label. Momentary press feedback is a filled
-   label. Unavailable options are dimmed but stay in place; they never
-   disappear, so the layout does not shift. A key that opens another
+   draws a box around its label. A key whose action is running draws its
+   label in inverse video for as long as the action runs, the touch of a
+   finger included. Unavailable options are dimmed but stay in place; they
+   never disappear, so the layout does not shift. A key that opens another
    page carries an arrow above its label, and its box, when active,
    encloses arrow and label.
 3. **Modes change the keys, not the map.** The current mode decides which

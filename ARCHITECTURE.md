@@ -145,6 +145,7 @@ enforceable.
     app/                 the Flutter app
       lib/domain/        pure Dart, no Flutter imports
       lib/map/           the engine behind the map widget, tile store
+      lib/location/      where the phone is
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/ui/            the TSD shell: status row, columns, mode row
       patches/           our changes to pub packages, applied by flake.nix

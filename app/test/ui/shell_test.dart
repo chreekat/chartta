@@ -19,11 +19,11 @@ void main() {
         ),
       ),
     );
-    final key = tester.widget<SoftKey>(find.byType(SoftKey));
-    expect(key.label, 'N-UP');
-    expect(key.active, isTrue);
-    await tester.tap(find.byType(SoftKey));
-    expect(presses, [0]);
+    final keys = tester.widgetList<SoftKey>(find.byType(SoftKey)).toList();
+    expect(keys.map((key) => key.label), ['N-UP', 'CTR']);
+    expect(keys[0].display, KeyDisplay.boxed);
+    await tester.tap(find.byType(SoftKey).at(1));
+    expect(presses, [1]);
 
     await tester.pumpWidget(
       host(
@@ -34,6 +34,9 @@ void main() {
         ),
       ),
     );
-    expect(tester.widget<SoftKey>(find.byType(SoftKey)).active, isFalse);
+    expect(
+      tester.widget<SoftKey>(find.byType(SoftKey).first).display,
+      KeyDisplay.plain,
+    );
   });
 }

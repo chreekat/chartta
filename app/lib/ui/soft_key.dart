@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../modes/mode.dart';
+
 /// A TSD-style soft key: an uppercase fixed-width label at the screen edge
-/// on a backdrop exactly the size of its glyphs, boxed with a hair of margin
-/// while [active], inverted while pressed. The hit area is the whole cell.
+/// on a backdrop exactly the size of its glyphs, drawn as [display] says:
+/// boxed with a hair of margin, or in inverse video. A key under the finger
+/// is inverse too. The hit area is the whole cell.
 class SoftKey extends StatefulWidget {
   const SoftKey({
     required this.label,
-    required this.active,
+    required this.display,
     required this.onPressed,
     super.key,
   });
 
   final String label;
-  final bool active;
+  final KeyDisplay display;
   final VoidCallback onPressed;
 
   /// The minimum height a gloved thumb can hit without looking (DESIGN.md).
@@ -31,7 +34,9 @@ class _SoftKeyState extends State<SoftKey> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (ink, paper) = _pressed
+    final boxed = widget.display == KeyDisplay.boxed;
+    final inverse = _pressed || widget.display == KeyDisplay.inverse;
+    final (ink, paper) = inverse
         ? (scheme.surface, scheme.onSurface)
         : (scheme.onSurface, scheme.surface);
     return GestureDetector(
@@ -46,8 +51,8 @@ class _SoftKeyState extends State<SoftKey> {
         child: Container(
           padding: const EdgeInsets.all(SoftKey.boxMargin),
           decoration: BoxDecoration(
-            color: widget.active || _pressed ? paper : Colors.transparent,
-            border: widget.active ? Border.all(color: ink, width: 2) : null,
+            color: boxed || inverse ? paper : Colors.transparent,
+            border: boxed ? Border.all(color: ink, width: 2) : null,
           ),
           child: Text(
             widget.label.toUpperCase(),

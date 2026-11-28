@@ -1,3 +1,4 @@
+import 'package:chartta/modes/mode.dart';
 import 'package:chartta/ui/soft_key.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,16 +21,20 @@ BoxDecoration? boxOf(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'an active key is boxed a hair wider than its label, filled with the '
-    'background; an inactive one is not boxed and shows the map',
+    'a boxed key is boxed a hair wider than its label, filled with the '
+    'background; a plain one is not boxed and shows the map',
     (tester) async {
       await tester.pumpWidget(
-        host(SoftKey(label: 'n-up', active: false, onPressed: () {})),
+        host(
+          SoftKey(label: 'n-up', display: KeyDisplay.plain, onPressed: () {}),
+        ),
       );
       expect(boxOf(tester)?.border, isNull);
       expect(boxOf(tester)?.color, Colors.transparent);
       await tester.pumpWidget(
-        host(SoftKey(label: 'n-up', active: true, onPressed: () {})),
+        host(
+          SoftKey(label: 'n-up', display: KeyDisplay.boxed, onPressed: () {}),
+        ),
       );
       expect((boxOf(tester)?.border as Border?)?.top.color, Colors.white);
       expect(boxOf(tester)?.color, Colors.black);
@@ -45,7 +50,13 @@ void main() {
     'its glyphs',
     (tester) async {
       await tester.pumpWidget(
-        host(SoftKey(label: 'load area', active: false, onPressed: () {})),
+        host(
+          SoftKey(
+            label: 'load area',
+            display: KeyDisplay.plain,
+            onPressed: () {},
+          ),
+        ),
       );
       final text = tester.widget<Text>(find.byType(Text));
       expect(text.data, 'LOAD AREA');
@@ -55,12 +66,29 @@ void main() {
     },
   );
 
+  testWidgets('an inverse key swaps ink and paper and has no box', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        SoftKey(label: 'ctr', display: KeyDisplay.inverse, onPressed: () {}),
+      ),
+    );
+    final text = tester.widget<Text>(find.byType(Text));
+    expect(text.style?.color, Colors.black);
+    expect(text.style?.backgroundColor, Colors.white);
+    expect(boxOf(tester)?.border, isNull);
+    expect(boxOf(tester)?.color, Colors.white);
+  });
+
   testWidgets('a tap calls onPressed; a key is at least 56 dp tall', (
     tester,
   ) async {
     var taps = 0;
     await tester.pumpWidget(
-      host(SoftKey(label: 'x', active: false, onPressed: () => taps++)),
+      host(
+        SoftKey(label: 'x', display: KeyDisplay.plain, onPressed: () => taps++),
+      ),
     );
     await tester.tap(find.byType(SoftKey));
     expect(taps, 1);

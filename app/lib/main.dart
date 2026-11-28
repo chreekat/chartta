@@ -1,10 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Action;
 import 'package:maplibre/maplibre.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'location/gps.dart';
 import 'map/map_view.dart';
 import 'modes/mode.dart';
 import 'ui/shell.dart';
@@ -28,12 +29,14 @@ class CharttaApp extends StatelessWidget {
       ),
       fontFamily: 'monospace',
     ),
-    home: const MapPage(),
+    home: const MapPage(locate: phonePosition),
   );
 }
 
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  const MapPage({required this.locate, super.key});
+
+  final Locate locate;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -53,10 +56,20 @@ class _MapPageState extends State<MapPage> {
     return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
   }
 
-  void _press(int index) {
-    final (mode, effect) = step(_mode, actionOf(_mode, index));
+  void _press(int index) => _send(actionOf(_mode, index));
+
+  /// Steps the mode by [action] and performs the effect it asks for; the
+  /// effect's follow-up action is sent when the effect ends, however it
+  /// ends.
+  void _send(Action action) {
+    final (mode, effect) = step(_mode, action);
     setState(() => _mode = mode);
-    if (effect != null && _map != null) perform(_map!, effect);
+    final map = _map;
+    if (effect == null || map == null) return;
+    perform(map, widget.locate, effect).whenComplete(() {
+      final next = after(effect);
+      if (next != null && mounted) _send(next);
+    });
   }
 
   @override

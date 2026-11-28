@@ -3,11 +3,19 @@ import 'package:test/test.dart';
 
 void main() {
   group('MAP mode soft keys', () {
-    test('N-UP is boxed while north is up and unboxed while free', () {
+    test('N-UP is boxed while north is up and plain while free', () {
       final up = softKeys(const MapMode(orientation: MapOrientation.northUp));
       final free = softKeys(const MapMode(orientation: MapOrientation.free));
-      expect(up.single, const SoftKeySpec('N-UP', active: true));
-      expect(free.single, const SoftKeySpec('N-UP', active: false));
+      expect(up[0], const SoftKeySpec('N-UP', KeyDisplay.boxed));
+      expect(free[0], const SoftKeySpec('N-UP', KeyDisplay.plain));
+    });
+
+    test('CTR sits below N-UP, inverse while the position is sought', () {
+      final idle = softKeys(const MapMode());
+      final seeking = softKeys(const MapMode(centering: Centering.seeking));
+      expect(idle[1], const SoftKeySpec('CTR', KeyDisplay.plain));
+      expect(seeking[1], const SoftKeySpec('CTR', KeyDisplay.inverse));
+      expect(actionOf(const MapMode(), 1), Action.centerOnMe);
     });
   });
 
@@ -29,5 +37,53 @@ void main() {
       expect(mode, const MapMode(orientation: MapOrientation.free));
       expect(effect, isNull);
     });
+
+    test('leaves a search for the position running', () {
+      final (mode, _) = step(
+        const MapMode(centering: Centering.seeking),
+        Action.toggleNorthUp,
+      );
+      expect((mode as MapMode).centering, Centering.seeking);
+    });
+  });
+
+  group('pressing CTR', () {
+    test('starts seeking the position and asks the map to center on it', () {
+      final (mode, effect) = step(
+        const MapMode(orientation: MapOrientation.free),
+        Action.centerOnMe,
+      );
+      expect(
+        mode,
+        const MapMode(
+          orientation: MapOrientation.free,
+          centering: Centering.seeking,
+        ),
+      );
+      expect(effect, Effect.centerOnPosition);
+    });
+
+    test('while already seeking does nothing', () {
+      const seeking = MapMode(centering: Centering.seeking);
+      expect(step(seeking, Action.centerOnMe), (seeking, null));
+    });
+
+    test('is over once the centering has ended, found or not', () {
+      expect(after(Effect.centerOnPosition), Action.centeringEnded);
+      expect(
+        step(
+          const MapMode(
+            orientation: MapOrientation.free,
+            centering: Centering.seeking,
+          ),
+          Action.centeringEnded,
+        ),
+        (const MapMode(orientation: MapOrientation.free), null),
+      );
+    });
+  });
+
+  test('facing north has no follow-up', () {
+    expect(after(Effect.faceNorth), isNull);
   });
 }

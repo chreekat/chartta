@@ -10,8 +10,9 @@ built.
 ## Status: the tracer bullet runs
 
 `app/` shows MML's raster `maastokartta` on the phone from an archive that
-`pipeline/` built, and has one soft key, `N-UP`, that locks the map north
-or frees it to the rotation gesture. That is the whole stack end to end,
+`pipeline/` built, and has two soft keys: `N-UP` locks the map north or
+frees it to the rotation gesture, and `CTR` centers the map on the phone's
+position. That is the whole stack end to end,
 thin: the Nix dev shell, Flutter, MapLibre, the mode data of
 ARCHITECTURE.md's decision 5, and the pipeline. The app never talks to
 MML and no build carries the API key; the key is used only by the

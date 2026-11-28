@@ -33,7 +33,7 @@ class Shell extends StatelessWidget {
               for (final (index, key) in keys.indexed)
                 SoftKey(
                   label: key.label,
-                  active: key.active,
+                  display: key.display,
                   onPressed: () => onKey(index),
                 ),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 
+import '../location/gps.dart';
 import '../modes/mode.dart' as modes;
 import 'style.dart';
 
@@ -46,10 +47,19 @@ class MapView extends StatelessWidget {
   );
 }
 
-/// Performs [effect] on the map.
-Future<void> perform(MapController map, modes.Effect effect) =>
-    switch (effect) {
-      modes.Effect.faceNorth => map.moveCamera(
-        const CameraUpdate.position(bearing: 0),
-      ),
-    };
+/// Performs [effect] on the map, finding the position with [locate] when
+/// the effect needs it. The camera jumps: nothing on the display slides.
+Future<void> perform(
+  MapController map,
+  Locate locate,
+  modes.Effect effect,
+) async {
+  switch (effect) {
+    case modes.Effect.faceNorth:
+      await map.moveCamera(const CameraUpdate.position(bearing: 0));
+    case modes.Effect.centerOnPosition:
+      final position = await locate();
+      if (position == null) return;
+      await map.moveCamera(CameraUpdate.position(center: position));
+  }
+}
