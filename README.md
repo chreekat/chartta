@@ -95,4 +95,4 @@ Two more prototypes, both run on the phone, picked the map engine on
 
 The two looked the same apart from the data; the better map was the
 product, not the engine, and only MapLibre draws the vector tiles the
-product ends in (ARCHITECTURE.md, decisions 3 and 10).
+product ends in (ARCHITECTURE.md, decisions 3 and 7).
