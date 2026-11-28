@@ -43,7 +43,7 @@ class _MapPageState extends State<MapPage> {
   Mode _mode = const MapMode();
   MapController? _map;
 
-  /// The archive's path once looked up; the empty string while unknown.
+  /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
 
   /// `maastokartta.pmtiles` in the app's external files directory, where
