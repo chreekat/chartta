@@ -53,18 +53,26 @@ class _MapPageState extends State<MapPage> {
     return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
   }
 
-  /// Steps the mode by [action] and performs the effect it asks for; the
-  /// effect's follow-up action is sent when the effect ends, however it
-  /// ends.
+  /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
     final (mode, effect) = step(_mode, action);
     setState(() => _mode = mode);
+    if (effect != null) _run(effect);
+  }
+
+  /// Performs [effect], then sends its follow-up action however it ended:
+  /// done, failed, or skipped for want of a map.
+  Future<void> _run(Effect effect) async {
     final map = _map;
-    if (effect == null || map == null) return;
-    perform(map, effect).whenComplete(() {
-      final next = after(effect);
-      if (next != null && mounted) _send(next);
-    });
+    try {
+      if (map != null) await perform(map, effect);
+    } catch (exception, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: exception, stack: stack),
+      );
+    }
+    final next = after(effect);
+    if (next != null && mounted) _send(next);
   }
 
   @override
