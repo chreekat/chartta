@@ -46,12 +46,13 @@ Exactly these:
 |---|---|
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
+| double tap, then drag the second touch | zoom about where it went down: drag down to zoom in, up to zoom out |
 | two-finger twist | turn the map, only while `N-UP` is off |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
-turns it back north. No long press, no double tap, no two-finger tilt. A
-gesture that is not in the table does nothing.
+turns it back north. No long press, no plain double tap, no two-finger
+tilt. A gesture that is not in the table does nothing.
 
 ## Visual
 

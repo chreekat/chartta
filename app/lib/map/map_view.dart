@@ -13,7 +13,8 @@ const _initialCamera = CameraUpdate.position(
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says. DESIGN.md's gestures only: pan, scale-only pinch,
-/// and the rotation gesture while the orientation is free.
+/// double-tap-and-drag zoom, and the rotation gesture while the
+/// orientation is free.
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
@@ -37,7 +38,6 @@ class MapView extends StatelessWidget {
       ),
       gestures: const MapGestures(
         doubleTap: false,
-        doubleTapDrag: false,
         twoFingerDrag: false,
         secondaryDrag: false,
         scrollWheel: false,
