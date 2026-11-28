@@ -4,8 +4,10 @@ import 'package:test/test.dart';
 void main() {
   group('MAP mode soft keys', () {
     test('N-UP is boxed while north is up and plain while free', () {
-      final up = softKeys(const MapMode(orientation: MapOrientation.northUp));
-      final free = softKeys(const MapMode(orientation: MapOrientation.free));
+      final up = softKeys(const MapMode(orientation: MapOrientation.northUp))
+          .right;
+      final free = softKeys(const MapMode(orientation: MapOrientation.free))
+          .right;
       expect(up[0], (
         label: 'N-UP',
         display: KeyDisplay.boxed,
@@ -19,8 +21,9 @@ void main() {
     });
 
     test('CTR sits below N-UP, inverse while the position is sought', () {
-      final idle = softKeys(const MapMode());
-      final seeking = softKeys(const MapMode(centering: Centering.seeking));
+      final idle = softKeys(const MapMode()).right;
+      final seeking = softKeys(const MapMode(centering: Centering.seeking))
+          .right;
       expect(idle[1], (
         label: 'CTR',
         display: KeyDisplay.plain,
@@ -95,6 +98,37 @@ void main() {
         ),
         (const MapMode(orientation: MapOrientation.free), null),
       );
+    });
+  });
+
+  group('the POINT sub-page', () {
+    test('POINT sits in the bottom row, boxed while the sub-page is open', () {
+      const point = (
+        label: 'POINT',
+        display: KeyDisplay.boxed,
+        action: Action.togglePoint,
+      );
+      expect(softKeys(const MapMode()).bottom, [
+        (label: 'POINT', display: KeyDisplay.plain, action: Action.togglePoint),
+      ]);
+      expect(softKeys(const MapMode(subPage: SubPage.point)).bottom, [point]);
+    });
+
+    test('keeps N-UP and CTR where they are', () {
+      expect(
+        softKeys(const MapMode(subPage: SubPage.point)).right,
+        softKeys(const MapMode()).right,
+      );
+    });
+
+    test('pressing POINT opens it, and pressing it again closes it', () {
+      const free = MapMode(orientation: MapOrientation.free);
+      const open = MapMode(
+        orientation: MapOrientation.free,
+        subPage: SubPage.point,
+      );
+      expect(step(free, Action.togglePoint), (open, null));
+      expect(step(open, Action.togglePoint), (free, null));
     });
   });
 

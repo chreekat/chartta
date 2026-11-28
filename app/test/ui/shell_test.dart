@@ -7,6 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('the bottom row ends at the bottom right corner', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Shell));
+    final point = tester.getRect(find.widgetWithText(SoftKey, 'POINT'));
+    expect(point.bottomRight, screen.bottomRight);
+    expect(
+      tester.getRect(find.widgetWithText(SoftKey, 'CTR')).bottom,
+      lessThan(point.top),
+    );
+  });
+
   testWidgets('the shell shows the mode\'s keys over the map, boxed as the '
       'mode says, and sends a pressed key\'s action', (tester) async {
     final presses = <Action>[];
@@ -20,10 +39,12 @@ void main() {
       ),
     );
     final keys = tester.widgetList<SoftKey>(find.byType(SoftKey)).toList();
-    expect(keys.map((key) => key.label), ['N-UP', 'CTR']);
+    expect(keys.map((key) => key.label), ['N-UP', 'CTR', 'POINT']);
     expect(keys[0].display, KeyDisplay.boxed);
     await tester.tap(find.byType(SoftKey).at(1));
     expect(presses, [Action.centerOnMe]);
+    await tester.tap(find.byType(SoftKey).at(2));
+    expect(presses.last, Action.togglePoint);
 
     await tester.pumpWidget(
       host(

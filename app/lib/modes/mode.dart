@@ -14,6 +14,15 @@ enum MapOrientation {
 /// Whether the display is looking for the user's position to center on.
 enum Centering { idle, seeking }
 
+/// The sub-page shown over the map, as the TSD's bottom-row keys select.
+enum SubPage {
+  /// The map alone.
+  none,
+
+  /// Points on the map.
+  point,
+}
+
 /// The display's mode (the TSD's page).
 sealed class Mode {
   const Mode();
@@ -24,34 +33,42 @@ final class MapMode extends Mode {
   const MapMode({
     this.orientation = MapOrientation.northUp,
     this.centering = Centering.idle,
+    this.subPage = SubPage.none,
   });
 
   final MapOrientation orientation;
   final Centering centering;
+  final SubPage subPage;
 
-  MapMode copyWith({MapOrientation? orientation, Centering? centering}) =>
-      MapMode(
-        orientation: orientation ?? this.orientation,
-        centering: centering ?? this.centering,
-      );
+  MapMode copyWith({
+    MapOrientation? orientation,
+    Centering? centering,
+    SubPage? subPage,
+  }) => MapMode(
+    orientation: orientation ?? this.orientation,
+    centering: centering ?? this.centering,
+    subPage: subPage ?? this.subPage,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is MapMode &&
       other.orientation == orientation &&
-      other.centering == centering;
+      other.centering == centering &&
+      other.subPage == subPage;
 
   @override
-  int get hashCode => Object.hash(orientation, centering);
+  int get hashCode => Object.hash(orientation, centering, subPage);
 
   @override
-  String toString() => 'MapMode($orientation, $centering)';
+  String toString() => 'MapMode($orientation, $centering, $subPage)';
 }
 
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
   toggleNorthUp,
   centerOnMe,
+  togglePoint,
 
   /// The search for the position is over, found or not.
   centeringEnded,
@@ -80,26 +97,42 @@ enum KeyDisplay {
 /// A soft key as a mode shows it, and what pressing it sends.
 typedef SoftKeySpec = ({String label, KeyDisplay display, Action action});
 
-/// The right column of [mode], top down.
-List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
-  MapMode(:final orientation, :final centering) => [
-    (
-      label: 'N-UP',
-      display: switch (orientation) {
-        MapOrientation.northUp => KeyDisplay.boxed,
-        MapOrientation.free => KeyDisplay.plain,
-      },
-      action: Action.toggleNorthUp,
-    ),
-    (
-      label: 'CTR',
-      display: switch (centering) {
-        Centering.idle => KeyDisplay.plain,
-        Centering.seeking => KeyDisplay.inverse,
-      },
-      action: Action.centerOnMe,
-    ),
-  ],
+/// A mode's soft keys: the right column top down, and the bottom row
+/// ending at the right edge.
+typedef SoftKeyLayout = ({List<SoftKeySpec> right, List<SoftKeySpec> bottom});
+
+/// The soft keys of [mode].
+SoftKeyLayout softKeys(Mode mode) => switch (mode) {
+  MapMode(:final orientation, :final centering, :final subPage) => (
+    right: [
+      (
+        label: 'N-UP',
+        display: switch (orientation) {
+          MapOrientation.northUp => KeyDisplay.boxed,
+          MapOrientation.free => KeyDisplay.plain,
+        },
+        action: Action.toggleNorthUp,
+      ),
+      (
+        label: 'CTR',
+        display: switch (centering) {
+          Centering.idle => KeyDisplay.plain,
+          Centering.seeking => KeyDisplay.inverse,
+        },
+        action: Action.centerOnMe,
+      ),
+    ],
+    bottom: [
+      (
+        label: 'POINT',
+        display: switch (subPage) {
+          SubPage.none => KeyDisplay.plain,
+          SubPage.point => KeyDisplay.boxed,
+        },
+        action: Action.togglePoint,
+      ),
+    ],
+  ),
 };
 
 /// The mode after [action], and what the map must do for it.
@@ -119,6 +152,14 @@ List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
     Effect.centerOnPosition,
   ),
   (MapMode(centering: Centering.seeking), Action.centerOnMe) => (mode, null),
+  (MapMode(subPage: SubPage.none) && final map, Action.togglePoint) => (
+    map.copyWith(subPage: SubPage.point),
+    null,
+  ),
+  (MapMode(subPage: SubPage.point) && final map, Action.togglePoint) => (
+    map.copyWith(subPage: SubPage.none),
+    null,
+  ),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,

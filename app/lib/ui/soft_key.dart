@@ -57,7 +57,7 @@ class _SoftKeyState extends State<SoftKey> {
       onTap: widget.onPressed,
       child: Container(
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
-        padding: const EdgeInsets.symmetric(horizontal: SoftKey.edgeMargin),
+        padding: const EdgeInsets.all(SoftKey.edgeMargin),
         alignment: widget.alignment,
         child: Container(
           padding: const EdgeInsets.all(SoftKey.boxMargin),

@@ -26,17 +26,22 @@ Chartta borrows from it:
 
 ## Screen layout (phone, portrait)
 
-The map fills the whole display. The soft keys are a column drawn over its
-right edge: bare text with no strip behind them, as on the TSD. A key is
-at least 56 dp tall, and its whole cell takes the touch.
+The map fills the whole display. The soft keys are drawn over its edges:
+a column on the right edge and a row along the bottom ending at the
+bottom right corner, bare text with no strip behind them, as on the TSD.
+A key is at least 56 dp tall, and its whole cell takes the touch.
 
 ## Soft keys
 
-Top down:
+The right column, top down, on every sub-page:
 
 - `N-UP`, maintained: holds north up.
 - `CTR`, momentary: centers the map on the phone's position. Zoom and
   orientation stay as they were.
+
+The bottom row selects a sub-page, as the TSD's does:
+
+- `POINT`, maintained: the POINT sub-page, for the points on the map.
 
 ## Gestures
 
