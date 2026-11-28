@@ -252,6 +252,33 @@ void main() {
     });
   });
 
+  group('XHAIR input', () {
+    const add = MapMode(input: DropInput.crosshair, subPage: PointAdd());
+
+    test('puts a momentary DROP below ADD in ADD format', () {
+      expect(softKeys(add).left[1], (
+        label: 'DROP',
+        value: null,
+        display: KeyDisplay.plain,
+        action: Action.dropAtCenter,
+      ));
+      expect(
+        softKeys(
+          const MapMode(
+            input: DropInput.crosshair,
+            subPage: PointAdd(naming: 1),
+          ),
+        ).left,
+        hasLength(1),
+      );
+    });
+
+    test('pressing DROP asks to drop a waypoint at the map center', () {
+      expect(step(add, Action.dropAtCenter), (add, Effect.dropAtCenter));
+      expect(after(Effect.dropAtCenter), isNull);
+    });
+  });
+
   group('dropping a waypoint', () {
     const here = Geographic(lon: 24.1, lat: 68.0);
     const one = [Waypoint(index: 1, position: here)];

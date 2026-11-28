@@ -131,6 +131,7 @@ enum Action {
   inputTap,
   inputHold,
   inputCrosshair,
+  dropAtCenter,
 
   /// The search for the position is over, found or not.
   centeringEnded,
@@ -143,6 +144,9 @@ enum Effect {
 
   /// Find the user's position and move the map's center there.
   centerOnPosition,
+
+  /// Drop a waypoint at the map's center.
+  dropAtCenter,
 }
 
 /// How a soft key's label is drawn (DESIGN.md, the model).
@@ -209,13 +213,20 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             ],
           },
         ],
-        PointAdd() => [
+        PointAdd(:final naming) => [
           (
             label: 'ADD',
             value: null,
             display: KeyDisplay.boxed,
             action: Action.toggleAdd,
           ),
+          if ((input, naming) case (DropInput.crosshair, null))
+            (
+              label: 'DROP',
+              value: null,
+              display: KeyDisplay.plain,
+              action: Action.dropAtCenter,
+            ),
         ],
       },
       right: [
@@ -288,6 +299,12 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   ),
   (MapMode(subPage: NoSubPage()), Action.toggleAdd) => (mode, null),
   (
+    MapMode(input: DropInput.crosshair, subPage: PointAdd(naming: null)),
+    Action.dropAtCenter,
+  ) =>
+    (mode, Effect.dropAtCenter),
+  (MapMode(), Action.dropAtCenter) => (mode, null),
+  (
     MapMode(subPage: PointSubPage(inputs: OptionList.closed)) && final map,
     Action.toggleInputs,
   ) =>
@@ -325,6 +342,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
 Action? after(Effect effect) => switch (effect) {
   Effect.faceNorth => null,
   Effect.centerOnPosition => Action.centeringEnded,
+  Effect.dropAtCenter => null,
 };
 
 /// What the status window shows.

@@ -4,6 +4,7 @@ import 'package:maplibre/maplibre.dart';
 import '../location/gps.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
+import '../ui/crosshair.dart';
 import '../ui/waypoint_mark.dart';
 import 'style.dart';
 
@@ -17,7 +18,8 @@ const _initialCamera = CameraUpdate.position(
 /// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
 /// pan, scale-only pinch, double-tap-and-drag zoom, the rotation gesture
 /// while the orientation is free, and the tap or long press of [drop], if
-/// armed, sending where it touched to [onDrop].
+/// armed, sending where it touched to [onDrop]. A crosshair marks the
+/// center while [drop] is the crosshair.
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
@@ -62,6 +64,7 @@ class MapView extends StatelessWidget {
       modes.DropInput.tap || modes.DropInput.crosshair || null => null,
     },
     children: [
+      if (drop == modes.DropInput.crosshair) const Center(child: Crosshair()),
       WidgetLayer(
         markers: [
           for (final waypoint in waypoints) ...[
@@ -84,9 +87,13 @@ class MapView extends StatelessWidget {
   );
 }
 
-/// Performs [effect] on the map. The camera jumps: nothing on the display
-/// slides.
-Future<void> perform(MapController map, modes.Effect effect) async {
+/// Performs [effect] on the map, sending a waypoint it drops to [onDrop].
+/// The camera jumps: nothing on the display slides.
+Future<void> perform(
+  MapController map,
+  modes.Effect effect, {
+  required void Function(Geographic position) onDrop,
+}) async {
   switch (effect) {
     case modes.Effect.faceNorth:
       await map.moveCamera(const CameraUpdate.position(bearing: 0));
@@ -94,5 +101,7 @@ Future<void> perform(MapController map, modes.Effect effect) async {
       final position = await phonePosition();
       if (position == null) return;
       await map.moveCamera(CameraUpdate.position(center: position));
+    case modes.Effect.dropAtCenter:
+      onDrop(map.getCamera().center);
   }
 }

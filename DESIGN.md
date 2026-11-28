@@ -61,7 +61,11 @@ The POINT sub-page's left column:
   the prompt keeps the waypoint without free text.
 - `INPUT`, multi-state, below `ADD` outside ADD format: how ADD
   format drops a waypoint, `TAP`, `HOLD` or `XHAIR`. A prototype, to
-  compare the three on the phone.
+  compare the three on the phone. With `XHAIR`, ADD format draws a
+  crosshair at the map's center, green arms outlined in black and open
+  in the middle, and puts `DROP` below `ADD`.
+- `DROP`, momentary, in ADD format with `INPUT` on `XHAIR`: drops the
+  waypoint at the crosshair.
 
 ## Gestures
 
