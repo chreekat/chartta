@@ -56,8 +56,6 @@ class _MapPageState extends State<MapPage> {
     return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
   }
 
-  void _press(int index) => _send(actionOf(_mode, index));
-
   /// Steps the mode by [action] and performs the effect it asks for; the
   /// effect's follow-up action is sent when the effect ends, however it
   /// ends.
@@ -92,7 +90,7 @@ class _MapPageState extends State<MapPage> {
               },
               onMapCreated: (controller) => _map = controller,
             ),
-            onKey: _press,
+            onKey: _send,
           );
         },
       ),

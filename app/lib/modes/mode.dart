@@ -77,10 +77,10 @@ enum KeyDisplay {
   inverse,
 }
 
-/// A soft key as a mode shows it.
-typedef SoftKeySpec = ({String label, KeyDisplay display});
+/// A soft key as a mode shows it, and what pressing it sends.
+typedef SoftKeySpec = ({String label, KeyDisplay display, Action action});
 
-/// The right column of [mode], top down; a key's index is its position.
+/// The right column of [mode], top down.
 List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
   MapMode(:final orientation, :final centering) => [
     (
@@ -89,6 +89,7 @@ List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
         MapOrientation.northUp => KeyDisplay.boxed,
         MapOrientation.free => KeyDisplay.plain,
       },
+      action: Action.toggleNorthUp,
     ),
     (
       label: 'CTR',
@@ -96,15 +97,9 @@ List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
         Centering.idle => KeyDisplay.plain,
         Centering.seeking => KeyDisplay.inverse,
       },
+      action: Action.centerOnMe,
     ),
   ],
-};
-
-/// The action of the key at [index] in [softKeys].
-Action actionOf(Mode mode, int index) => switch ((mode, index)) {
-  (MapMode(), 0) => Action.toggleNorthUp,
-  (MapMode(), 1) => Action.centerOnMe,
-  _ => throw ArgumentError('no key $index in $mode'),
 };
 
 /// The mode after [action], and what the map must do for it.

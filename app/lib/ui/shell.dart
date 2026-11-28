@@ -1,11 +1,11 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Action;
 
 import '../modes/mode.dart';
 import 'soft_key.dart';
 
 /// The TSD shell of DESIGN.md: [map] fills the display, and the right
-/// column of [mode]'s soft keys is drawn over its edge. A key press reports
-/// its position through [onKey].
+/// column of [mode]'s soft keys is drawn over its edge. A key press sends
+/// the key's action to [onKey].
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
@@ -16,7 +16,7 @@ class Shell extends StatelessWidget {
 
   final Mode mode;
   final Widget map;
-  final void Function(int index) onKey;
+  final void Function(Action action) onKey;
 
   @override
   Widget build(BuildContext context) {
@@ -30,12 +30,12 @@ class Shell extends StatelessWidget {
           width: 104,
           child: Column(
             children: [
-              for (final (index, key) in keys.indexed)
+              for (final key in keys)
                 SoftKey(
                   label: key.label,
                   display: key.display,
                   alignment: Alignment.centerRight,
-                  onPressed: () => onKey(index),
+                  onPressed: () => onKey(key.action),
                 ),
             ],
           ),
