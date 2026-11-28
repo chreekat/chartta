@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pipeline/mbtiles.dart';
-import 'package:pipeline/tiles.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -16,7 +15,7 @@ void main() {
 
       final n = await db.transaction(() async {
         await Future<void>.delayed(const Duration(milliseconds: 1));
-        db.putTile(const Tile(8, 1, 1), Uint8List.fromList([1]));
+        db.putTile((zoom: 8, column: 1, row: 1), Uint8List.fromList([1]));
         return 1;
       });
       expect(n, 1);
@@ -24,7 +23,7 @@ void main() {
 
       await expectLater(
         db.transaction(() async {
-          db.putTile(const Tile(8, 1, 2), Uint8List.fromList([2]));
+          db.putTile((zoom: 8, column: 1, row: 2), Uint8List.fromList([2]));
           throw StateError('boom');
         }),
         throwsStateError,

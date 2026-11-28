@@ -39,12 +39,12 @@ Future<void> main(List<String> arguments) async {
   final client = http.Client();
   Future<Fetched> fetch(Uri url) async {
     final response = await client.get(url, headers: headers);
-    return Fetched(response.statusCode, response.bodyBytes);
+    return (status: response.statusCode, body: response.bodyBytes);
   }
 
   final outDir = Directory(args.option('out')!)..createSync(recursive: true);
   final bboxValues = args.option('bbox')!.split(',').map(double.parse).toList();
-  final bbox = BBox(
+  final BBox bbox = (
     west: bboxValues[0],
     south: bboxValues[1],
     east: bboxValues[2],
@@ -65,7 +65,7 @@ Future<void> main(List<String> arguments) async {
     'description':
         'Maanmittauslaitos maastokartta, crawled for ${args.option('bbox')}',
     'attribution': '© Maanmittauslaitos',
-    'bounds': bbox.toMetadata(),
+    'bounds': boundsMetadata(bbox),
     'center':
         '${(bbox.west + bbox.east) / 2},${(bbox.south + bbox.north) / 2},${zooms.first}',
     'minzoom': '${zooms.first}',
@@ -82,7 +82,7 @@ Future<void> main(List<String> arguments) async {
       () => crawl(
         [
           for (final tile in todo)
-            Job(tileUrl(tile), (body) => db.putTile(tile, body)),
+            (url: tileUrl(tile), store: (body) => db.putTile(tile, body)),
         ],
         fetch: fetch,
         maxConcurrent: concurrency,

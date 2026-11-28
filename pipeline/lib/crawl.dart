@@ -2,30 +2,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 /// One HTTP response, reduced to what the crawl decides on.
-class Fetched {
-  const Fetched(this.status, this.body);
-
-  final int status;
-  final Uint8List body;
-}
+typedef Fetched = ({int status, Uint8List body});
 
 typedef Fetch = Future<Fetched> Function(Uri url);
 
 /// A URL to fetch and what to do with a 200 body.
-class Job {
-  const Job(this.url, this.store);
-
-  final Uri url;
-  final void Function(Uint8List body) store;
-}
+typedef Job = ({Uri url, void Function(Uint8List body) store});
 
 /// The response that ended a crawl early.
-class Stop {
-  const Stop(this.url, this.status);
-
-  final Uri url;
-  final int status;
-}
+typedef Stop = ({Uri url, int status});
 
 class CrawlReport {
   int fetched = 0;
@@ -63,7 +48,7 @@ Future<CrawlReport> crawl(
         case 204 || 404:
           report.missing++;
         case final status when status == 429 || status >= 500:
-          report.stoppedBy ??= Stop(job.url, status);
+          report.stoppedBy ??= (url: job.url, status: status);
         case final status:
           throw StateError('unexpected HTTP $status for ${job.url}');
       }

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pipeline/mbtiles.dart';
-import 'package:pipeline/tiles.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -15,12 +14,12 @@ void main() {
     final file = p.join(dir.path, 'a.mbtiles');
     final data = Uint8List.fromList([0x1a, 1, 2, 3]);
     final db = Mbtiles.create(file);
-    db.putTile(const Tile(14, 9288, 3920), data);
+    db.putTile((zoom: 14, column: 9288, row: 3920), data);
     db.close();
 
     final again = Mbtiles.open(file);
-    expect(again.tile(const Tile(14, 9288, 3920)), data);
-    expect(again.tile(const Tile(14, 9288, 3921)), isNull);
+    expect(again.tile((zoom: 14, column: 9288, row: 3920)), data);
+    expect(again.tile((zoom: 14, column: 9288, row: 3921)), isNull);
     expect(again.rawRow(zoom: 14, column: 9288, tmsRow: 16383 - 3920), data);
     again.close();
   });
@@ -28,9 +27,9 @@ void main() {
   test('putTile twice keeps the later data (a resumed crawl overwrites)', () {
     final file = p.join(dir.path, 'b.mbtiles');
     final db = Mbtiles.create(file);
-    db.putTile(const Tile(8, 1, 1), Uint8List.fromList([1]));
-    db.putTile(const Tile(8, 1, 1), Uint8List.fromList([2]));
-    expect(db.tile(const Tile(8, 1, 1)), [2]);
+    db.putTile((zoom: 8, column: 1, row: 1), Uint8List.fromList([1]));
+    db.putTile((zoom: 8, column: 1, row: 1), Uint8List.fromList([2]));
+    expect(db.tile((zoom: 8, column: 1, row: 1)), [2]);
     expect(db.tileCount(), 1);
     db.close();
   });
@@ -38,9 +37,9 @@ void main() {
   test('hasTile answers without reading the blob', () {
     final file = p.join(dir.path, 'c.mbtiles');
     final db = Mbtiles.create(file);
-    db.putTile(const Tile(8, 1, 1), Uint8List.fromList([1]));
-    expect(db.hasTile(const Tile(8, 1, 1)), isTrue);
-    expect(db.hasTile(const Tile(8, 1, 2)), isFalse);
+    db.putTile((zoom: 8, column: 1, row: 1), Uint8List.fromList([1]));
+    expect(db.hasTile((zoom: 8, column: 1, row: 1)), isTrue);
+    expect(db.hasTile((zoom: 8, column: 1, row: 2)), isFalse);
     db.close();
   });
 

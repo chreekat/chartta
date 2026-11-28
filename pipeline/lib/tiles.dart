@@ -1,47 +1,18 @@
 import 'dart:math' as math;
 
 /// A Web Mercator tile in XYZ addressing (row 0 at the north).
-class Tile {
-  const Tile(this.zoom, this.column, this.row);
+typedef Tile = ({int zoom, int column, int row});
 
-  final int zoom;
-  final int column;
-  final int row;
-
-  /// The row in TMS addressing (row 0 at the south), as MBTiles stores it.
-  int get tmsRow => (1 << zoom) - 1 - row;
-
-  @override
-  bool operator ==(Object other) =>
-      other is Tile &&
-      zoom == other.zoom &&
-      column == other.column &&
-      row == other.row;
-
-  @override
-  int get hashCode => Object.hash(zoom, column, row);
-
-  @override
-  String toString() => 'Tile($zoom, $column, $row)';
-}
+/// The row of [tile] in TMS addressing (row 0 at the south), as MBTiles
+/// stores it.
+int tmsRow(Tile tile) => (1 << tile.zoom) - 1 - tile.row;
 
 /// A geographic bounding box in WGS84 degrees.
-class BBox {
-  const BBox({
-    required this.west,
-    required this.south,
-    required this.east,
-    required this.north,
-  });
+typedef BBox = ({double west, double south, double east, double north});
 
-  final double west;
-  final double south;
-  final double east;
-  final double north;
-
-  /// `west,south,east,north`, the MBTiles `bounds` metadata format.
-  String toMetadata() => '$west,$south,$east,$north';
-}
+/// [bbox] as `west,south,east,north`, the MBTiles `bounds` metadata format.
+String boundsMetadata(BBox bbox) =>
+    '${bbox.west},${bbox.south},${bbox.east},${bbox.north}';
 
 /// The tile containing a point, with the world's edges clamped to the last tile.
 Tile tileAt({required double lat, required double lon, required int zoom}) {
@@ -53,7 +24,7 @@ Tile tileAt({required double lat, required double lon, required int zoom}) {
               2 *
               n)
           .floor();
-  return Tile(zoom, x.clamp(0, n - 1), y.clamp(0, n - 1));
+  return (zoom: zoom, column: x.clamp(0, n - 1), row: y.clamp(0, n - 1));
 }
 
 /// Every tile at [zoom] that intersects [bbox], in row-major order.
@@ -62,7 +33,7 @@ Iterable<Tile> tilesCovering(BBox bbox, {required int zoom}) sync* {
   final se = tileAt(lat: bbox.south, lon: bbox.east, zoom: zoom);
   for (var row = nw.row; row <= se.row; row++) {
     for (var column = nw.column; column <= se.column; column++) {
-      yield Tile(zoom, column, row);
+      yield (zoom: zoom, column: column, row: row);
     }
   }
 }

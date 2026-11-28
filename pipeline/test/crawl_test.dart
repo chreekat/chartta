@@ -19,7 +19,7 @@ class FakeFetcher {
     peakInFlight = peakInFlight > inFlight ? peakInFlight : inFlight;
     await Future<void>.delayed(const Duration(milliseconds: 2));
     inFlight--;
-    return responses[url.path] ?? Fetched(404, Uint8List(0));
+    return responses[url.path] ?? (status: 404, body: Uint8List(0));
   }
 }
 
@@ -31,11 +31,14 @@ void main() {
     () async {
       final fetcher = FakeFetcher({
         for (var i = 0; i < 10; i++)
-          '/$i': Fetched(200, Uint8List.fromList([i])),
+          '/$i': (status: 200, body: Uint8List.fromList([i])),
       });
       final stored = <String, Uint8List>{};
       final report = await crawl(
-        [for (var i = 0; i < 10; i++) Job(u('/$i'), (b) => stored['/$i'] = b)],
+        [
+          for (var i = 0; i < 10; i++)
+            (url: u('/$i'), store: (b) => stored['/$i'] = b),
+        ],
         fetch: fetcher.call,
         maxConcurrent: 4,
       );
@@ -51,11 +54,11 @@ void main() {
 
   test('a 429 stops the crawl: no new requests start after it', () async {
     final fetcher = FakeFetcher({
-      for (var i = 0; i < 20; i++) '/$i': Fetched(200, Uint8List(1)),
-      '/3': Fetched(429, Uint8List(0)),
+      for (var i = 0; i < 20; i++) '/$i': (status: 200, body: Uint8List(1)),
+      '/3': (status: 429, body: Uint8List(0)),
     });
     final report = await crawl(
-      [for (var i = 0; i < 20; i++) Job(u('/$i'), (_) {})],
+      [for (var i = 0; i < 20; i++) (url: u('/$i'), store: (_) {})],
       fetch: fetcher.call,
       maxConcurrent: 2,
     );
@@ -68,12 +71,16 @@ void main() {
 
   test('a 5xx stops the crawl too, a 404 is counted and skipped', () async {
     final fetcher = FakeFetcher({
-      '/a': Fetched(200, Uint8List(1)),
-      '/b': Fetched(404, Uint8List(0)),
-      '/c': Fetched(503, Uint8List(0)),
+      '/a': (status: 200, body: Uint8List(1)),
+      '/b': (status: 404, body: Uint8List(0)),
+      '/c': (status: 503, body: Uint8List(0)),
     });
     final report = await crawl(
-      [Job(u('/a'), (_) {}), Job(u('/b'), (_) {}), Job(u('/c'), (_) {})],
+      [
+        (url: u('/a'), store: (_) {}),
+        (url: u('/b'), store: (_) {}),
+        (url: u('/c'), store: (_) {}),
+      ],
       fetch: fetcher.call,
       maxConcurrent: 1,
     );
@@ -83,9 +90,9 @@ void main() {
   });
 
   test('the report keeps every response time', () async {
-    final fetcher = FakeFetcher({'/a': Fetched(200, Uint8List(1))});
+    final fetcher = FakeFetcher({'/a': (status: 200, body: Uint8List(1))});
     final report = await crawl(
-      [Job(u('/a'), (_) {})],
+      [(url: u('/a'), store: (_) {})],
       fetch: fetcher.call,
       maxConcurrent: 1,
     );

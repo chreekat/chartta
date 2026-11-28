@@ -39,12 +39,12 @@ class Mbtiles {
     _db.execute(
       'INSERT OR REPLACE INTO tiles (zoom_level, tile_column, tile_row, tile_data) '
       'VALUES (?, ?, ?, ?)',
-      [tile.zoom, tile.column, tile.tmsRow, data],
+      [tile.zoom, tile.column, tmsRow(tile), data],
     );
   }
 
   Uint8List? tile(Tile tile) =>
-      rawRow(zoom: tile.zoom, column: tile.column, tmsRow: tile.tmsRow);
+      rawRow(zoom: tile.zoom, column: tile.column, tmsRow: tmsRow(tile));
 
   /// The blob as stored, addressed the way a reader addresses the table.
   Uint8List? rawRow({
@@ -64,7 +64,7 @@ class Mbtiles {
   bool hasTile(Tile tile) => _db.select(
     'SELECT 1 FROM tiles '
     'WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?',
-    [tile.zoom, tile.column, tile.tmsRow],
+    [tile.zoom, tile.column, tmsRow(tile)],
   ).isNotEmpty;
 
   int tileCount() =>
