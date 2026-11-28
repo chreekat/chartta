@@ -17,15 +17,50 @@ enum MapOrientation {
 enum Centering { idle, seeking }
 
 /// The sub-page shown over the map, as the TSD's bottom-row keys select.
-enum SubPage {
-  /// The map alone.
-  none,
+sealed class SubPage {
+  const SubPage();
+}
 
-  /// Points on the map.
-  point,
+/// The map alone.
+final class NoSubPage extends SubPage {
+  const NoSubPage();
 
-  /// The POINT sub-page in ADD format: adding a waypoint.
-  pointAdd,
+  @override
+  bool operator ==(Object other) => other is NoSubPage;
+
+  @override
+  int get hashCode => (NoSubPage).hashCode;
+
+  @override
+  String toString() => 'NoSubPage';
+}
+
+/// The POINT sub-page: points on the map.
+final class PointSubPage extends SubPage {
+  const PointSubPage();
+
+  @override
+  bool operator ==(Object other) => other is PointSubPage;
+
+  @override
+  int get hashCode => (PointSubPage).hashCode;
+
+  @override
+  String toString() => 'PointSubPage';
+}
+
+/// The POINT sub-page in ADD format: adding a waypoint.
+final class PointAdd extends SubPage {
+  const PointAdd();
+
+  @override
+  bool operator ==(Object other) => other is PointAdd;
+
+  @override
+  int get hashCode => (PointAdd).hashCode;
+
+  @override
+  String toString() => 'PointAdd';
 }
 
 /// The display's mode (the TSD's page).
@@ -38,7 +73,7 @@ final class MapMode extends Mode {
   const MapMode({
     this.orientation = MapOrientation.northUp,
     this.centering = Centering.idle,
-    this.subPage = SubPage.none,
+    this.subPage = const NoSubPage(),
   });
 
   final MapOrientation orientation;
@@ -115,13 +150,14 @@ typedef SoftKeyLayout = ({
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   MapMode(:final orientation, :final centering, :final subPage) => (
     left: switch (subPage) {
-      SubPage.none => [],
-      SubPage.point || SubPage.pointAdd => [
+      NoSubPage() => [],
+      PointSubPage() || PointAdd() => [
         (
           label: 'ADD',
-          display: subPage == SubPage.pointAdd
-              ? KeyDisplay.boxed
-              : KeyDisplay.plain,
+          display: switch (subPage) {
+            PointAdd() => KeyDisplay.boxed,
+            _ => KeyDisplay.plain,
+          },
           action: Action.toggleAdd,
         ),
       ],
@@ -148,8 +184,8 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       (
         label: 'POINT',
         display: switch (subPage) {
-          SubPage.none => KeyDisplay.plain,
-          SubPage.point || SubPage.pointAdd => KeyDisplay.boxed,
+          NoSubPage() => KeyDisplay.plain,
+          PointSubPage() || PointAdd() => KeyDisplay.boxed,
         },
         action: Action.togglePoint,
       ),
@@ -174,24 +210,24 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     Effect.centerOnPosition,
   ),
   (MapMode(centering: Centering.seeking), Action.centerOnMe) => (mode, null),
-  (MapMode(subPage: SubPage.none) && final map, Action.togglePoint) => (
-    map.copyWith(subPage: SubPage.point),
+  (MapMode(subPage: NoSubPage()) && final map, Action.togglePoint) => (
+    map.copyWith(subPage: const PointSubPage()),
     null,
   ),
   (
-    MapMode(subPage: SubPage.point || SubPage.pointAdd) && final map,
+    MapMode(subPage: PointSubPage() || PointAdd()) && final map,
     Action.togglePoint,
   ) =>
-    (map.copyWith(subPage: SubPage.none), null),
-  (MapMode(subPage: SubPage.point) && final map, Action.toggleAdd) => (
-    map.copyWith(subPage: SubPage.pointAdd),
+    (map.copyWith(subPage: const NoSubPage()), null),
+  (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: const PointAdd()),
     null,
   ),
-  (MapMode(subPage: SubPage.pointAdd) && final map, Action.toggleAdd) => (
-    map.copyWith(subPage: SubPage.point),
+  (MapMode(subPage: PointAdd()) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: const PointSubPage()),
     null,
   ),
-  (MapMode(subPage: SubPage.none), Action.toggleAdd) => (mode, null),
+  (MapMode(subPage: NoSubPage()), Action.toggleAdd) => (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,
@@ -207,8 +243,8 @@ Action? after(Effect effect) => switch (effect) {
 /// The status window's text in [mode], given the [waypoints] on the map;
 /// null when the window is not shown.
 String? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
-  MapMode(subPage: SubPage.pointAdd) => nextIdent(waypoints),
-  MapMode(subPage: SubPage.none || SubPage.point) => null,
+  MapMode(subPage: PointAdd()) => nextIdent(waypoints),
+  MapMode(subPage: NoSubPage() || PointSubPage()) => null,
 };
 
 /// A map gesture that drops a waypoint where it touches.
@@ -216,6 +252,6 @@ enum Drop { tap }
 
 /// The gesture that drops a waypoint in [mode], if any.
 Drop? armedDrop(Mode mode) => switch (mode) {
-  MapMode(subPage: SubPage.pointAdd) => Drop.tap,
-  MapMode(subPage: SubPage.none || SubPage.point) => null,
+  MapMode(subPage: PointAdd()) => Drop.tap,
+  MapMode(subPage: NoSubPage() || PointSubPage()) => null,
 };

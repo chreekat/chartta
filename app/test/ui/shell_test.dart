@@ -12,7 +12,7 @@ void main() {
     await tester.pumpWidget(
       host(
         Shell(
-          mode: const MapMode(subPage: SubPage.pointAdd),
+          mode: const MapMode(subPage: PointAdd()),
           status: 'W01',
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
