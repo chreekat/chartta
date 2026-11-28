@@ -26,6 +26,20 @@ class FakeFetcher {
 Uri u(String path) => Uri.https('example.test', path);
 
 void main() {
+  test('every HTTP status has an outcome: store a 200, skip a 204 or 404, '
+      'stop on a 429 or 5xx, anything else is unexpected', () {
+    expect(outcomeOf(200), Outcome.store);
+    expect(outcomeOf(204), Outcome.missing);
+    expect(outcomeOf(404), Outcome.missing);
+    expect(outcomeOf(429), Outcome.stop);
+    for (final status in [500, 503, 599]) {
+      expect(outcomeOf(status), Outcome.stop);
+    }
+    for (final status in [100, 201, 301, 304, 400, 401, 403, 418]) {
+      expect(outcomeOf(status), Outcome.unexpected);
+    }
+  });
+
   test(
     'fetches every job, at most maxConcurrent at a time, and stores the bodies',
     () async {
