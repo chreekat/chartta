@@ -60,6 +60,7 @@ Exactly these:
 | pinch | zoom, about the pinch center, scale only |
 | double tap, then drag the second touch | zoom about where it went down: drag down to zoom in, up to zoom out |
 | two-finger twist | turn the map, only while `N-UP` is off |
+| tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
@@ -77,5 +78,7 @@ tilt. A gesture that is not in the table does nothing.
   exactly the size of its glyphs, with no margin, as on the TSD; that is
   what makes it read over any map color without a strip behind it. A box
   hugs its label with a hair of margin and is filled the same way.
+- A waypoint is a green ring at its position with its ident beside it,
+  each on the background color like the soft keys.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.

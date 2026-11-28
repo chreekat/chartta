@@ -3,6 +3,8 @@ import 'package:maplibre/maplibre.dart';
 
 import '../location/gps.dart';
 import '../modes/mode.dart' as modes;
+import '../points/waypoint.dart';
+import '../ui/waypoint_mark.dart';
 import 'style.dart';
 
 /// Pallastunturi, the middle of the first test area.
@@ -12,19 +14,26 @@ const _initialCamera = CameraUpdate.position(
 );
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
-/// [orientation] says. DESIGN.md's gestures only: pan, scale-only pinch,
-/// double-tap-and-drag zoom, and the rotation gesture while the
-/// orientation is free.
+/// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
+/// pan, scale-only pinch, double-tap-and-drag zoom, the rotation gesture
+/// while the orientation is free, and [drop], if armed, sending where it
+/// touched to [onDrop].
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
     required this.orientation,
+    required this.waypoints,
+    required this.drop,
+    required this.onDrop,
     required this.onMapCreated,
     super.key,
   });
 
   final String archivePath;
   final modes.MapOrientation orientation;
+  final List<Waypoint> waypoints;
+  final modes.Drop? drop;
+  final void Function(Geographic position) onDrop;
   final void Function(MapController controller) onMapCreated;
 
   @override
@@ -44,6 +53,30 @@ class MapView extends StatelessWidget {
       ),
     ),
     onMapCreated: onMapCreated,
+    onClick: switch (drop) {
+      modes.Drop.tap => (event) => onDrop(event.point),
+      null => null,
+    },
+    children: [
+      WidgetLayer(
+        markers: [
+          for (final waypoint in waypoints) ...[
+            Marker(
+              point: waypoint.position,
+              size: const Size.square(WaypointMark.symbolSize),
+              child: const WaypointSymbol(),
+            ),
+            Marker(
+              point: waypoint.position,
+              size: WaypointMark.labelSize,
+              // The label's left edge at the point, clear of the symbol.
+              alignment: Alignment.centerLeft,
+              child: WaypointLabel(ident: waypoint.ident),
+            ),
+          ],
+        ],
+      ),
+    ],
   );
 }
 

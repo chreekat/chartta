@@ -210,3 +210,12 @@ String? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
   MapMode(subPage: SubPage.pointAdd) => nextIdent(waypoints),
   MapMode(subPage: SubPage.none || SubPage.point) => null,
 };
+
+/// A map gesture that drops a waypoint where it touches.
+enum Drop { tap }
+
+/// The gesture that drops a waypoint in [mode], if any.
+Drop? armedDrop(Mode mode) => switch (mode) {
+  MapMode(subPage: SubPage.pointAdd) => Drop.tap,
+  MapMode(subPage: SubPage.none || SubPage.point) => null,
+};

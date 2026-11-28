@@ -175,6 +175,12 @@ void main() {
     });
   });
 
+  test('a tap drops a waypoint in ADD format only', () {
+    expect(armedDrop(const MapMode(subPage: SubPage.pointAdd)), Drop.tap);
+    expect(armedDrop(const MapMode(subPage: SubPage.point)), isNull);
+    expect(armedDrop(const MapMode()), isNull);
+  });
+
   test('facing north has no follow-up', () {
     expect(after(Effect.faceNorth), isNull);
   });

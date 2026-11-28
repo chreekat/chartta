@@ -43,7 +43,7 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   Mode _mode = const MapMode();
   MapController? _map;
-  final List<Waypoint> _waypoints = const [];
+  List<Waypoint> _waypoints = const [];
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -96,6 +96,11 @@ class _MapPageState extends State<MapPage> {
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },
+              waypoints: _waypoints,
+              drop: armedDrop(_mode),
+              onDrop: (position) => setState(
+                () => _waypoints = addWaypoint(_waypoints, position),
+              ),
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
