@@ -34,6 +34,7 @@ class Shell extends StatelessWidget {
                 SoftKey(
                   label: key.label,
                   display: key.display,
+                  alignment: Alignment.centerRight,
                   onPressed: () => onKey(index),
                 ),
             ],

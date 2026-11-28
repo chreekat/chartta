@@ -10,12 +10,16 @@ class SoftKey extends StatefulWidget {
   const SoftKey({
     required this.label,
     required this.display,
+    required this.alignment,
     required this.onPressed,
     super.key,
   });
 
   final String label;
   final KeyDisplay display;
+
+  /// Where the label sits in the key's cell: against its screen edge.
+  final Alignment alignment;
   final VoidCallback onPressed;
 
   /// The minimum height a gloved thumb can hit without looking (DESIGN.md).
@@ -47,7 +51,7 @@ class _SoftKeyState extends State<SoftKey> {
       onTap: widget.onPressed,
       child: Container(
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
-        alignment: Alignment.center,
+        alignment: widget.alignment,
         child: Container(
           padding: const EdgeInsets.all(SoftKey.boxMargin),
           decoration: BoxDecoration(

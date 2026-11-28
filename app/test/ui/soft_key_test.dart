@@ -26,14 +26,24 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         host(
-          SoftKey(label: 'n-up', display: KeyDisplay.plain, onPressed: () {}),
+          SoftKey(
+            label: 'n-up',
+            display: KeyDisplay.plain,
+            alignment: Alignment.centerRight,
+            onPressed: () {},
+          ),
         ),
       );
       expect(boxOf(tester)?.border, isNull);
       expect(boxOf(tester)?.color, Colors.transparent);
       await tester.pumpWidget(
         host(
-          SoftKey(label: 'n-up', display: KeyDisplay.boxed, onPressed: () {}),
+          SoftKey(
+            label: 'n-up',
+            display: KeyDisplay.boxed,
+            alignment: Alignment.centerRight,
+            onPressed: () {},
+          ),
         ),
       );
       expect((boxOf(tester)?.border as Border?)?.top.color, Colors.white);
@@ -54,6 +64,7 @@ void main() {
           SoftKey(
             label: 'load area',
             display: KeyDisplay.plain,
+            alignment: Alignment.centerRight,
             onPressed: () {},
           ),
         ),
@@ -71,7 +82,12 @@ void main() {
   ) async {
     await tester.pumpWidget(
       host(
-        SoftKey(label: 'ctr', display: KeyDisplay.inverse, onPressed: () {}),
+        SoftKey(
+          label: 'ctr',
+          display: KeyDisplay.inverse,
+          alignment: Alignment.centerRight,
+          onPressed: () {},
+        ),
       ),
     );
     final text = tester.widget<Text>(find.byType(Text));
@@ -87,7 +103,12 @@ void main() {
     var taps = 0;
     await tester.pumpWidget(
       host(
-        SoftKey(label: 'x', display: KeyDisplay.plain, onPressed: () => taps++),
+        SoftKey(
+          label: 'x',
+          display: KeyDisplay.plain,
+          alignment: Alignment.centerRight,
+          onPressed: () => taps++,
+        ),
       ),
     );
     await tester.tap(find.byType(SoftKey));
