@@ -22,7 +22,11 @@ The chartta Flutter app. The root README says how to run it.
   the archive. `lib/ui/`: the soft key and the shell. Tests in `test/`.
 - `run-hot.sh`: `flutter run`, hot reloading on save.
 - `android/`: the stock `flutter create --platforms=android` project plus
-  the `gradle.properties` line that turns SDK auto-download off.
+  the `gradle.properties` line that turns SDK auto-download off, and the
+  launcher icon. The icon is the vector `ic_launcher_foreground.xml`;
+  Android before 8 has no adaptive icons and gets the `mipmap-*dpi` PNGs,
+  rendered from `android/ic_launcher_legacy.svg` at 48, 72, 96, 144 and
+  192 px with `inkscape --export-type=png -w <px> -h <px>`.
 
 ## Rough edges
 
