@@ -12,10 +12,14 @@ class SoftKey extends StatefulWidget {
     required this.display,
     required this.alignment,
     required this.onPressed,
+    this.value,
     super.key,
   });
 
   final String label;
+
+  /// A multi-state key's current option, shown boxed below [label].
+  final String? value;
   final KeyDisplay display;
 
   /// Where the label sits in the key's cell: against its screen edge.
@@ -44,11 +48,13 @@ class _SoftKeyState extends State<SoftKey> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final boxed = widget.display == KeyDisplay.boxed;
     final inverse = _pressed || widget.display == KeyDisplay.inverse;
-    final (ink, paper) = inverse
-        ? (scheme.surface, scheme.onSurface)
-        : (scheme.onSurface, scheme.surface);
+    final label = _Glyphs(
+      text: widget.label,
+      boxed: widget.display == KeyDisplay.boxed,
+      inverse: inverse,
+      scheme: scheme,
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
@@ -59,29 +65,67 @@ class _SoftKeyState extends State<SoftKey> {
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
         padding: const EdgeInsets.all(SoftKey.edgeMargin),
         alignment: widget.alignment,
-        child: Container(
-          padding: const EdgeInsets.all(SoftKey.boxMargin),
-          decoration: BoxDecoration(
-            color: boxed || inverse ? paper : Colors.transparent,
-            // Present but invisible when unboxed, so a box never moves the label.
-            border: Border.all(
-              color: boxed ? ink : Colors.transparent,
-              width: SoftKey.boxWidth,
-            ),
+        child: switch (widget.value) {
+          null => label,
+          final value => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: switch (widget.alignment.x) {
+              < 0 => CrossAxisAlignment.start,
+              > 0 => CrossAxisAlignment.end,
+              _ => CrossAxisAlignment.center,
+            },
+            children: [
+              label,
+              _Glyphs(text: value, boxed: true, inverse: false, scheme: scheme),
+            ],
           ),
-          child: Text(
-            widget.label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: ink,
-              backgroundColor: paper,
-              // The backdrop is the line box, so the line is the glyphs.
-              height: 0.95,
-              leadingDistribution: TextLeadingDistribution.even,
-            ),
-          ),
+        },
+      ),
+    );
+  }
+}
+
+/// A key's uppercase text on a backdrop the size of its glyphs, boxed with
+/// a hair of margin or in inverse video.
+class _Glyphs extends StatelessWidget {
+  const _Glyphs({
+    required this.text,
+    required this.boxed,
+    required this.inverse,
+    required this.scheme,
+  });
+
+  final String text;
+  final bool boxed;
+  final bool inverse;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final (ink, paper) = inverse
+        ? (scheme.surface, scheme.onSurface)
+        : (scheme.onSurface, scheme.surface);
+    return Container(
+      padding: const EdgeInsets.all(SoftKey.boxMargin),
+      decoration: BoxDecoration(
+        color: boxed || inverse ? paper : Colors.transparent,
+        // Present but invisible when unboxed, so a box never moves the label.
+        border: Border.all(
+          color: boxed ? ink : Colors.transparent,
+          width: SoftKey.boxWidth,
+        ),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: ink,
+          backgroundColor: paper,
+          // The backdrop is the line box, so the line is the glyphs.
+          height: 0.95,
+          leadingDistribution: TextLeadingDistribution.even,
         ),
       ),
     );

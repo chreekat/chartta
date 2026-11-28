@@ -23,6 +23,11 @@ Chartta borrows from it:
    commands an action, draws its label in inverse video for as long as
    the action runs. A key under the finger is inverse too.
 4. **Fixed positions.** A key never moves.
+5. **A multi-state key shows its option.** A key that picks one of a few
+   options shows the current one boxed below its label. Pressing it
+   opens the options in its place and the places below, the current one
+   boxed; choosing one closes the list, and choosing the current one
+   changes nothing.
 
 ## Screen layout (phone, portrait)
 
@@ -54,6 +59,9 @@ The POINT sub-page's left column:
   characters, uppercase. Enter adds the waypoint and leaves ADD format;
   entered blank, the waypoint has no free text. Leaving ADD format at
   the prompt keeps the waypoint without free text.
+- `INPUT`, multi-state, below `ADD` outside ADD format: how ADD
+  format drops a waypoint, `TAP`, `HOLD` or `XHAIR`. A prototype, to
+  compare the three on the phone.
 
 ## Gestures
 

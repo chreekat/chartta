@@ -121,4 +121,33 @@ void main() {
       greaterThanOrEqualTo(SoftKey.minHeight),
     );
   });
+
+  testWidgets('a key with a value shows it boxed below its label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        SoftKey(
+          label: 'input',
+          value: 'tap',
+          display: KeyDisplay.plain,
+          alignment: Alignment.centerLeft,
+          onPressed: () {},
+        ),
+      ),
+    );
+    final label = tester.getRect(find.text('INPUT'));
+    final value = tester.getRect(find.text('TAP'));
+    expect(value.top, greaterThan(label.bottom));
+    expect(value.left, label.left);
+    final valueBox = tester.widget<Container>(
+      find
+          .ancestor(of: find.text('TAP'), matching: find.byType(Container))
+          .first,
+    );
+    expect(
+      ((valueBox.decoration as BoxDecoration?)?.border as Border?)?.top.color,
+      Colors.white,
+    );
+  });
 }

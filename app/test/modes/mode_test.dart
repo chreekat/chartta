@@ -12,11 +12,13 @@ void main() {
           .right;
       expect(up[0], (
         label: 'N-UP',
+        value: null,
         display: KeyDisplay.boxed,
         action: Action.toggleNorthUp,
       ));
       expect(free[0], (
         label: 'N-UP',
+        value: null,
         display: KeyDisplay.plain,
         action: Action.toggleNorthUp,
       ));
@@ -28,11 +30,13 @@ void main() {
           .right;
       expect(idle[1], (
         label: 'CTR',
+        value: null,
         display: KeyDisplay.plain,
         action: Action.centerOnMe,
       ));
       expect(seeking[1], (
         label: 'CTR',
+        value: null,
         display: KeyDisplay.inverse,
         action: Action.centerOnMe,
       ));
@@ -107,11 +111,17 @@ void main() {
     test('POINT sits in the bottom row, boxed while the sub-page is open', () {
       const point = (
         label: 'POINT',
+        value: null,
         display: KeyDisplay.boxed,
         action: Action.togglePoint,
       );
       expect(softKeys(const MapMode()).bottom, [
-        (label: 'POINT', display: KeyDisplay.plain, action: Action.togglePoint),
+        (
+          label: 'POINT',
+          value: null,
+          display: KeyDisplay.plain,
+          action: Action.togglePoint,
+        ),
       ]);
       expect(softKeys(const MapMode(subPage: PointSubPage())).bottom, [point]);
     });
@@ -138,11 +148,19 @@ void main() {
     test('ADD shows on the POINT sub-page only, boxed in ADD format', () {
       const add = (label: 'ADD', action: Action.toggleAdd);
       expect(softKeys(const MapMode()).left, isEmpty);
-      expect(softKeys(const MapMode(subPage: PointSubPage())).left, [
-        (label: add.label, display: KeyDisplay.plain, action: add.action),
-      ]);
+      expect(softKeys(const MapMode(subPage: PointSubPage())).left.first, (
+        label: add.label,
+        value: null,
+        display: KeyDisplay.plain,
+        action: add.action,
+      ));
       expect(softKeys(const MapMode(subPage: PointAdd())).left, [
-        (label: add.label, display: KeyDisplay.boxed, action: add.action),
+        (
+          label: add.label,
+          value: null,
+          display: KeyDisplay.boxed,
+          action: add.action,
+        ),
       ]);
       expect(
         softKeys(const MapMode(subPage: PointAdd())).bottom.single.display,
@@ -175,10 +193,63 @@ void main() {
     });
   });
 
-  test('a tap drops a waypoint in ADD format only', () {
-    expect(armedDrop(const MapMode(subPage: PointAdd())), Drop.tap);
+  test('the input drops a waypoint in ADD format only', () {
+    expect(armedDrop(const MapMode(subPage: PointAdd())), DropInput.tap);
     expect(armedDrop(const MapMode(subPage: PointSubPage())), isNull);
     expect(armedDrop(const MapMode()), isNull);
+  });
+
+  group('the INPUT multi-state key', () {
+    const point = MapMode(subPage: PointSubPage());
+    const open = MapMode(subPage: PointSubPage(inputs: OptionList.open));
+
+    test('sits below ADD on the POINT sub-page, showing the input', () {
+      expect(softKeys(point).left[1], (
+        label: 'INPUT',
+        value: 'TAP',
+        display: KeyDisplay.plain,
+        action: Action.toggleInputs,
+      ));
+      expect(
+        softKeys(const MapMode(input: DropInput.hold, subPage: PointSubPage()))
+            .left[1]
+            .value,
+        'HOLD',
+      );
+      expect(softKeys(const MapMode(subPage: PointAdd())).left, hasLength(1));
+    });
+
+    test('opens its options in its place and below, the input boxed', () {
+      expect(step(point, Action.toggleInputs), (open, null));
+      expect(softKeys(open).left.skip(1), [
+        (
+          label: 'TAP',
+          value: null,
+          display: KeyDisplay.boxed,
+          action: Action.inputTap,
+        ),
+        (
+          label: 'HOLD',
+          value: null,
+          display: KeyDisplay.plain,
+          action: Action.inputHold,
+        ),
+        (
+          label: 'XHAIR',
+          value: null,
+          display: KeyDisplay.plain,
+          action: Action.inputCrosshair,
+        ),
+      ]);
+    });
+
+    test('choosing an option sets the input and closes the list', () {
+      expect(step(open, Action.inputHold), (
+        const MapMode(input: DropInput.hold, subPage: PointSubPage()),
+        null,
+      ));
+      expect(step(open, Action.inputTap), (point, null));
+    });
   });
 
   group('dropping a waypoint', () {

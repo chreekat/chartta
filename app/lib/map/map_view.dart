@@ -32,7 +32,7 @@ class MapView extends StatelessWidget {
   final String archivePath;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
-  final modes.Drop? drop;
+  final modes.DropInput? drop;
   final void Function(Geographic position) onDrop;
   final void Function(MapController controller) onMapCreated;
 
@@ -54,8 +54,8 @@ class MapView extends StatelessWidget {
     ),
     onMapCreated: onMapCreated,
     onClick: switch (drop) {
-      modes.Drop.tap => (event) => onDrop(event.point),
-      null => null,
+      modes.DropInput.tap => (event) => onDrop(event.point),
+      modes.DropInput.hold || modes.DropInput.crosshair || null => null,
     },
     children: [
       WidgetLayer(

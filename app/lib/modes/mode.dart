@@ -37,18 +37,25 @@ final class NoSubPage extends SubPage {
   String toString() => 'NoSubPage';
 }
 
+/// Whether a multi-state key's options are shown.
+enum OptionList { closed, open }
+
 /// The POINT sub-page: points on the map.
 final class PointSubPage extends SubPage {
-  const PointSubPage();
+  const PointSubPage({this.inputs = OptionList.closed});
+
+  /// The INPUT key's options.
+  final OptionList inputs;
 
   @override
-  bool operator ==(Object other) => other is PointSubPage;
+  bool operator ==(Object other) =>
+      other is PointSubPage && other.inputs == inputs;
 
   @override
-  int get hashCode => (PointSubPage).hashCode;
+  int get hashCode => inputs.hashCode;
 
   @override
-  String toString() => 'PointSubPage';
+  String toString() => 'PointSubPage($inputs)';
 }
 
 /// The POINT sub-page in ADD format: adding a waypoint.
@@ -79,20 +86,24 @@ final class MapMode extends Mode {
     this.orientation = MapOrientation.northUp,
     this.centering = Centering.idle,
     this.subPage = const NoSubPage(),
+    this.input = DropInput.tap,
   });
 
   final MapOrientation orientation;
   final Centering centering;
   final SubPage subPage;
+  final DropInput input;
 
   MapMode copyWith({
     MapOrientation? orientation,
     Centering? centering,
     SubPage? subPage,
+    DropInput? input,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
     subPage: subPage ?? this.subPage,
+    input: input ?? this.input,
   );
 
   @override
@@ -100,13 +111,14 @@ final class MapMode extends Mode {
       other is MapMode &&
       other.orientation == orientation &&
       other.centering == centering &&
-      other.subPage == subPage;
+      other.subPage == subPage &&
+      other.input == input;
 
   @override
-  int get hashCode => Object.hash(orientation, centering, subPage);
+  int get hashCode => Object.hash(orientation, centering, subPage, input);
 
   @override
-  String toString() => 'MapMode($orientation, $centering, $subPage)';
+  String toString() => 'MapMode($orientation, $centering, $subPage, $input)';
 }
 
 /// What a soft key press, or the end of an effect, sends.
@@ -115,6 +127,10 @@ enum Action {
   centerOnMe,
   togglePoint,
   toggleAdd,
+  toggleInputs,
+  inputTap,
+  inputHold,
+  inputCrosshair,
 
   /// The search for the position is over, found or not.
   centeringEnded,
@@ -141,7 +157,14 @@ enum KeyDisplay {
 }
 
 /// A soft key as a mode shows it, and what pressing it sends.
-typedef SoftKeySpec = ({String label, KeyDisplay display, Action action});
+typedef SoftKeySpec = ({
+  String label,
+
+  /// A multi-state key's current option; null for any other key.
+  String? value,
+  KeyDisplay display,
+  Action action,
+});
 
 /// A mode's soft keys: the left and right columns top down, and the bottom
 /// row ending at the right edge.
@@ -153,49 +176,80 @@ typedef SoftKeyLayout = ({
 
 /// The soft keys of [mode].
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
-  MapMode(:final orientation, :final centering, :final subPage) => (
-    left: switch (subPage) {
-      NoSubPage() => [],
-      PointSubPage() || PointAdd() => [
-        (
-          label: 'ADD',
-          display: switch (subPage) {
-            PointAdd() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
+  MapMode(:final orientation, :final centering, :final subPage, :final input) =>
+    (
+      left: switch (subPage) {
+        NoSubPage() => [],
+        PointSubPage(:final inputs) => [
+          (
+            label: 'ADD',
+            value: null,
+            display: KeyDisplay.plain,
+            action: Action.toggleAdd,
+          ),
+          ...switch (inputs) {
+            OptionList.closed => [
+              (
+                label: 'INPUT',
+                value: _inputLabel(input),
+                display: KeyDisplay.plain,
+                action: Action.toggleInputs,
+              ),
+            ],
+            OptionList.open => [
+              for (final option in DropInput.values)
+                (
+                  label: _inputLabel(option),
+                  value: null,
+                  display: option == input
+                      ? KeyDisplay.boxed
+                      : KeyDisplay.plain,
+                  action: _chooseInput(option),
+                ),
+            ],
           },
-          action: Action.toggleAdd,
+        ],
+        PointAdd() => [
+          (
+            label: 'ADD',
+            value: null,
+            display: KeyDisplay.boxed,
+            action: Action.toggleAdd,
+          ),
+        ],
+      },
+      right: [
+        (
+          label: 'N-UP',
+          value: null,
+          display: switch (orientation) {
+            MapOrientation.northUp => KeyDisplay.boxed,
+            MapOrientation.free => KeyDisplay.plain,
+          },
+          action: Action.toggleNorthUp,
+        ),
+        (
+          label: 'CTR',
+          value: null,
+          display: switch (centering) {
+            Centering.idle => KeyDisplay.plain,
+            Centering.seeking => KeyDisplay.inverse,
+          },
+          action: Action.centerOnMe,
         ),
       ],
-    },
-    right: [
-      (
-        label: 'N-UP',
-        display: switch (orientation) {
-          MapOrientation.northUp => KeyDisplay.boxed,
-          MapOrientation.free => KeyDisplay.plain,
-        },
-        action: Action.toggleNorthUp,
-      ),
-      (
-        label: 'CTR',
-        display: switch (centering) {
-          Centering.idle => KeyDisplay.plain,
-          Centering.seeking => KeyDisplay.inverse,
-        },
-        action: Action.centerOnMe,
-      ),
-    ],
-    bottom: [
-      (
-        label: 'POINT',
-        display: switch (subPage) {
-          NoSubPage() => KeyDisplay.plain,
-          PointSubPage() || PointAdd() => KeyDisplay.boxed,
-        },
-        action: Action.togglePoint,
-      ),
-    ],
-  ),
+      bottom: [
+        (
+          label: 'POINT',
+          value: null,
+          display: switch (subPage) {
+            NoSubPage() => KeyDisplay.plain,
+            PointSubPage() || PointAdd() => KeyDisplay.boxed,
+          },
+          action: Action.togglePoint,
+        ),
+      ],
+    ),
 };
 
 /// The mode after [action], and what the map must do for it.
@@ -233,6 +287,34 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     null,
   ),
   (MapMode(subPage: NoSubPage()), Action.toggleAdd) => (mode, null),
+  (
+    MapMode(subPage: PointSubPage(inputs: OptionList.closed)) && final map,
+    Action.toggleInputs,
+  ) =>
+    (map.copyWith(subPage: const PointSubPage(inputs: OptionList.open)), null),
+  (
+    MapMode(subPage: PointSubPage(inputs: OptionList.open)) && final map,
+    Action.inputTap || Action.inputHold || Action.inputCrosshair,
+  ) =>
+    (
+      map.copyWith(
+        input: switch (action) {
+          Action.inputHold => DropInput.hold,
+          Action.inputCrosshair => DropInput.crosshair,
+          _ => DropInput.tap,
+        },
+        subPage: const PointSubPage(),
+      ),
+      null,
+    ),
+  (
+    MapMode(),
+    Action.toggleInputs ||
+        Action.inputTap ||
+        Action.inputHold ||
+        Action.inputCrosshair,
+  ) =>
+    (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,
@@ -293,12 +375,33 @@ Status? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
 };
 
-/// A map gesture that drops a waypoint where it touches.
-enum Drop { tap }
+/// How the user drops a waypoint on the map.
+enum DropInput {
+  /// A tap, where it touched.
+  tap,
 
-/// The gesture that drops a waypoint in [mode], if any.
-Drop? armedDrop(Mode mode) => switch (mode) {
-  MapMode(subPage: PointAdd(naming: null)) => Drop.tap,
+  /// A long press, where it touched.
+  hold,
+
+  /// A key, at the crosshair in the map's center.
+  crosshair,
+}
+
+String _inputLabel(DropInput input) => switch (input) {
+  DropInput.tap => 'TAP',
+  DropInput.hold => 'HOLD',
+  DropInput.crosshair => 'XHAIR',
+};
+
+Action _chooseInput(DropInput input) => switch (input) {
+  DropInput.tap => Action.inputTap,
+  DropInput.hold => Action.inputHold,
+  DropInput.crosshair => Action.inputCrosshair,
+};
+
+/// The input that drops a waypoint in [mode], if one is armed.
+DropInput? armedDrop(Mode mode) => switch (mode) {
+  MapMode(subPage: PointAdd(naming: null), :final input) => input,
   MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
 };
