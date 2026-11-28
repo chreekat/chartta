@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:maplibre/maplibre.dart';
 
-/// Finds the user's position; null when there is none to be had.
-typedef Locate = Future<Geographic?> Function();
-
 /// How long a fix may take. A receiver that has been off for days needs
 /// most of a minute under open sky.
 const _fixLimit = Duration(seconds: 60);

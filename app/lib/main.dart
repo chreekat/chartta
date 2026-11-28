@@ -5,7 +5,6 @@ import 'package:maplibre/maplibre.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'location/gps.dart';
 import 'map/map_view.dart';
 import 'modes/mode.dart';
 import 'ui/shell.dart';
@@ -29,14 +28,12 @@ class CharttaApp extends StatelessWidget {
       ),
       fontFamily: 'monospace',
     ),
-    home: const MapPage(locate: phonePosition),
+    home: const MapPage(),
   );
 }
 
 class MapPage extends StatefulWidget {
-  const MapPage({required this.locate, super.key});
-
-  final Locate locate;
+  const MapPage({super.key});
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -64,7 +61,7 @@ class _MapPageState extends State<MapPage> {
     setState(() => _mode = mode);
     final map = _map;
     if (effect == null || map == null) return;
-    perform(map, widget.locate, effect).whenComplete(() {
+    perform(map, effect).whenComplete(() {
       final next = after(effect);
       if (next != null && mounted) _send(next);
     });
