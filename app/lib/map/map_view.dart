@@ -71,7 +71,7 @@ class MapView extends StatelessWidget {
               size: WaypointMark.labelSize,
               // The label's left edge at the point, clear of the symbol.
               alignment: Alignment.centerLeft,
-              child: WaypointLabel(ident: waypoint.ident),
+              child: WaypointLabel(text: waypoint.label),
             ),
           ],
         ],

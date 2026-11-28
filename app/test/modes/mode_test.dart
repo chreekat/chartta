@@ -167,7 +167,10 @@ void main() {
     test('shows the ident the next waypoint will get', () {
       const here = Geographic(lon: 24.1, lat: 68.0);
       const one = [Waypoint(index: 1, position: here)];
-      expect(status(const MapMode(subPage: PointAdd()), one), 'W02');
+      expect(
+        status(const MapMode(subPage: PointAdd()), one),
+        const StatusLine('W02'),
+      );
       expect(status(const MapMode(subPage: PointSubPage()), one), isNull);
     });
   });
@@ -176,6 +179,43 @@ void main() {
     expect(armedDrop(const MapMode(subPage: PointAdd())), Drop.tap);
     expect(armedDrop(const MapMode(subPage: PointSubPage())), isNull);
     expect(armedDrop(const MapMode()), isNull);
+  });
+
+  group('dropping a waypoint', () {
+    const here = Geographic(lon: 24.1, lat: 68.0);
+    const one = [Waypoint(index: 1, position: here)];
+
+    test('adds it and prompts for its free text', () {
+      final (mode, waypoints) = drop(
+        const MapMode(subPage: PointAdd()),
+        one,
+        here,
+      );
+      expect(waypoints.map((w) => w.ident), ['W01', 'W02']);
+      expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
+      expect(status(mode, waypoints), const FreeTextPrompt(ident: 'W02'));
+    });
+
+    test('arms no drop while the prompt is up', () {
+      expect(armedDrop(const MapMode(subPage: PointAdd(naming: 1))), isNull);
+    });
+
+    test('entering the free text names it and leaves ADD format', () {
+      final (mode, waypoints) = enterFreeText(
+        const MapMode(subPage: PointAdd(naming: 1)),
+        one,
+        'lunch',
+      );
+      expect(mode, const MapMode(subPage: PointSubPage()));
+      expect(waypoints.single.label, 'LUNCH');
+    });
+
+    test('leaving ADD format closes the prompt, the waypoint unnamed', () {
+      expect(
+        step(const MapMode(subPage: PointAdd(naming: 1)), Action.toggleAdd),
+        (const MapMode(subPage: PointSubPage()), null),
+      );
+    });
   });
 
   test('facing north has no follow-up', () {

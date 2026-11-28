@@ -55,6 +55,12 @@ class _MapPageState extends State<MapPage> {
     return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
   }
 
+  void _update((Mode, List<Waypoint>) next) => setState(() {
+    final (mode, waypoints) = next;
+    _mode = mode;
+    _waypoints = waypoints;
+  });
+
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
     final (mode, effect) = step(_mode, action);
@@ -79,6 +85,8 @@ class _MapPageState extends State<MapPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    // The keyboard covers the map; the shell lifts the status window clear.
+    resizeToAvoidBottomInset: false,
     body: SafeArea(
       child: FutureBuilder(
         future: _archivePath,
@@ -98,12 +106,12 @@ class _MapPageState extends State<MapPage> {
               },
               waypoints: _waypoints,
               drop: armedDrop(_mode),
-              onDrop: (position) => setState(
-                () => _waypoints = addWaypoint(_waypoints, position),
-              ),
+              onDrop: (position) => _update(drop(_mode, _waypoints, position)),
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
+            onFreeText: (text) =>
+                _update(enterFreeText(_mode, _waypoints, text)),
           );
         },
       ),

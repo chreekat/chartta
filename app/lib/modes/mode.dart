@@ -2,6 +2,8 @@
 /// which soft keys that mode shows, and what a key press does. Pure Dart.
 library;
 
+import 'package:maplibre/maplibre.dart' show Geographic;
+
 import '../points/waypoint.dart';
 
 /// How the map is turned.
@@ -51,16 +53,19 @@ final class PointSubPage extends SubPage {
 
 /// The POINT sub-page in ADD format: adding a waypoint.
 final class PointAdd extends SubPage {
-  const PointAdd();
+  const PointAdd({this.naming});
+
+  /// The index of the waypoint whose free text is being entered, if any.
+  final int? naming;
 
   @override
-  bool operator ==(Object other) => other is PointAdd;
+  bool operator ==(Object other) => other is PointAdd && other.naming == naming;
 
   @override
-  int get hashCode => (PointAdd).hashCode;
+  int get hashCode => naming.hashCode;
 
   @override
-  String toString() => 'PointAdd';
+  String toString() => 'PointAdd(naming: $naming)';
 }
 
 /// The display's mode (the TSD's page).
@@ -240,10 +245,51 @@ Action? after(Effect effect) => switch (effect) {
   Effect.centerOnPosition => Action.centeringEnded,
 };
 
-/// The status window's text in [mode], given the [waypoints] on the map;
-/// null when the window is not shown.
-String? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
-  MapMode(subPage: PointAdd()) => nextIdent(waypoints),
+/// What the status window shows.
+sealed class Status {
+  const Status();
+}
+
+/// A line of text.
+final class StatusLine extends Status {
+  const StatusLine(this.text);
+
+  final String text;
+
+  @override
+  bool operator ==(Object other) => other is StatusLine && other.text == text;
+
+  @override
+  int get hashCode => text.hashCode;
+
+  @override
+  String toString() => 'StatusLine($text)';
+}
+
+/// The prompt for the free text of the waypoint called [ident].
+final class FreeTextPrompt extends Status {
+  const FreeTextPrompt({required this.ident});
+
+  final String ident;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FreeTextPrompt && other.ident == ident;
+
+  @override
+  int get hashCode => ident.hashCode;
+
+  @override
+  String toString() => 'FreeTextPrompt($ident)';
+}
+
+/// The status window in [mode], given the [waypoints] on the map; null when
+/// the window is not shown.
+Status? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
+  MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
+    ident: identOf(index),
+  ),
+  MapMode(subPage: PointAdd(naming: null)) => StatusLine(nextIdent(waypoints)),
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
 };
 
@@ -252,6 +298,34 @@ enum Drop { tap }
 
 /// The gesture that drops a waypoint in [mode], if any.
 Drop? armedDrop(Mode mode) => switch (mode) {
-  MapMode(subPage: PointAdd()) => Drop.tap,
+  MapMode(subPage: PointAdd(naming: null)) => Drop.tap,
+  MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
+};
+
+/// [waypoints] with a new one at [position], and [mode] prompting for its
+/// free text.
+(Mode, List<Waypoint>) drop(
+  Mode mode,
+  List<Waypoint> waypoints,
+  Geographic position,
+) => switch (mode) {
+  final MapMode map => (
+    map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),
+    addWaypoint(waypoints, position),
+  ),
+};
+
+/// [waypoints] with the prompted-for waypoint called [text], and [mode]
+/// out of ADD format: the waypoint is added.
+(Mode, List<Waypoint>) enterFreeText(
+  Mode mode,
+  List<Waypoint> waypoints,
+  String text,
+) => switch (mode) {
+  MapMode(subPage: PointAdd(naming: final index?)) && final map => (
+    map.copyWith(subPage: const PointSubPage()),
+    nameWaypoint(waypoints, index, text),
+  ),
+  _ => (mode, waypoints),
 };

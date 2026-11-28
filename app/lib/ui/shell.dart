@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart' hide Action;
+import 'package:flutter/services.dart';
 
 import '../modes/mode.dart';
+import '../points/waypoint.dart' show freeTextLimit;
 import 'soft_key.dart';
 
 /// The TSD shell of DESIGN.md: [map] fills the display, and [mode]'s soft
 /// keys are drawn over its edges: a left and a right column, and a bottom
 /// row ending at the bottom right corner. A key press sends the key's
 /// action to [onKey]. [status], if any, shows in a window above the
-/// bottom row.
+/// bottom row, or above the keyboard while one is up; free text entered
+/// at its prompt goes to [onFreeText].
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
     required this.map,
     required this.onKey,
     this.status,
+    this.onFreeText,
     super.key,
   });
 
   final Mode mode;
-  final String? status;
+  final Status? status;
   final Widget map;
   final void Function(Action action) onKey;
+  final void Function(String text)? onFreeText;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -84,42 +89,71 @@ class Shell extends StatelessWidget {
             ],
           ),
         ),
-        if (status case final text?)
+        if (status case final status?)
           Positioned(
             left: SoftKey.edgeMargin,
             right: SoftKey.edgeMargin,
-            bottom: SoftKey.minHeight,
-            child: _StatusWindow(text: text),
+            bottom: SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
+            child: _StatusWindow(
+              status: status,
+              onFreeText: onFreeText ?? (_) {},
+            ),
           ),
       ],
     );
   }
 }
 
-/// The TSD's status window: a boxed line of text on the background color.
+/// The TSD's status window: a boxed line of text on the background color,
+/// or a prompt with a field to type into.
 class _StatusWindow extends StatelessWidget {
-  const _StatusWindow({required this.text});
+  const _StatusWindow({required this.status, required this.onFreeText});
 
-  final String text;
+  final Status status;
+  final void Function(String text) onFreeText;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 14,
+      fontWeight: FontWeight.bold,
+      color: scheme.onSurface,
+    );
     return Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       decoration: BoxDecoration(
         color: scheme.surface,
         border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: scheme.onSurface,
+      child: switch (status) {
+        StatusLine(:final text) => Text(text, style: style),
+        FreeTextPrompt(:final ident) => Row(
+          children: [
+            Text('$ident FREE:', style: style),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                autofocus: true,
+                style: style,
+                cursorColor: scheme.onSurface,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(freeTextLimit),
+                  TextInputFormatter.withFunction(
+                    (_, value) =>
+                        value.copyWith(text: value.text.toUpperCase()),
+                  ),
+                ],
+                decoration: const InputDecoration.collapsed(hintText: null),
+                onSubmitted: onFreeText,
+              ),
+            ),
+          ],
         ),
-      ),
+      },
     );
   }
 }

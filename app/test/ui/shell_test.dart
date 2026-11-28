@@ -7,13 +7,32 @@ import 'package:flutter_test/flutter_test.dart';
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
+  testWidgets('the free text prompt sends what was entered', (tester) async {
+    final entered = <String>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: PointAdd(naming: 2)),
+          status: const FreeTextPrompt(ident: 'W02'),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          onFreeText: entered.add,
+        ),
+      ),
+    );
+    expect(find.text('W02 FREE:'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'lunch');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    expect(entered, ['LUNCH']);
+  });
+
   testWidgets('the left column sits against the left edge, and the status '
       'window above the bottom row', (tester) async {
     await tester.pumpWidget(
       host(
         Shell(
           mode: const MapMode(subPage: PointAdd()),
-          status: 'W01',
+          status: const StatusLine('W01'),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
         ),

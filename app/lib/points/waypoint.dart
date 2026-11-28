@@ -2,25 +2,35 @@ import 'package:maplibre/maplibre.dart';
 
 /// A point the user put on the map.
 final class Waypoint {
-  const Waypoint({required this.index, required this.position});
+  const Waypoint({required this.index, required this.position, this.freeText});
 
   /// Its number among the waypoints, from 1; no two share one.
   final int index;
   final Geographic position;
 
+  /// What the user called it: uppercase, at most [freeTextLimit]
+  /// characters, never blank. Null when unnamed.
+  final String? freeText;
+
   /// The short name the map labels it with: `W` and the index, at least two
   /// digits.
   String get ident => identOf(index);
 
+  /// What the map labels it with.
+  String get label => freeText ?? ident;
+
   @override
   bool operator ==(Object other) =>
-      other is Waypoint && other.index == index && other.position == position;
+      other is Waypoint &&
+      other.index == index &&
+      other.position == position &&
+      other.freeText == freeText;
 
   @override
-  int get hashCode => Object.hash(index, position);
+  int get hashCode => Object.hash(index, position, freeText);
 
   @override
-  String toString() => 'Waypoint($ident, $position)';
+  String toString() => 'Waypoint($ident, $position, $freeText)';
 }
 
 /// The ident of the waypoint numbered [index].
@@ -44,3 +54,21 @@ List<Waypoint> addWaypoint(List<Waypoint> waypoints, Geographic position) => [
   ...waypoints,
   Waypoint(index: nextIndex(waypoints), position: position),
 ];
+
+/// The most characters a waypoint's free text holds.
+const freeTextLimit = 8;
+
+/// [waypoints] with the one numbered [index] called [text], made uppercase
+/// and cut to [freeTextLimit]; blank text leaves it unnamed.
+List<Waypoint> nameWaypoint(List<Waypoint> waypoints, int index, String text) {
+  final trimmed = text.trim().toUpperCase();
+  final freeText = trimmed.isEmpty
+      ? null
+      : trimmed.substring(0, trimmed.length.clamp(0, freeTextLimit));
+  return [
+    for (final w in waypoints)
+      w.index == index
+          ? Waypoint(index: w.index, position: w.position, freeText: freeText)
+          : w,
+  ];
+}

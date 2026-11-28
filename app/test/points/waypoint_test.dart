@@ -27,4 +27,21 @@ void main() {
     ];
     expect(nextIdent(full), 'W100');
   });
+
+  group('free text', () {
+    const one = [Waypoint(index: 1, position: here)];
+
+    test('labels the waypoint; without it the ident does', () {
+      expect(one.single.label, 'W01');
+      expect(nameWaypoint(one, 1, 'lunch').single.label, 'LUNCH');
+    });
+
+    test('is uppercase and at most 8 characters', () {
+      expect(nameWaypoint(one, 1, 'overnight').single.freeText, 'OVERNIGH');
+    });
+
+    test('left blank, the waypoint stays unnamed', () {
+      expect(nameWaypoint(one, 1, '  ').single.freeText, isNull);
+    });
+  });
 }

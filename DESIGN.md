@@ -48,7 +48,12 @@ The POINT sub-page's left column:
 
 - `ADD`, maintained: the ADD format, for adding a waypoint. Its status
   window shows the ident the next waypoint gets: `W` and the lowest
-  number no waypoint holds, `W01` first.
+  number no waypoint holds, `W01` first. A tap on the map drops the
+  waypoint there, and the status window turns into the prompt
+  `W01 FREE:` for its free text, with the keyboard up: up to 8
+  characters, uppercase. Enter adds the waypoint and leaves ADD format;
+  entered blank, the waypoint has no free text. Leaving ADD format at
+  the prompt keeps the waypoint without free text.
 
 ## Gestures
 
@@ -60,7 +65,7 @@ Exactly these:
 | pinch | zoom, about the pinch center, scale only |
 | double tap, then drag the second touch | zoom about where it went down: drag down to zoom in, up to zoom out |
 | two-finger twist | turn the map, only while `N-UP` is off |
-| tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format |
+| tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format before its free text prompt |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
@@ -78,7 +83,8 @@ tilt. A gesture that is not in the table does nothing.
   exactly the size of its glyphs, with no margin, as on the TSD; that is
   what makes it read over any map color without a strip behind it. A box
   hugs its label with a hair of margin and is filled the same way.
-- A waypoint is a green ring at its position with its ident beside it,
-  each on the background color like the soft keys.
+- A waypoint is a green ring at its position with its free text beside
+  it, or its ident when it has none, each on the background color like
+  the soft keys.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.
