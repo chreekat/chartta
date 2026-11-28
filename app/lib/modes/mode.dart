@@ -78,34 +78,25 @@ enum KeyDisplay {
 }
 
 /// A soft key as a mode shows it.
-final class SoftKeySpec {
-  const SoftKeySpec(this.label, this.display);
-
-  final String label;
-  final KeyDisplay display;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SoftKeySpec && other.label == label && other.display == display;
-
-  @override
-  int get hashCode => Object.hash(label, display);
-
-  @override
-  String toString() => 'SoftKeySpec($label, $display)';
-}
+typedef SoftKeySpec = ({String label, KeyDisplay display});
 
 /// The right column of [mode], top down; a key's index is its position.
 List<SoftKeySpec> softKeys(Mode mode) => switch (mode) {
   MapMode(:final orientation, :final centering) => [
-    SoftKeySpec('N-UP', switch (orientation) {
-      MapOrientation.northUp => KeyDisplay.boxed,
-      MapOrientation.free => KeyDisplay.plain,
-    }),
-    SoftKeySpec('CTR', switch (centering) {
-      Centering.idle => KeyDisplay.plain,
-      Centering.seeking => KeyDisplay.inverse,
-    }),
+    (
+      label: 'N-UP',
+      display: switch (orientation) {
+        MapOrientation.northUp => KeyDisplay.boxed,
+        MapOrientation.free => KeyDisplay.plain,
+      },
+    ),
+    (
+      label: 'CTR',
+      display: switch (centering) {
+        Centering.idle => KeyDisplay.plain,
+        Centering.seeking => KeyDisplay.inverse,
+      },
+    ),
   ],
 };
 

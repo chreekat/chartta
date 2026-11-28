@@ -6,15 +6,15 @@ void main() {
     test('N-UP is boxed while north is up and plain while free', () {
       final up = softKeys(const MapMode(orientation: MapOrientation.northUp));
       final free = softKeys(const MapMode(orientation: MapOrientation.free));
-      expect(up[0], const SoftKeySpec('N-UP', KeyDisplay.boxed));
-      expect(free[0], const SoftKeySpec('N-UP', KeyDisplay.plain));
+      expect(up[0], (label: 'N-UP', display: KeyDisplay.boxed));
+      expect(free[0], (label: 'N-UP', display: KeyDisplay.plain));
     });
 
     test('CTR sits below N-UP, inverse while the position is sought', () {
       final idle = softKeys(const MapMode());
       final seeking = softKeys(const MapMode(centering: Centering.seeking));
-      expect(idle[1], const SoftKeySpec('CTR', KeyDisplay.plain));
-      expect(seeking[1], const SoftKeySpec('CTR', KeyDisplay.inverse));
+      expect(idle[1], (label: 'CTR', display: KeyDisplay.plain));
+      expect(seeking[1], (label: 'CTR', display: KeyDisplay.inverse));
       expect(actionOf(const MapMode(), 1), Action.centerOnMe);
     });
   });
