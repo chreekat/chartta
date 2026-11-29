@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../modes/mode.dart';
 import '../points/waypoint.dart' show freeTextLimit;
+import 'label_text.dart';
 import 'soft_key.dart';
 
 /// The TSD shell of DESIGN.md: [map] fills the display, and [mode]'s soft
@@ -115,12 +116,7 @@ class _StatusWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = TextStyle(
-      fontFamily: 'monospace',
-      fontSize: 14,
-      fontWeight: FontWeight.bold,
-      color: scheme.onSurface,
-    );
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     return Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       decoration: BoxDecoration(

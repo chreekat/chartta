@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../modes/mode.dart';
+import 'label_text.dart';
 
 /// A TSD-style soft key: an uppercase fixed-width label at the screen edge
 /// on a backdrop exactly the size of its glyphs, drawn as [display] says:
@@ -71,16 +72,7 @@ class _SoftKeyState extends State<SoftKey> {
           ),
           child: Text(
             widget.label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: ink,
-              backgroundColor: paper,
-              // The backdrop is the line box, so the line is the glyphs.
-              height: 0.95,
-              leadingDistribution: TextLeadingDistribution.even,
-            ),
+            style: labelText(ink: ink, paper: paper),
           ),
         ),
       ),

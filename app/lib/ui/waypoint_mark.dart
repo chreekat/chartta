@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'label_text.dart';
+
 /// How a waypoint is drawn on the map: a ring at its position and its
 /// label beside it, in the soft keys' ink on their paper.
 abstract final class WaypointMark {
@@ -42,15 +44,7 @@ class WaypointLabel extends StatelessWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           text,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: scheme.onSurface,
-            backgroundColor: scheme.surface,
-            height: 0.95,
-            leadingDistribution: TextLeadingDistribution.even,
-          ),
+          style: labelText(ink: scheme.onSurface, paper: scheme.surface),
         ),
       ),
     );
