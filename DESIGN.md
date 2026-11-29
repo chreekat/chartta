@@ -26,7 +26,9 @@ Chartta borrows from it:
 5. **An arrow means a sub-page.** A key that opens a sub-page carries a
    right-facing arrow above its label, exactly as wide as the label: a
    thin shaft with a small head. Its box, while the sub-page is
-   open, encloses arrow and label and shows the map between them.
+   open, encloses arrow and label; the label's backdrop fills the box out
+   to its border beside and below the label, and the map shows around
+   the arrow.
 
 ## Screen layout (phone, portrait)
 

@@ -69,13 +69,15 @@ class _SoftKeyState extends State<SoftKey> {
         padding: const EdgeInsets.all(SoftKey.edgeMargin),
         alignment: widget.alignment,
         child: Container(
-          padding: const EdgeInsets.all(SoftKey.boxMargin),
+          padding: switch (widget.opens) {
+            Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
+            Opens.subPage => EdgeInsets.zero,
+          },
           decoration: BoxDecoration(
             color: switch (widget.opens) {
               _ when inverse => paper,
               Opens.nothing when boxed => paper,
-              // A sub-page key's box shows the map between arrow and label.
-              _ => Colors.transparent,
+              Opens.nothing || Opens.subPage => Colors.transparent,
             },
             // Present but invisible when unboxed, so a box never moves the label.
             border: Border.all(
@@ -90,9 +92,27 @@ class _SoftKeyState extends State<SoftKey> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PageArrow(ink: ink, paper: paper),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SoftKey.boxMargin,
+                      SoftKey.boxMargin,
+                      SoftKey.boxMargin,
+                      0,
+                    ),
+                    child: PageArrow(ink: ink, paper: paper),
+                  ),
+                  // The map shows between arrow and label.
                   const SizedBox(height: SoftKey.boxMargin),
-                  label,
+                  Container(
+                    color: boxed ? paper : Colors.transparent,
+                    padding: const EdgeInsets.fromLTRB(
+                      SoftKey.boxMargin,
+                      0,
+                      SoftKey.boxMargin,
+                      SoftKey.boxMargin,
+                    ),
+                    child: label,
+                  ),
                 ],
               ),
             ),

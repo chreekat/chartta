@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets('a page key has an arrow above its label, as wide as it; its '
-      'box encloses both and shows the map between them', (tester) async {
+      'box encloses both, filled around the label alone', (tester) async {
     await tester.pumpWidget(
       host(
         SoftKey(
@@ -140,20 +140,22 @@ void main() {
     expect(arrow.bottom, lessThanOrEqualTo(label.top));
     expect(arrow.left, label.left);
     expect(arrow.width, label.width);
-    final box = tester.widget<Container>(
-      find
-          .ancestor(
-            of: find.byType(PageArrow),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    final decoration = box.decoration as BoxDecoration?;
+    final boxFinder = find
+        .ancestor(of: find.byType(PageArrow), matching: find.byType(Container))
+        .first;
+    final decoration =
+        tester.widget<Container>(boxFinder).decoration as BoxDecoration?;
     expect((decoration?.border as Border?)?.top.color, Colors.white);
     expect(decoration?.color, Colors.transparent);
-    expect(
-      tester.widget<Text>(find.text('POINT')).style?.backgroundColor,
-      Colors.black,
-    );
+    final inside = tester.getRect(boxFinder).deflate(SoftKey.boxWidth);
+    final backdropFinder = find
+        .ancestor(of: find.text('POINT'), matching: find.byType(Container))
+        .first;
+    expect(tester.widget<Container>(backdropFinder).color, Colors.black);
+    final backdrop = tester.getRect(backdropFinder);
+    expect(backdrop.left, inside.left);
+    expect(backdrop.right, inside.right);
+    expect(backdrop.bottom, inside.bottom);
+    expect(backdrop.top, greaterThan(arrow.bottom));
   });
 }
