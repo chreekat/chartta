@@ -121,4 +121,37 @@ void main() {
       greaterThanOrEqualTo(SoftKey.minHeight),
     );
   });
+
+  testWidgets('a page key has an arrow above its label; its box encloses '
+      'both and shows the map between them', (tester) async {
+    await tester.pumpWidget(
+      host(
+        SoftKey(
+          label: 'point',
+          opens: Opens.subPage,
+          display: KeyDisplay.boxed,
+          alignment: Alignment.bottomCenter,
+          onPressed: () {},
+        ),
+      ),
+    );
+    final arrow = tester.getRect(find.byType(PageArrow));
+    final label = tester.getRect(find.text('POINT'));
+    expect(arrow.bottom, lessThanOrEqualTo(label.top));
+    final box = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byType(PageArrow),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = box.decoration as BoxDecoration?;
+    expect((decoration?.border as Border?)?.top.color, Colors.white);
+    expect(decoration?.color, Colors.transparent);
+    expect(
+      tester.widget<Text>(find.text('POINT')).style?.backgroundColor,
+      Colors.black,
+    );
+  });
 }

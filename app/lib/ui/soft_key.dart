@@ -13,10 +13,14 @@ class SoftKey extends StatefulWidget {
     required this.display,
     required this.alignment,
     required this.onPressed,
+    this.opens = Opens.nothing,
     super.key,
   });
 
   final String label;
+
+  /// A key that opens a sub-page carries a [PageArrow] above its label.
+  final Opens opens;
   final KeyDisplay display;
 
   /// Where the label sits in the key's cell: against its screen edge.
@@ -50,6 +54,10 @@ class _SoftKeyState extends State<SoftKey> {
     final (ink, paper) = inverse
         ? (scheme.surface, scheme.onSurface)
         : (scheme.onSurface, scheme.surface);
+    final label = Text(
+      widget.label.toUpperCase(),
+      style: labelText(ink: ink, paper: paper),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
@@ -63,19 +71,86 @@ class _SoftKeyState extends State<SoftKey> {
         child: Container(
           padding: const EdgeInsets.all(SoftKey.boxMargin),
           decoration: BoxDecoration(
-            color: boxed || inverse ? paper : Colors.transparent,
+            color: switch (widget.opens) {
+              _ when inverse => paper,
+              Opens.nothing when boxed => paper,
+              // A sub-page key's box shows the map between arrow and label.
+              _ => Colors.transparent,
+            },
             // Present but invisible when unboxed, so a box never moves the label.
             border: Border.all(
               color: boxed ? ink : Colors.transparent,
               width: SoftKey.boxWidth,
             ),
           ),
-          child: Text(
-            widget.label.toUpperCase(),
-            style: labelText(ink: ink, paper: paper),
-          ),
+          child: switch (widget.opens) {
+            Opens.nothing => label,
+            Opens.subPage => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: switch (widget.alignment.x) {
+                < 0 => CrossAxisAlignment.start,
+                > 0 => CrossAxisAlignment.end,
+                _ => CrossAxisAlignment.center,
+              },
+              children: [
+                PageArrow(ink: ink, paper: paper),
+                const SizedBox(height: SoftKey.boxMargin),
+                label,
+              ],
+            ),
+          },
         ),
       ),
     );
   }
+}
+
+/// The right-facing arrow above a sub-page key's label: an [ink] shaft and
+/// head outlined in [paper].
+class PageArrow extends StatelessWidget {
+  const PageArrow({required this.ink, required this.paper, super.key});
+
+  final Color ink;
+  final Color paper;
+
+  static const Size size = Size(20, 10);
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: size,
+    painter: _PageArrowPainter(ink: ink, paper: paper),
+  );
+}
+
+class _PageArrowPainter extends CustomPainter {
+  _PageArrowPainter({required this.ink, required this.paper});
+
+  final Color ink;
+  final Color paper;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final mid = size.height / 2;
+    final tip = Offset(size.width - 2, mid);
+    final path = Path()
+      ..moveTo(2, mid)
+      ..lineTo(tip.dx, tip.dy)
+      ..moveTo(tip.dx - mid + 1, 1)
+      ..lineTo(tip.dx, tip.dy)
+      ..lineTo(tip.dx - mid + 1, size.height - 1);
+    for (final (color, width) in [(paper, 5.0), (ink, 2.0)]) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..strokeWidth = width
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.square,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PageArrowPainter old) =>
+      old.ink != ink || old.paper != paper;
 }

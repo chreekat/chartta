@@ -141,7 +141,21 @@ enum KeyDisplay {
 }
 
 /// A soft key as a mode shows it, and what pressing it sends.
-typedef SoftKeySpec = ({String label, KeyDisplay display, Action action});
+/// What pressing a key shows.
+enum Opens {
+  /// Nothing new: the key commands an action or sets an option.
+  nothing,
+
+  /// A sub-page.
+  subPage,
+}
+
+typedef SoftKeySpec = ({
+  String label,
+  Opens opens,
+  KeyDisplay display,
+  Action action,
+});
 
 /// A mode's soft keys: the left and right columns top down, and the bottom
 /// row ending at the right edge.
@@ -159,6 +173,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       PointSubPage() || PointAdd() => [
         (
           label: 'ADD',
+          opens: Opens.nothing,
           display: switch (subPage) {
             PointAdd() => KeyDisplay.boxed,
             _ => KeyDisplay.plain,
@@ -170,6 +185,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     right: [
       (
         label: 'N-UP',
+        opens: Opens.nothing,
         display: switch (orientation) {
           MapOrientation.northUp => KeyDisplay.boxed,
           MapOrientation.free => KeyDisplay.plain,
@@ -178,6 +194,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       ),
       (
         label: 'CTR',
+        opens: Opens.nothing,
         display: switch (centering) {
           Centering.idle => KeyDisplay.plain,
           Centering.seeking => KeyDisplay.inverse,
@@ -188,6 +205,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     bottom: [
       (
         label: 'POINT',
+        opens: Opens.subPage,
         display: switch (subPage) {
           NoSubPage() => KeyDisplay.plain,
           PointSubPage() || PointAdd() => KeyDisplay.boxed,

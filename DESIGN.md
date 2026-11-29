@@ -23,6 +23,9 @@ Chartta borrows from it:
    commands an action, draws its label in inverse video for as long as
    the action runs. A key under the finger is inverse too.
 4. **Fixed positions.** A key never moves.
+5. **An arrow means a sub-page.** A key that opens a sub-page carries a
+   right-facing arrow above its label. Its box, while the sub-page is
+   open, encloses arrow and label and shows the map between them.
 
 ## Screen layout (phone, portrait)
 

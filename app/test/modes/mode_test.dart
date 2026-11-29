@@ -12,11 +12,13 @@ void main() {
           .right;
       expect(up[0], (
         label: 'N-UP',
+        opens: Opens.nothing,
         display: KeyDisplay.boxed,
         action: Action.toggleNorthUp,
       ));
       expect(free[0], (
         label: 'N-UP',
+        opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.toggleNorthUp,
       ));
@@ -28,11 +30,13 @@ void main() {
           .right;
       expect(idle[1], (
         label: 'CTR',
+        opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.centerOnMe,
       ));
       expect(seeking[1], (
         label: 'CTR',
+        opens: Opens.nothing,
         display: KeyDisplay.inverse,
         action: Action.centerOnMe,
       ));
@@ -107,11 +111,17 @@ void main() {
     test('POINT sits in the bottom row, boxed while the sub-page is open', () {
       const point = (
         label: 'POINT',
+        opens: Opens.subPage,
         display: KeyDisplay.boxed,
         action: Action.togglePoint,
       );
       expect(softKeys(const MapMode()).bottom, [
-        (label: 'POINT', display: KeyDisplay.plain, action: Action.togglePoint),
+        (
+          label: 'POINT',
+          opens: Opens.subPage,
+          display: KeyDisplay.plain,
+          action: Action.togglePoint,
+        ),
       ]);
       expect(softKeys(const MapMode(subPage: PointSubPage())).bottom, [point]);
     });
@@ -139,10 +149,20 @@ void main() {
       const add = (label: 'ADD', action: Action.toggleAdd);
       expect(softKeys(const MapMode()).left, isEmpty);
       expect(softKeys(const MapMode(subPage: PointSubPage())).left, [
-        (label: add.label, display: KeyDisplay.plain, action: add.action),
+        (
+          label: add.label,
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: add.action,
+        ),
       ]);
       expect(softKeys(const MapMode(subPage: PointAdd())).left, [
-        (label: add.label, display: KeyDisplay.boxed, action: add.action),
+        (
+          label: add.label,
+          opens: Opens.nothing,
+          display: KeyDisplay.boxed,
+          action: add.action,
+        ),
       ]);
       expect(
         softKeys(const MapMode(subPage: PointAdd())).bottom.single.display,
