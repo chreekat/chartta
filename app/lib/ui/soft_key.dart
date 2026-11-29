@@ -34,7 +34,7 @@ class SoftKey extends StatefulWidget {
   static const double boxMargin = 2;
 
   /// The width of the box's line.
-  static const double boxWidth = 2;
+  static const double boxWidth = 2.5;
 
   /// The space between the key's box and the screen edge.
   static const double edgeMargin = 8;
@@ -74,11 +74,8 @@ class _SoftKeyState extends State<SoftKey> {
             Opens.subPage => EdgeInsets.zero,
           },
           decoration: BoxDecoration(
-            color: switch (widget.opens) {
-              _ when inverse => paper,
-              Opens.nothing when boxed => paper,
-              Opens.nothing || Opens.subPage => Colors.transparent,
-            },
+            // A box leaves the map showing around the label's own backdrop.
+            color: inverse ? paper : Colors.transparent,
             // Present but invisible when unboxed, so a box never moves the label.
             border: Border.all(
               color: boxed ? ink : Colors.transparent,
@@ -103,8 +100,7 @@ class _SoftKeyState extends State<SoftKey> {
                   ),
                   // The map shows between arrow and label.
                   const SizedBox(height: SoftKey.boxMargin),
-                  Container(
-                    color: boxed ? paper : Colors.transparent,
+                  Padding(
                     padding: const EdgeInsets.fromLTRB(
                       SoftKey.boxMargin,
                       0,

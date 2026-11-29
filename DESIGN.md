@@ -26,9 +26,7 @@ Chartta borrows from it:
 5. **An arrow means a sub-page.** A key that opens a sub-page carries a
    right-facing arrow above its label, exactly as wide as the label: a
    thin shaft with a small head. Its box, while the sub-page is
-   open, encloses arrow and label; the label's backdrop fills the box out
-   to its border beside and below the label, and the map shows around
-   the arrow.
+   open, encloses arrow and label.
 
 ## Screen layout (phone, portrait)
 
@@ -88,7 +86,8 @@ tilt. A gesture that is not in the table does nothing.
 - Text drawn over the map sits on a backdrop in the background color
   exactly the size of its glyphs, with no margin, as on the TSD; that is
   what makes it read over any map color without a strip behind it. A box
-  hugs its label with a hair of margin and is filled the same way.
+  hugs its label with a hair of margin; boxing leaves the backdrop as it
+  is, and the map shows between backdrop and box.
 - A waypoint is a green ring at its position with its free text beside
   it, or its ident when it has none, each on the background color like
   the soft keys.

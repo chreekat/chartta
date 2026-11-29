@@ -21,8 +21,8 @@ BoxDecoration? boxOf(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'a boxed key is boxed a hair wider than its label, filled with the '
-    'background; a plain one is not boxed and shows the map',
+    'a boxed key is boxed a hair wider than its label and shows the map '
+    'inside the box; a plain one is not boxed',
     (tester) async {
       await tester.pumpWidget(
         host(
@@ -47,7 +47,7 @@ void main() {
         ),
       );
       expect((boxOf(tester)?.border as Border?)?.top.color, Colors.white);
-      expect(boxOf(tester)?.color, Colors.black);
+      expect(boxOf(tester)?.color, Colors.transparent);
       final boxWidth = tester.getSize(find.byType(Container).last).width;
       final textWidth = tester.getSize(find.byType(Text)).width;
       expect(
@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets('a page key has an arrow above its label, as wide as it; its '
-      'box encloses both, filled around the label alone', (tester) async {
+      'box encloses both and shows the map inside', (tester) async {
     await tester.pumpWidget(
       host(
         SoftKey(
@@ -147,15 +147,5 @@ void main() {
         tester.widget<Container>(boxFinder).decoration as BoxDecoration?;
     expect((decoration?.border as Border?)?.top.color, Colors.white);
     expect(decoration?.color, Colors.transparent);
-    final inside = tester.getRect(boxFinder).deflate(SoftKey.boxWidth);
-    final backdropFinder = find
-        .ancestor(of: find.text('POINT'), matching: find.byType(Container))
-        .first;
-    expect(tester.widget<Container>(backdropFinder).color, Colors.black);
-    final backdrop = tester.getRect(backdropFinder);
-    expect(backdrop.left, inside.left);
-    expect(backdrop.right, inside.right);
-    expect(backdrop.bottom, inside.bottom);
-    expect(backdrop.top, greaterThan(arrow.bottom));
   });
 }
