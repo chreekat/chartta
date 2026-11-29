@@ -61,9 +61,6 @@ class _MapPageState extends State<MapPage> {
     _waypoints = waypoints;
   });
 
-  void _dropAt(Geographic position) =>
-      _update(drop(_mode, _waypoints, position));
-
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
     final (mode, effect) = step(_mode, action);
@@ -76,9 +73,7 @@ class _MapPageState extends State<MapPage> {
   Future<void> _run(Effect effect) async {
     final map = _map;
     try {
-      if (map != null) {
-        await perform(map, effect, onDrop: _dropAt);
-      }
+      if (map != null) await perform(map, effect);
     } catch (exception, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: exception, stack: stack),
@@ -111,7 +106,7 @@ class _MapPageState extends State<MapPage> {
               },
               waypoints: _waypoints,
               drop: armedDrop(_mode),
-              onDrop: _dropAt,
+              onDrop: (position) => _update(drop(_mode, _waypoints, position)),
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,

@@ -4,7 +4,6 @@ import 'package:maplibre/maplibre.dart';
 import '../location/gps.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
-import '../ui/crosshair.dart';
 import '../ui/waypoint_mark.dart';
 import 'style.dart';
 
@@ -17,9 +16,8 @@ const _initialCamera = CameraUpdate.position(
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
 /// pan, scale-only pinch, double-tap-and-drag zoom, the rotation gesture
-/// while the orientation is free, and the tap or long press of [drop], if
-/// armed, sending where it touched to [onDrop]. A crosshair marks the
-/// center while [drop] is the crosshair.
+/// while the orientation is free, and [drop], if armed, sending where it
+/// touched to [onDrop].
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
@@ -34,7 +32,7 @@ class MapView extends StatelessWidget {
   final String archivePath;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
-  final modes.DropInput? drop;
+  final modes.Drop? drop;
   final void Function(Geographic position) onDrop;
   final void Function(MapController controller) onMapCreated;
 
@@ -56,15 +54,10 @@ class MapView extends StatelessWidget {
     ),
     onMapCreated: onMapCreated,
     onClick: switch (drop) {
-      modes.DropInput.tap => (event) => onDrop(event.point),
-      modes.DropInput.hold || modes.DropInput.crosshair || null => null,
-    },
-    onLongClick: switch (drop) {
-      modes.DropInput.hold => (event) => onDrop(event.point),
-      modes.DropInput.tap || modes.DropInput.crosshair || null => null,
+      modes.Drop.tap => (event) => onDrop(event.point),
+      null => null,
     },
     children: [
-      if (drop == modes.DropInput.crosshair) const Center(child: Crosshair()),
       WidgetLayer(
         markers: [
           for (final waypoint in waypoints) ...[
@@ -87,13 +80,9 @@ class MapView extends StatelessWidget {
   );
 }
 
-/// Performs [effect] on the map, sending a waypoint it drops to [onDrop].
-/// The camera jumps: nothing on the display slides.
-Future<void> perform(
-  MapController map,
-  modes.Effect effect, {
-  required void Function(Geographic position) onDrop,
-}) async {
+/// Performs [effect] on the map. The camera jumps: nothing on the display
+/// slides.
+Future<void> perform(MapController map, modes.Effect effect) async {
   switch (effect) {
     case modes.Effect.faceNorth:
       await map.moveCamera(const CameraUpdate.position(bearing: 0));
@@ -101,7 +90,5 @@ Future<void> perform(
       final position = await phonePosition();
       if (position == null) return;
       await map.moveCamera(CameraUpdate.position(center: position));
-    case modes.Effect.dropAtCenter:
-      onDrop(map.getCamera().center);
   }
 }

@@ -48,7 +48,6 @@ class Shell extends StatelessWidget {
               for (final key in keys.left)
                 SoftKey(
                   label: key.label,
-                  value: key.value,
                   display: key.display,
                   alignment: Alignment.centerLeft,
                   onPressed: () => onKey(key.action),
@@ -65,7 +64,6 @@ class Shell extends StatelessWidget {
               for (final key in keys.right)
                 SoftKey(
                   label: key.label,
-                  value: key.value,
                   display: key.display,
                   alignment: Alignment.centerRight,
                   onPressed: () => onKey(key.action),
@@ -83,7 +81,6 @@ class Shell extends StatelessWidget {
                   width: keyWidth,
                   child: SoftKey(
                     label: key.label,
-                    value: key.value,
                     display: key.display,
                     alignment: Alignment.bottomCenter,
                     onPressed: () => onKey(key.action),
