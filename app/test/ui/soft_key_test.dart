@@ -122,8 +122,8 @@ void main() {
     );
   });
 
-  testWidgets('a page key has an arrow above its label; its box encloses '
-      'both and shows the map between them', (tester) async {
+  testWidgets('a page key has an arrow above its label, as wide as it; its '
+      'box encloses both and shows the map between them', (tester) async {
     await tester.pumpWidget(
       host(
         SoftKey(
@@ -138,6 +138,8 @@ void main() {
     final arrow = tester.getRect(find.byType(PageArrow));
     final label = tester.getRect(find.text('POINT'));
     expect(arrow.bottom, lessThanOrEqualTo(label.top));
+    expect(arrow.left, label.left);
+    expect(arrow.width, label.width);
     final box = tester.widget<Container>(
       find
           .ancestor(

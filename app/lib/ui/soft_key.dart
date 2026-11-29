@@ -85,18 +85,16 @@ class _SoftKeyState extends State<SoftKey> {
           ),
           child: switch (widget.opens) {
             Opens.nothing => label,
-            Opens.subPage => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: switch (widget.alignment.x) {
-                < 0 => CrossAxisAlignment.start,
-                > 0 => CrossAxisAlignment.end,
-                _ => CrossAxisAlignment.center,
-              },
-              children: [
-                PageArrow(ink: ink, paper: paper),
-                const SizedBox(height: SoftKey.boxMargin),
-                label,
-              ],
+            Opens.subPage => IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PageArrow(ink: ink, paper: paper),
+                  const SizedBox(height: SoftKey.boxMargin),
+                  label,
+                ],
+              ),
             ),
           },
         ),
@@ -105,19 +103,20 @@ class _SoftKeyState extends State<SoftKey> {
   }
 }
 
-/// The right-facing arrow above a sub-page key's label: an [ink] shaft and
-/// head outlined in [paper].
+/// The right-facing arrow above a sub-page key's label, as wide as the
+/// label: an [ink] shaft and small head outlined in [paper].
 class PageArrow extends StatelessWidget {
   const PageArrow({required this.ink, required this.paper, super.key});
 
   final Color ink;
   final Color paper;
 
-  static const Size size = Size(20, 10);
+  /// The height of the head, which the arrow is drawn in.
+  static const double height = 8;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: size,
+    size: const Size.fromHeight(height),
     painter: _PageArrowPainter(ink: ink, paper: paper),
   );
 }
@@ -131,21 +130,21 @@ class _PageArrowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final mid = size.height / 2;
-    final tip = Offset(size.width - 2, mid);
+    final tip = Offset(size.width - 1, mid);
+    final head = mid - 1;
     final path = Path()
-      ..moveTo(2, mid)
+      ..moveTo(1, mid)
       ..lineTo(tip.dx, tip.dy)
-      ..moveTo(tip.dx - mid + 1, 1)
+      ..moveTo(tip.dx - head, mid - head)
       ..lineTo(tip.dx, tip.dy)
-      ..lineTo(tip.dx - mid + 1, size.height - 1);
-    for (final (color, width) in [(paper, 5.0), (ink, 2.0)]) {
+      ..lineTo(tip.dx - head, mid + head);
+    for (final (color, width) in [(paper, 4.0), (ink, 1.5)]) {
       canvas.drawPath(
         path,
         Paint()
           ..color = color
           ..strokeWidth = width
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.square,
+          ..style = PaintingStyle.stroke,
       );
     }
   }
