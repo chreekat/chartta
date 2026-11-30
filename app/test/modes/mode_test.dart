@@ -239,23 +239,19 @@ void main() {
   });
 
   group('the zoom menu', () {
-    test('ZOOM sits below CTR, boxed while its menu is open', () {
+    test('ZOOM sits below CTR', () {
       expect(softKeys(const MapMode()).right[2], (
         label: 'ZOOM',
         opens: Opens.nothing,
         display: KeyDisplay.plain,
-        action: Action.toggleZoomMenu,
+        action: Action.openZoomMenu,
       ));
-      expect(
-        softKeys(const MapMode(zoomMenu: ZoomMenu.open)).right[2].display,
-        KeyDisplay.boxed,
-      );
     });
 
-    test('pressing ZOOM opens it, and pressing it again closes it', () {
-      final (opened, _) = step(const MapMode(), Action.toggleZoomMenu);
+    test('pressing ZOOM opens it in place of the right column', () {
+      final (opened, _) = step(const MapMode(), Action.openZoomMenu);
       expect(opened, const MapMode(zoomMenu: ZoomMenu.open));
-      expect(step(opened, Action.toggleZoomMenu), (const MapMode(), null));
+      expect(softKeys(opened).right, isEmpty);
     });
 
     test('a touch outside it closes it', () {

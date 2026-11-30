@@ -42,9 +42,6 @@ class Shell extends StatelessWidget {
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
 
-  /// The width of a selection menu.
-  static const double menuWidth = 64;
-
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
@@ -63,9 +60,9 @@ class Shell extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: keyWidth,
+            right: SoftKey.edgeMargin,
             bottom: SoftKey.minHeight + columnGap,
-            width: menuWidth,
+            width: keyWidth - SoftKey.edgeMargin,
             height: columnSlots * SoftKey.minHeight,
             child: _ZoomMenu(
               onZoom: (dy) => onZoom?.call(-dy / dragPerZoomLevel),
@@ -148,7 +145,7 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The zoom selection menu: a box beside the right column; a vertical drag
+/// The zoom selection menu: a box in place of the right column; a vertical drag
 /// in it sends how far it moved, down positive, to [onZoom].
 class _ZoomMenu extends StatelessWidget {
   const _ZoomMenu({required this.onZoom});

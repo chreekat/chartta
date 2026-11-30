@@ -123,7 +123,7 @@ enum Action {
   centerOnMe,
   togglePoint,
   toggleAdd,
-  toggleZoomMenu,
+  openZoomMenu,
 
   /// A touch outside the open selection menu.
   closeMenu,
@@ -200,35 +200,35 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           ),
         ],
       },
-      right: [
-        (
-          label: 'N-UP',
-          opens: Opens.nothing,
-          display: switch (orientation) {
-            MapOrientation.northUp => KeyDisplay.boxed,
-            MapOrientation.free => KeyDisplay.plain,
-          },
-          action: Action.toggleNorthUp,
-        ),
-        (
-          label: 'CTR',
-          opens: Opens.nothing,
-          display: switch (centering) {
-            Centering.idle => KeyDisplay.plain,
-            Centering.seeking => KeyDisplay.inverse,
-          },
-          action: Action.centerOnMe,
-        ),
-        (
-          label: 'ZOOM',
-          opens: Opens.nothing,
-          display: switch (zoomMenu) {
-            ZoomMenu.closed => KeyDisplay.plain,
-            ZoomMenu.open => KeyDisplay.boxed,
-          },
-          action: Action.toggleZoomMenu,
-        ),
-      ],
+      right: switch (zoomMenu) {
+        ZoomMenu.open => [],
+        ZoomMenu.closed => [
+          (
+            label: 'N-UP',
+            opens: Opens.nothing,
+            display: switch (orientation) {
+              MapOrientation.northUp => KeyDisplay.boxed,
+              MapOrientation.free => KeyDisplay.plain,
+            },
+            action: Action.toggleNorthUp,
+          ),
+          (
+            label: 'CTR',
+            opens: Opens.nothing,
+            display: switch (centering) {
+              Centering.idle => KeyDisplay.plain,
+              Centering.seeking => KeyDisplay.inverse,
+            },
+            action: Action.centerOnMe,
+          ),
+          (
+            label: 'ZOOM',
+            opens: Opens.nothing,
+            display: KeyDisplay.plain,
+            action: Action.openZoomMenu,
+          ),
+        ],
+      },
       bottom: [
         (
           label: 'POINT',
@@ -278,15 +278,14 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     null,
   ),
   (MapMode(subPage: NoSubPage()), Action.toggleAdd) => (mode, null),
-  (MapMode(zoomMenu: ZoomMenu.closed) && final map, Action.toggleZoomMenu) => (
+  (final MapMode map, Action.openZoomMenu) => (
     map.copyWith(zoomMenu: ZoomMenu.open),
     null,
   ),
-  (
-    MapMode(zoomMenu: ZoomMenu.open) && final map,
-    Action.toggleZoomMenu || Action.closeMenu,
-  ) =>
-    (map.copyWith(zoomMenu: ZoomMenu.closed), null),
+  (MapMode(zoomMenu: ZoomMenu.open) && final map, Action.closeMenu) => (
+    map.copyWith(zoomMenu: ZoomMenu.closed),
+    null,
+  ),
   (MapMode(zoomMenu: ZoomMenu.closed), Action.closeMenu) => (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
