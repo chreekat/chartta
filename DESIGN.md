@@ -45,7 +45,8 @@ The right column, top down, on every sub-page:
   orientation stay as they were.
 - `ZOOM`: the zoom selection menu, a bar that takes the right
   column's place while open, boxed on three sides and open to the
-  screen's edge. A drag up in it zooms in, down
+  screen's edge, its title `ZOOM` written down its inner border, one
+  letter under the other, breaking the line. A drag up in it zooms in, down
   zooms out, about the map's center. A tap in it closes it. The map
   outside it works as usual.
 

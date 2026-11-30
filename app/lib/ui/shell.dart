@@ -149,6 +149,9 @@ class _ZoomMenu extends StatelessWidget {
   final void Function(double dy) onZoom;
   final VoidCallback onTap;
 
+  /// Room to center the title's letters on the border in.
+  static const double _titleSpan = 40;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -158,19 +161,42 @@ class _ZoomMenu extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) => onZoom(details.delta.dy),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(SoftKey.edgeMargin),
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          border: Border(top: side, left: side, bottom: side),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('IN', style: style),
-            Text('OUT', style: style),
-          ],
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Container(
+              padding: const EdgeInsets.all(SoftKey.edgeMargin),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border(top: side, left: side, bottom: side),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('IN', style: style),
+                  Text('OUT', style: style),
+                ],
+              ),
+            ),
+          ),
+          // The menu's title, down its inner border, which it breaks.
+          Positioned(
+            left: SoftKey.boxWidth / 2 - _titleSpan / 2,
+            width: _titleSpan,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final letter in 'ZOOM'.split(''))
+                    Text(letter, style: style),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
