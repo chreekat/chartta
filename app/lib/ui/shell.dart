@@ -53,9 +53,9 @@ class Shell extends StatelessWidget {
         Positioned.fill(child: map),
         if (mode case MapMode(zoomMenu: ZoomMenu.open)) ...[
           Positioned(
-            right: SoftKey.edgeMargin,
+            right: 0,
             bottom: SoftKey.minHeight + columnGap,
-            width: keyWidth - SoftKey.edgeMargin,
+            width: keyWidth,
             height: columnSlots * SoftKey.minHeight,
             child: _ZoomMenu(
               onZoom: (dy) => onZoom?.call(-dy / dragPerZoomLevel),
@@ -139,7 +139,8 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The zoom selection menu: a box in place of the right column. A vertical
+/// The zoom selection menu: a box in place of the right column, open to
+/// the screen's edge. A vertical
 /// drag in it sends how far it moved, down positive, to [onZoom]; a tap in
 /// it goes to [onTap].
 class _ZoomMenu extends StatelessWidget {
@@ -152,6 +153,7 @@ class _ZoomMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    final side = BorderSide(color: scheme.onSurface, width: SoftKey.boxWidth);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) => onZoom(details.delta.dy),
@@ -160,7 +162,7 @@ class _ZoomMenu extends StatelessWidget {
         padding: const EdgeInsets.all(SoftKey.edgeMargin),
         decoration: BoxDecoration(
           color: scheme.surface,
-          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+          border: Border(top: side, left: side, bottom: side),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

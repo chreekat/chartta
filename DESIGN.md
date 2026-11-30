@@ -43,8 +43,9 @@ The right column, top down, on every sub-page:
 - `N-UP`, maintained: holds north up.
 - `CTR`, momentary: centers the map on the phone's position. Zoom and
   orientation stay as they were.
-- `ZOOM`: the zoom selection menu, a boxed bar that takes the right
-  column's place while open. A drag up in it zooms in, down
+- `ZOOM`: the zoom selection menu, a bar that takes the right
+  column's place while open, boxed on three sides and open to the
+  screen's edge. A drag up in it zooms in, down
   zooms out, about the map's center. A tap in it closes it. The map
   outside it works as usual.
 
