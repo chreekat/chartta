@@ -254,7 +254,7 @@ void main() {
       expect(softKeys(opened).right, isEmpty);
     });
 
-    test('a touch outside it closes it', () {
+    test('a tap in it closes it', () {
       expect(step(const MapMode(zoomMenu: ZoomMenu.open), Action.closeMenu), (
         const MapMode(),
         null,
@@ -266,13 +266,6 @@ void main() {
         const MapMode(zoomMenu: ZoomMenu.open, subPage: PointSubPage()),
         null,
       ));
-    });
-
-    test('takes the tap from ADD format while open', () {
-      expect(
-        armedDrop(const MapMode(zoomMenu: ZoomMenu.open, subPage: PointAdd())),
-        isNull,
-      );
     });
   });
 

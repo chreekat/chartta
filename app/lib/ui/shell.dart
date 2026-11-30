@@ -12,7 +12,7 @@ import 'soft_key.dart';
 /// action to [onKey]. [status], if any, shows in a window above the
 /// bottom row, or above the keyboard while one is up; free text entered
 /// at its prompt goes to [onFreeText]. While the zoom menu is open, a drag
-/// in it zooms by [onZoom], and a touch elsewhere on the map closes it.
+/// in it zooms by [onZoom], and a tap in it closes it.
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
@@ -52,13 +52,6 @@ class Shell extends StatelessWidget {
       children: [
         Positioned.fill(child: map),
         if (mode case MapMode(zoomMenu: ZoomMenu.open)) ...[
-          Positioned.fill(
-            // The touch also reaches the map, so a pan starts at once.
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (_) => onKey(Action.closeMenu),
-            ),
-          ),
           Positioned(
             right: SoftKey.edgeMargin,
             bottom: SoftKey.minHeight + columnGap,
@@ -66,6 +59,7 @@ class Shell extends StatelessWidget {
             height: columnSlots * SoftKey.minHeight,
             child: _ZoomMenu(
               onZoom: (dy) => onZoom?.call(-dy / dragPerZoomLevel),
+              onTap: () => onKey(Action.closeMenu),
             ),
           ),
         ],
@@ -145,12 +139,14 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The zoom selection menu: a box in place of the right column; a vertical drag
-/// in it sends how far it moved, down positive, to [onZoom].
+/// The zoom selection menu: a box in place of the right column. A vertical
+/// drag in it sends how far it moved, down positive, to [onZoom]; a tap in
+/// it goes to [onTap].
 class _ZoomMenu extends StatelessWidget {
-  const _ZoomMenu({required this.onZoom});
+  const _ZoomMenu({required this.onZoom, required this.onTap});
 
   final void Function(double dy) onZoom;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +155,7 @@ class _ZoomMenu extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) => onZoom(details.delta.dy),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(SoftKey.edgeMargin),
         decoration: BoxDecoration(

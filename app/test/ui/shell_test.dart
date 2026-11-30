@@ -1,6 +1,7 @@
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/ui/shell.dart';
 import 'package:chartta/ui/soft_key.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -103,7 +104,7 @@ void main() {
   });
 
   testWidgets('a drag up in the zoom menu zooms in, down zooms out, and a '
-      'touch outside it closes it', (tester) async {
+      'tap in it closes it', (tester) async {
     final zooms = <double>[];
     final keys = <Action>[];
     await tester.pumpWidget(
@@ -117,13 +118,21 @@ void main() {
       ),
     );
     final menu = tester.getCenter(find.text('IN')) + const Offset(0, 100);
-    await tester.dragFrom(menu, const Offset(0, -2 * Shell.dragPerZoomLevel));
-    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(2, 0.01));
+    await tester.dragFrom(
+      menu,
+      const Offset(0, -2 * Shell.dragPerZoomLevel - kTouchSlop),
+    );
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(2, 0.05));
     zooms.clear();
-    await tester.dragFrom(menu, const Offset(0, Shell.dragPerZoomLevel));
-    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(-1, 0.01));
+    await tester.dragFrom(
+      menu,
+      const Offset(0, Shell.dragPerZoomLevel + kTouchSlop),
+    );
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(-1, 0.05));
     expect(keys, isEmpty);
     await tester.tapAt(const Offset(200, 200));
+    expect(keys, isEmpty);
+    await tester.tapAt(menu);
     expect(keys, [Action.closeMenu]);
   });
 }

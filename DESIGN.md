@@ -45,9 +45,8 @@ The right column, top down, on every sub-page:
   orientation stay as they were.
 - `ZOOM`: the zoom selection menu, a boxed bar that takes the right
   column's place while open. A drag up in it zooms in, down
-  zooms out, about the map's center. A touch on the map outside it
-  closes it, and goes on to the map as usual, except that it drops no
-  waypoint.
+  zooms out, about the map's center. A tap in it closes it. The map
+  outside it works as usual.
 
 The bottom row selects a sub-page, as the TSD's does:
 

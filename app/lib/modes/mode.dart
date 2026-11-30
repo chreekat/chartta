@@ -125,7 +125,7 @@ enum Action {
   toggleAdd,
   openZoomMenu,
 
-  /// A touch outside the open selection menu.
+  /// A tap in the open selection menu.
   closeMenu,
 
   /// The search for the position is over, found or not.
@@ -352,7 +352,6 @@ enum Drop { tap }
 
 /// The gesture that drops a waypoint in [mode], if any.
 Drop? armedDrop(Mode mode) => switch (mode) {
-  MapMode(zoomMenu: ZoomMenu.open) => null,
   MapMode(subPage: PointAdd(naming: null)) => Drop.tap,
   MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
