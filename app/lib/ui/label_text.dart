@@ -9,7 +9,8 @@ TextStyle labelText({required Color ink, required Color paper}) => TextStyle(
   fontWeight: FontWeight.bold,
   color: ink,
   backgroundColor: paper,
-  // The backdrop is the line box, so the line is the glyphs.
-  height: 0.95,
-  leadingDistribution: TextLeadingDistribution.even,
+  // The backdrop is the line box, so the line is the glyphs, diacritics
+  // over capitals included (Å, Ä, Ö).
+  height: 1.15,
+  leadingDistribution: TextLeadingDistribution.proportional,
 );
