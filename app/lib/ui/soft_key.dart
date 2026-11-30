@@ -96,7 +96,7 @@ class _SoftKeyState extends State<SoftKey> {
                       SoftKey.boxMargin,
                       0,
                     ),
-                    child: PageArrow(ink: ink, paper: paper),
+                    child: PageArrow(ink: ink),
                   ),
                   // The map shows between arrow and label.
                   const SizedBox(height: SoftKey.boxMargin),
@@ -120,12 +120,11 @@ class _SoftKeyState extends State<SoftKey> {
 }
 
 /// The right-facing arrow above a sub-page key's label, as wide as the
-/// label: an [ink] shaft and small head outlined in [paper].
+/// label: an [ink] shaft and small head.
 class PageArrow extends StatelessWidget {
-  const PageArrow({required this.ink, required this.paper, super.key});
+  const PageArrow({required this.ink, super.key});
 
   final Color ink;
-  final Color paper;
 
   /// The height of the head, which the arrow is drawn in.
   static const double height = 8;
@@ -133,15 +132,14 @@ class PageArrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: const Size.fromHeight(height),
-    painter: _PageArrowPainter(ink: ink, paper: paper),
+    painter: _PageArrowPainter(ink: ink),
   );
 }
 
 class _PageArrowPainter extends CustomPainter {
-  _PageArrowPainter({required this.ink, required this.paper});
+  _PageArrowPainter({required this.ink});
 
   final Color ink;
-  final Color paper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -154,18 +152,15 @@ class _PageArrowPainter extends CustomPainter {
       ..moveTo(tip.dx - head, mid - head)
       ..lineTo(tip.dx, tip.dy)
       ..lineTo(tip.dx - head, mid + head);
-    for (final (color, width) in [(paper, 4.0), (ink, 1.5)]) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..strokeWidth = width
-          ..style = PaintingStyle.stroke,
-      );
-    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = ink
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override
-  bool shouldRepaint(_PageArrowPainter old) =>
-      old.ink != ink || old.paper != paper;
+  bool shouldRepaint(_PageArrowPainter old) => old.ink != ink;
 }

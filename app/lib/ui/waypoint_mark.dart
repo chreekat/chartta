@@ -13,7 +13,7 @@ abstract final class WaypointMark {
   static const Size labelSize = Size(96, 18);
 }
 
-/// A waypoint's symbol: an ink ring outlined in paper.
+/// A waypoint's symbol: an ink ring.
 class WaypointSymbol extends StatelessWidget {
   const WaypointSymbol({super.key});
 
@@ -24,7 +24,6 @@ class WaypointSymbol extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: scheme.onSurface, width: 3),
-        boxShadow: [BoxShadow(color: scheme.surface, spreadRadius: 1)],
       ),
     );
   }

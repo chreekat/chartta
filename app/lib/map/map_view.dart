@@ -70,21 +70,17 @@ class MapView extends StatelessWidget {
     },
     layers: [
       if (route.length > 1)
-        for (final (color, width) in [
-          (Theme.of(context).colorScheme.surface, 5),
-          (Theme.of(context).colorScheme.onSurface, 2.5),
-        ])
-          PolylineLayer(
-            polylines: [
-              Feature(
-                geometry: LineString.from([
-                  for (final waypoint in route) waypoint.position,
-                ]),
-              ),
-            ],
-            color: .literal(color),
-            width: .literal(width),
-          ),
+        PolylineLayer(
+          polylines: [
+            Feature(
+              geometry: LineString.from([
+                for (final waypoint in route) waypoint.position,
+              ]),
+            ),
+          ],
+          color: .literal(Theme.of(context).colorScheme.onSurface),
+          width: const .literal(2.5),
+        ),
     ],
     children: [
       WidgetLayer(
