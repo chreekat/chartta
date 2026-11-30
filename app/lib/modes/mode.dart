@@ -2,6 +2,8 @@
 /// which soft keys that mode shows, and what a key press does. Pure Dart.
 library;
 
+import 'dart:math' show max;
+
 import 'package:maplibre/maplibre.dart' show Geographic;
 
 import '../points/review.dart';
@@ -249,7 +251,6 @@ enum KeyDisplay {
   inverse,
 }
 
-/// A soft key as a mode shows it, and what pressing it sends.
 /// What pressing a key shows.
 enum Opens {
   /// Nothing new: the key commands an action or sets an option.
@@ -259,6 +260,7 @@ enum Opens {
   subPage,
 }
 
+/// A soft key as a mode shows it, and what pressing it sends.
 typedef SoftKeySpec = ({
   String label,
   Opens opens,
@@ -676,7 +678,7 @@ int _entries(RouteSubPage page, List<int> route) =>
     route.length + (page.format == RouteFormat.add ? 1 : 0);
 
 int _maxScroll(RouteSubPage page, List<int> route) =>
-    (_entries(page, route) - _windowSlots).clamp(0, route.length + 1);
+    max(0, _entries(page, route) - _windowSlots);
 
 /// [page]'s scroll, kept within [route] as it is now.
 int _scrollOf(RouteSubPage page, List<int> route) =>
