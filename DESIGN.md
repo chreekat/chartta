@@ -43,6 +43,11 @@ The right column, top down, on every sub-page:
 - `N-UP`, maintained: holds north up.
 - `CTR`, momentary: centers the map on the phone's position. Zoom and
   orientation stay as they were.
+- `ZOOM`, maintained: the zoom selection menu, a boxed bar beside the
+  right column as tall as its six slots. A drag up in it zooms in, down
+  zooms out, about the map's center. A touch on the map outside it
+  closes it, and goes on to the map as usual, except that it drops no
+  waypoint.
 
 The bottom row selects a sub-page, as the TSD's does:
 
@@ -67,13 +72,12 @@ Exactly these:
 |---|---|
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
-| double tap, then drag the second touch | zoom about where it went down: drag down to zoom in, up to zoom out |
 | two-finger twist | turn the map, only while `N-UP` is off |
 | tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format before its free text prompt |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
-turns it back north. No long press, no plain double tap, no two-finger
+turns it back north. No long press, no double tap, no two-finger
 tilt. A gesture that is not in the table does nothing.
 
 ## Visual

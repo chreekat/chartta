@@ -238,6 +238,48 @@ void main() {
     });
   });
 
+  group('the zoom menu', () {
+    test('ZOOM sits below CTR, boxed while its menu is open', () {
+      expect(softKeys(const MapMode()).right[2], (
+        label: 'ZOOM',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.toggleZoomMenu,
+      ));
+      expect(
+        softKeys(const MapMode(zoomMenu: ZoomMenu.open)).right[2].display,
+        KeyDisplay.boxed,
+      );
+    });
+
+    test('pressing ZOOM opens it, and pressing it again closes it', () {
+      final (opened, _) = step(const MapMode(), Action.toggleZoomMenu);
+      expect(opened, const MapMode(zoomMenu: ZoomMenu.open));
+      expect(step(opened, Action.toggleZoomMenu), (const MapMode(), null));
+    });
+
+    test('a touch outside it closes it', () {
+      expect(step(const MapMode(zoomMenu: ZoomMenu.open), Action.closeMenu), (
+        const MapMode(),
+        null,
+      ));
+    });
+
+    test('stays open across sub-pages', () {
+      expect(step(const MapMode(zoomMenu: ZoomMenu.open), Action.togglePoint), (
+        const MapMode(zoomMenu: ZoomMenu.open, subPage: PointSubPage()),
+        null,
+      ));
+    });
+
+    test('takes the tap from ADD format while open', () {
+      expect(
+        armedDrop(const MapMode(zoomMenu: ZoomMenu.open, subPage: PointAdd())),
+        isNull,
+      );
+    });
+  });
+
   test('facing north has no follow-up', () {
     expect(after(Effect.faceNorth), isNull);
   });

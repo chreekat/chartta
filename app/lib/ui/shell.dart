@@ -11,7 +11,8 @@ import 'soft_key.dart';
 /// filled top down, above a bottom row ending at the bottom right corner. A key press sends the key's
 /// action to [onKey]. [status], if any, shows in a window above the
 /// bottom row, or above the keyboard while one is up; free text entered
-/// at its prompt goes to [onFreeText].
+/// at its prompt goes to [onFreeText]. While the zoom menu is open, a drag
+/// in it zooms by [onZoom], and a touch elsewhere on the map closes it.
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
@@ -19,6 +20,7 @@ class Shell extends StatelessWidget {
     required this.onKey,
     this.status,
     this.onFreeText,
+    this.onZoom,
     super.key,
   });
 
@@ -27,6 +29,9 @@ class Shell extends StatelessWidget {
   final Widget map;
   final void Function(Action action) onKey;
   final void Function(String text)? onFreeText;
+
+  /// Zoom levels to zoom in by; negative zooms out.
+  final void Function(double levels)? onZoom;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -37,12 +42,36 @@ class Shell extends StatelessWidget {
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
 
+  /// The width of a selection menu.
+  static const double menuWidth = 64;
+
+  /// How far a drag in the zoom menu goes for one zoom level.
+  static const double dragPerZoomLevel = 64;
+
   @override
   Widget build(BuildContext context) {
     final keys = softKeys(mode);
     return Stack(
       children: [
         Positioned.fill(child: map),
+        if (mode case MapMode(zoomMenu: ZoomMenu.open)) ...[
+          Positioned.fill(
+            // The touch also reaches the map, so a pan starts at once.
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => onKey(Action.closeMenu),
+            ),
+          ),
+          Positioned(
+            right: keyWidth,
+            bottom: SoftKey.minHeight + columnGap,
+            width: menuWidth,
+            height: columnSlots * SoftKey.minHeight,
+            child: _ZoomMenu(
+              onZoom: (dy) => onZoom?.call(-dy / dragPerZoomLevel),
+            ),
+          ),
+        ],
         Positioned(
           left: 0,
           bottom: SoftKey.minHeight + columnGap,
@@ -115,6 +144,38 @@ class Shell extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The zoom selection menu: a box beside the right column; a vertical drag
+/// in it sends how far it moved, down positive, to [onZoom].
+class _ZoomMenu extends StatelessWidget {
+  const _ZoomMenu({required this.onZoom});
+
+  final void Function(double dy) onZoom;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (details) => onZoom(details.delta.dy),
+      child: Container(
+        padding: const EdgeInsets.all(SoftKey.edgeMargin),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('IN', style: style),
+            Text('OUT', style: style),
+          ],
+        ),
+      ),
     );
   }
 }

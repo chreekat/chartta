@@ -110,6 +110,9 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
+            onZoom: (levels) {
+              if (_map case final map?) zoomBy(map, levels);
+            },
             onFreeText: (text) =>
                 _update(enterFreeText(_mode, _waypoints, text)),
           );

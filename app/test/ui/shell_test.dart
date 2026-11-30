@@ -80,11 +80,11 @@ void main() {
       ),
     );
     final keys = tester.widgetList<SoftKey>(find.byType(SoftKey)).toList();
-    expect(keys.map((key) => key.label), ['N-UP', 'CTR', 'POINT']);
+    expect(keys.map((key) => key.label), ['N-UP', 'CTR', 'ZOOM', 'POINT']);
     expect(keys[0].display, KeyDisplay.boxed);
     await tester.tap(find.byType(SoftKey).at(1));
     expect(presses, [Action.centerOnMe]);
-    await tester.tap(find.byType(SoftKey).at(2));
+    await tester.tap(find.widgetWithText(SoftKey, 'POINT'));
     expect(presses.last, Action.togglePoint);
 
     await tester.pumpWidget(
@@ -100,5 +100,30 @@ void main() {
       tester.widget<SoftKey>(find.byType(SoftKey).first).display,
       KeyDisplay.plain,
     );
+  });
+
+  testWidgets('a drag up in the zoom menu zooms in, down zooms out, and a '
+      'touch outside it closes it', (tester) async {
+    final zooms = <double>[];
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(zoomMenu: ZoomMenu.open),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+          onZoom: zooms.add,
+        ),
+      ),
+    );
+    final menu = tester.getCenter(find.text('IN')) + const Offset(0, 100);
+    await tester.dragFrom(menu, const Offset(0, -2 * Shell.dragPerZoomLevel));
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(2, 0.01));
+    zooms.clear();
+    await tester.dragFrom(menu, const Offset(0, Shell.dragPerZoomLevel));
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(-1, 0.01));
+    expect(keys, isEmpty);
+    await tester.tapAt(const Offset(200, 200));
+    expect(keys, [Action.closeMenu]);
   });
 }

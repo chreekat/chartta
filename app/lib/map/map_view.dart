@@ -15,7 +15,7 @@ const _initialCamera = CameraUpdate.position(
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
-/// pan, scale-only pinch, double-tap-and-drag zoom, the rotation gesture
+/// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and [drop], if armed, sending where it
 /// touched to [onDrop].
 class MapView extends StatelessWidget {
@@ -47,6 +47,7 @@ class MapView extends StatelessWidget {
       ),
       gestures: const MapGestures(
         doubleTap: false,
+        doubleTapDrag: false,
         twoFingerDrag: false,
         secondaryDrag: false,
         scrollWheel: false,
@@ -92,3 +93,7 @@ Future<void> perform(MapController map, modes.Effect effect) async {
       await map.moveCamera(CameraUpdate.position(center: position));
   }
 }
+
+/// Zooms the map in by [levels], or out when they are negative.
+Future<void> zoomBy(MapController map, double levels) =>
+    map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));

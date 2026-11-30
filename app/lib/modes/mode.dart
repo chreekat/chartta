@@ -18,6 +18,9 @@ enum MapOrientation {
 /// Whether the display is looking for the user's position to center on.
 enum Centering { idle, seeking }
 
+/// Whether the zoom selection menu is open over the map.
+enum ZoomMenu { closed, open }
+
 /// The sub-page shown over the map, as the TSD's bottom-row keys select.
 sealed class SubPage {
   const SubPage();
@@ -79,20 +82,24 @@ final class MapMode extends Mode {
     this.orientation = MapOrientation.northUp,
     this.centering = Centering.idle,
     this.subPage = const NoSubPage(),
+    this.zoomMenu = ZoomMenu.closed,
   });
 
   final MapOrientation orientation;
   final Centering centering;
   final SubPage subPage;
+  final ZoomMenu zoomMenu;
 
   MapMode copyWith({
     MapOrientation? orientation,
     Centering? centering,
     SubPage? subPage,
+    ZoomMenu? zoomMenu,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
     subPage: subPage ?? this.subPage,
+    zoomMenu: zoomMenu ?? this.zoomMenu,
   );
 
   @override
@@ -100,13 +107,14 @@ final class MapMode extends Mode {
       other is MapMode &&
       other.orientation == orientation &&
       other.centering == centering &&
-      other.subPage == subPage;
+      other.subPage == subPage &&
+      other.zoomMenu == zoomMenu;
 
   @override
-  int get hashCode => Object.hash(orientation, centering, subPage);
+  int get hashCode => Object.hash(orientation, centering, subPage, zoomMenu);
 
   @override
-  String toString() => 'MapMode($orientation, $centering, $subPage)';
+  String toString() => 'MapMode($orientation, $centering, $subPage, $zoomMenu)';
 }
 
 /// What a soft key press, or the end of an effect, sends.
@@ -115,6 +123,10 @@ enum Action {
   centerOnMe,
   togglePoint,
   toggleAdd,
+  toggleZoomMenu,
+
+  /// A touch outside the open selection menu.
+  closeMenu,
 
   /// The search for the position is over, found or not.
   centeringEnded,
@@ -167,53 +179,68 @@ typedef SoftKeyLayout = ({
 
 /// The soft keys of [mode].
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
-  MapMode(:final orientation, :final centering, :final subPage) => (
-    left: switch (subPage) {
-      NoSubPage() => [],
-      PointSubPage() || PointAdd() => [
+  MapMode(
+    :final orientation,
+    :final centering,
+    :final subPage,
+    :final zoomMenu,
+  ) =>
+    (
+      left: switch (subPage) {
+        NoSubPage() => [],
+        PointSubPage() || PointAdd() => [
+          (
+            label: 'ADD',
+            opens: Opens.nothing,
+            display: switch (subPage) {
+              PointAdd() => KeyDisplay.boxed,
+              _ => KeyDisplay.plain,
+            },
+            action: Action.toggleAdd,
+          ),
+        ],
+      },
+      right: [
         (
-          label: 'ADD',
+          label: 'N-UP',
           opens: Opens.nothing,
-          display: switch (subPage) {
-            PointAdd() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
+          display: switch (orientation) {
+            MapOrientation.northUp => KeyDisplay.boxed,
+            MapOrientation.free => KeyDisplay.plain,
           },
-          action: Action.toggleAdd,
+          action: Action.toggleNorthUp,
+        ),
+        (
+          label: 'CTR',
+          opens: Opens.nothing,
+          display: switch (centering) {
+            Centering.idle => KeyDisplay.plain,
+            Centering.seeking => KeyDisplay.inverse,
+          },
+          action: Action.centerOnMe,
+        ),
+        (
+          label: 'ZOOM',
+          opens: Opens.nothing,
+          display: switch (zoomMenu) {
+            ZoomMenu.closed => KeyDisplay.plain,
+            ZoomMenu.open => KeyDisplay.boxed,
+          },
+          action: Action.toggleZoomMenu,
         ),
       ],
-    },
-    right: [
-      (
-        label: 'N-UP',
-        opens: Opens.nothing,
-        display: switch (orientation) {
-          MapOrientation.northUp => KeyDisplay.boxed,
-          MapOrientation.free => KeyDisplay.plain,
-        },
-        action: Action.toggleNorthUp,
-      ),
-      (
-        label: 'CTR',
-        opens: Opens.nothing,
-        display: switch (centering) {
-          Centering.idle => KeyDisplay.plain,
-          Centering.seeking => KeyDisplay.inverse,
-        },
-        action: Action.centerOnMe,
-      ),
-    ],
-    bottom: [
-      (
-        label: 'POINT',
-        opens: Opens.subPage,
-        display: switch (subPage) {
-          NoSubPage() => KeyDisplay.plain,
-          PointSubPage() || PointAdd() => KeyDisplay.boxed,
-        },
-        action: Action.togglePoint,
-      ),
-    ],
-  ),
+      bottom: [
+        (
+          label: 'POINT',
+          opens: Opens.subPage,
+          display: switch (subPage) {
+            NoSubPage() => KeyDisplay.plain,
+            PointSubPage() || PointAdd() => KeyDisplay.boxed,
+          },
+          action: Action.togglePoint,
+        ),
+      ],
+    ),
 };
 
 /// The mode after [action], and what the map must do for it.
@@ -251,6 +278,16 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     null,
   ),
   (MapMode(subPage: NoSubPage()), Action.toggleAdd) => (mode, null),
+  (MapMode(zoomMenu: ZoomMenu.closed) && final map, Action.toggleZoomMenu) => (
+    map.copyWith(zoomMenu: ZoomMenu.open),
+    null,
+  ),
+  (
+    MapMode(zoomMenu: ZoomMenu.open) && final map,
+    Action.toggleZoomMenu || Action.closeMenu,
+  ) =>
+    (map.copyWith(zoomMenu: ZoomMenu.closed), null),
+  (MapMode(zoomMenu: ZoomMenu.closed), Action.closeMenu) => (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,
@@ -316,6 +353,7 @@ enum Drop { tap }
 
 /// The gesture that drops a waypoint in [mode], if any.
 Drop? armedDrop(Mode mode) => switch (mode) {
+  MapMode(zoomMenu: ZoomMenu.open) => null,
   MapMode(subPage: PointAdd(naming: null)) => Drop.tap,
   MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: NoSubPage() || PointSubPage()) => null,
