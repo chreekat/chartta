@@ -29,6 +29,23 @@ void main() {
     expect(distanceKm(pallas, pallas), 0);
   });
 
+  test('bearing is the initial great-circle bearing, in true degrees', () {
+    const origin = Geographic(lon: 0, lat: 0);
+    expect(bearingDegrees(origin, const Geographic(lon: 0, lat: 1)), 0);
+    expect(
+      bearingDegrees(origin, const Geographic(lon: 1, lat: 0)),
+      closeTo(90, 1e-9),
+    );
+    expect(
+      bearingDegrees(origin, const Geographic(lon: -1, lat: 0)),
+      closeTo(270, 1e-9),
+    );
+    expect(
+      bearingDegrees(origin, const Geographic(lon: 0, lat: -1)),
+      closeTo(180, 1e-9),
+    );
+  });
+
   group('the review window', () {
     final waypoint = Waypoint(
       index: 1,
@@ -36,8 +53,8 @@ void main() {
       freeText: 'LUNCH',
     );
 
-    test('shows index, free text, coordinates and distance, in their '
-        'columns, blank where data is not kept', () {
+    test('shows index, free text, coordinates, bearing and distance, in '
+        'their columns, blank where data is not kept', () {
       expect(
         reviewLines(
           waypoint,
@@ -45,13 +62,23 @@ void main() {
         ),
         [
           'W01    LUNCH                          ',
-          '                                9.0 KM',
+          '                        000°    9.0 KM',
           'N68 10.39 E024 5.53                   ',
         ],
       );
     });
 
-    test('leaves the distance blank without a position', () {
+    test('pads the bearing to three digits', () {
+      expect(
+        reviewLines(
+          waypoint,
+          here: const Geographic(lon: 24.0, lat: 68.0),
+        )[1].substring(24, 28),
+        '011°',
+      );
+    });
+
+    test('leaves bearing and distance blank without a position', () {
       expect(reviewLines(waypoint, here: null)[1].trim(), isEmpty);
     });
 

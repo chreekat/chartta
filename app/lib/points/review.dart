@@ -47,23 +47,37 @@ double distanceKm(Geographic a, Geographic b) {
   return 2 * _earthRadiusKm * asin(sqrt(h));
 }
 
+/// The initial great-circle bearing from [a] to [b], in true degrees,
+/// from 0 up to 360.
+double bearingDegrees(Geographic a, Geographic b) {
+  double rad(double degrees) => degrees * pi / 180;
+  final dLon = rad(b.lon - a.lon);
+  final y = sin(dLon) * cos(rad(b.lat));
+  final x =
+      cos(rad(a.lat)) * sin(rad(b.lat)) -
+      sin(rad(a.lat)) * cos(rad(b.lat)) * cos(dLon);
+  return (atan2(y, x) * 180 / pi) % 360;
+}
+
 /// The review window's width, in characters.
 const int _width = 38;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
-/// columns, with its distance from [here] if known. Columns for data not
+/// columns, with its bearing and distance from [here] if known. Columns for data not
 /// kept yet stay blank.
 List<String> reviewLines(Waypoint waypoint, {required Geographic? here}) {
-  final distance = switch (here) {
-    final here? =>
+  final (bearing, distance) = switch (here) {
+    final here? => (
+      '${(bearingDegrees(here, waypoint.position).round() % 360).toString().padLeft(3, '0')}°',
       '${distanceKm(here, waypoint.position).toStringAsFixed(1)} KM',
-    null => '',
+    ),
+    null => ('', ''),
   };
   return [
     // Index, identification, free text; ETE and ETA.
     '${waypoint.ident}    ${waypoint.freeText ?? ''}'.padRight(_width),
-    // Datum, MGRS and bearing; distance.
-    distance.padLeft(_width),
+    // Datum and MGRS; bearing, from [here]; distance.
+    '${''.padRight(24)}${bearing.padLeft(4)}${distance.padLeft(_width - 28)}',
     // Latitude and longitude; altitude and distance in NM.
     '${_angle(waypoint.position.lat, 'N', 'S', 2)} '
             '${_angle(waypoint.position.lon, 'E', 'W', 3)}'

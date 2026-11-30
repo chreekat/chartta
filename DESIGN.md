@@ -77,13 +77,14 @@ label reviews it: its label turns inverse, and the status window shows
 it in the TSD's review layout, three lines in fixed columns:
 
     W01    LUNCH
-                                    9.0 KM
+                            000°    9.0 KM
     N68 10.39 E024 5.53
 
-ident and free text; distance from the phone's last fix, blank until
-one arrives; latitude and longitude in degrees and minutes. The TSD's
-identification, ETE, ETA, datum, MGRS, bearing, altitude (to be in
-meters) and NM columns stay blank. Another tap on the reviewed waypoint
+ident and free text; true bearing and distance from the phone's last
+fix, blank until one arrives (the phone's heading is not trusted, so the
+bearing is not relative to it); latitude and longitude in degrees and
+minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
+be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page.
 
