@@ -7,8 +7,8 @@ import 'label_text.dart';
 import 'soft_key.dart';
 
 /// The TSD shell of DESIGN.md: [map] fills the display, and [mode]'s soft
-/// keys are drawn over its edges: a left and a right column, and a bottom
-/// row ending at the bottom right corner. A key press sends the key's
+/// keys are drawn over its edges: a left and a right column of slots
+/// filled top down, above a bottom row ending at the bottom right corner. A key press sends the key's
 /// action to [onKey]. [status], if any, shows in a window above the
 /// bottom row, or above the keyboard while one is up; free text entered
 /// at its prompt goes to [onFreeText].
@@ -31,8 +31,11 @@ class Shell extends StatelessWidget {
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
 
-  /// How far the columns start below the top edge.
-  static const double columnTop = 72;
+  /// The number of key slots in each side column.
+  static const int columnSlots = 6;
+
+  /// The space between a side column's last slot and the bottom row.
+  static const double columnGap = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -42,34 +45,42 @@ class Shell extends StatelessWidget {
         Positioned.fill(child: map),
         Positioned(
           left: 0,
-          top: columnTop,
+          bottom: SoftKey.minHeight + columnGap,
           width: keyWidth,
+          height: columnSlots * SoftKey.minHeight,
           child: Column(
             children: [
               for (final key in keys.left)
-                SoftKey(
-                  label: key.label,
-                  opens: key.opens,
-                  display: key.display,
-                  alignment: Alignment.centerLeft,
-                  onPressed: () => onKey(key.action),
+                SizedBox(
+                  height: SoftKey.minHeight,
+                  child: SoftKey(
+                    label: key.label,
+                    opens: key.opens,
+                    display: key.display,
+                    alignment: Alignment.centerLeft,
+                    onPressed: () => onKey(key.action),
+                  ),
                 ),
             ],
           ),
         ),
         Positioned(
           right: 0,
-          top: columnTop,
+          bottom: SoftKey.minHeight + columnGap,
           width: keyWidth,
+          height: columnSlots * SoftKey.minHeight,
           child: Column(
             children: [
               for (final key in keys.right)
-                SoftKey(
-                  label: key.label,
-                  opens: key.opens,
-                  display: key.display,
-                  alignment: Alignment.centerRight,
-                  onPressed: () => onKey(key.action),
+                SizedBox(
+                  height: SoftKey.minHeight,
+                  child: SoftKey(
+                    label: key.label,
+                    opens: key.opens,
+                    display: key.display,
+                    alignment: Alignment.centerRight,
+                    onPressed: () => onKey(key.action),
+                  ),
                 ),
             ],
           ),
