@@ -1,0 +1,51 @@
+/// Places on the Earth and the geometry between them. Pure Dart.
+library;
+
+import 'dart:math';
+
+/// A place on the Earth, in WGS 84 degrees.
+final class LatLon {
+  const LatLon({required this.lat, required this.lon});
+
+  /// North positive.
+  final double lat;
+
+  /// East positive.
+  final double lon;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LatLon && other.lat == lat && other.lon == lon;
+
+  @override
+  int get hashCode => Object.hash(lat, lon);
+
+  @override
+  String toString() => 'LatLon(lat: $lat, lon: $lon)';
+}
+
+/// The mean radius of the Earth, in kilometers.
+const double _earthRadiusKm = 6371.0088;
+
+double _rad(double degrees) => degrees * pi / 180;
+
+/// The great-circle distance from [a] to [b], in kilometers.
+double distanceKm(LatLon a, LatLon b) {
+  final dLat = _rad(b.lat - a.lat);
+  final dLon = _rad(b.lon - a.lon);
+  final h =
+      pow(sin(dLat / 2), 2) +
+      cos(_rad(a.lat)) * cos(_rad(b.lat)) * pow(sin(dLon / 2), 2);
+  return 2 * _earthRadiusKm * asin(sqrt(h));
+}
+
+/// The initial great-circle bearing from [a] to [b], in true degrees,
+/// from 0 up to 360.
+double bearingDegrees(LatLon a, LatLon b) {
+  final dLon = _rad(b.lon - a.lon);
+  final y = sin(dLon) * cos(_rad(b.lat));
+  final x =
+      cos(_rad(a.lat)) * sin(_rad(b.lat)) -
+      sin(_rad(a.lat)) * cos(_rad(b.lat)) * cos(dLon);
+  return (atan2(y, x) * 180 / pi) % 360;
+}

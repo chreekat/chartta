@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
-import 'package:maplibre/maplibre.dart';
+
+import '../geo/geo.dart';
 
 /// How long a fix may take. A receiver that has been off for days needs
 /// most of a minute under open sky.
@@ -10,7 +11,7 @@ const _fixLimit = Duration(seconds: 60);
 /// The phone's position, asking for the location permission if the app
 /// does not hold it. Null when location is off, the permission is refused,
 /// or no fix arrives in time.
-Future<Geographic?> phonePosition() async {
+Future<LatLon?> phonePosition() async {
   if (!await Geolocator.isLocationServiceEnabled()) return null;
   var permission = await Geolocator.checkPermission();
   if (permission == LocationPermission.denied) {
@@ -30,7 +31,7 @@ Future<Geographic?> phonePosition() async {
         timeLimit: _fixLimit,
       ),
     );
-    return Geographic(lon: fix.longitude, lat: fix.latitude);
+    return LatLon(lat: fix.latitude, lon: fix.longitude);
   } on TimeoutException {
     return null;
   } on LocationServiceDisabledException {

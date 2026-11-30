@@ -1,15 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide Action;
-import 'package:maplibre/maplibre.dart';
+import 'package:maplibre/maplibre.dart' show MapController;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'geo/geo.dart';
 import 'location/gps.dart';
 import 'map/brightness.dart';
 import 'map/map_view.dart';
+import 'map/pick.dart';
 import 'modes/mode.dart';
-import 'points/review.dart';
 import 'points/waypoint.dart';
 import 'ui/shell.dart';
 
@@ -67,7 +68,7 @@ class _MapPageState extends State<MapPage> {
   double _brightness = initialBrightness;
 
   /// The phone's last known position.
-  Geographic? _here;
+  LatLon? _here;
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -95,15 +96,12 @@ class _MapPageState extends State<MapPage> {
   int? _waypointAt(Offset screen) {
     final map = _map;
     if (map == null) return null;
-    final at = map.toScreenLocations([for (final w in _waypoints) w.position]);
-    return waypointAt([
-      for (final (i, w) in _waypoints.indexed) (w.index, at[i]),
-    ], screen);
+    return waypointOnScreen(map, _waypoints, screen);
   }
 
   /// Does what a tap on the map at [position], [screen] on the screen, does
   /// in the current mode.
-  void _tap(Geographic position, Offset screen) {
+  void _tap(LatLon position, Offset screen) {
     switch (mapTap(_mode)) {
       case MapTap.dropWaypoint:
         _update(drop(_mode, _waypoints, position));
@@ -119,7 +117,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// A fresh fix, kept in [_here].
-  Future<Geographic?> _locate() async {
+  Future<LatLon?> _locate() async {
     final position = await phonePosition();
     if (position != null && mounted) setState(() => _here = position);
     return position;

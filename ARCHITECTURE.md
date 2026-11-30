@@ -89,6 +89,12 @@ enforceable.
    No dependency-injection or state-management framework until plain
    Dart hurts.
 
+   The domain code, `geo/`, `points/`, `routes/` and `modes/`, imports
+   neither Flutter nor MapLibre, so it can grow (navigation, routing,
+   elevation) without the engine. Places are `LatLon`, our own type;
+   `map/` converts to MapLibre's at the edge, and `location/` builds them
+   from the GPS fix.
+
 7. **MapLibre Native via the `maplibre` Flutter package.** The map
    products end in vector tiles of our own, and MapLibre is the one
    candidate that draws them; it draws the raster `maastokartta` today,
@@ -108,10 +114,11 @@ enforceable.
 ## Repository layout
 
     app/                 the Flutter app
-      lib/map/           the engine behind the map widget, its style and brightness
+      lib/map/           the engine behind the map widget: style, brightness, picking a tapped waypoint
+      lib/geo/           places on the Earth and the geometry between them
       lib/location/      where the phone is
       lib/modes/         Mode sum type, soft-key layout, transitions
-      lib/points/        waypoints, and picking and reviewing them
+      lib/points/        waypoints and their review window
       lib/routes/        the route as an ordered list of waypoints
       lib/ui/            the TSD shell, its soft keys and selection menus
       patches/           our changes to pub packages, applied by flake.nix

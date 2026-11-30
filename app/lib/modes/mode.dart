@@ -4,7 +4,7 @@ library;
 
 import 'dart:math' show max;
 
-import 'package:maplibre/maplibre.dart' show Geographic;
+import '../geo/geo.dart';
 
 import '../points/review.dart';
 import '../points/waypoint.dart';
@@ -553,7 +553,7 @@ final class FreeTextPrompt extends Status {
 
 /// The status window in [mode], given the [waypoints] on the map and the
 /// phone's position [here], if known; null when the window is not shown.
-Status? status(Mode mode, List<Waypoint> waypoints, {Geographic? here}) {
+Status? status(Mode mode, List<Waypoint> waypoints, {LatLon? here}) {
   final index = reviewed(mode);
   if (index != null) {
     final waypoint = waypoints.where((w) => w.index == index).firstOrNull;
@@ -631,7 +631,7 @@ int? reviewed(Mode mode) => switch (mode) {
 (Mode, List<Waypoint>) drop(
   Mode mode,
   List<Waypoint> waypoints,
-  Geographic position,
+  LatLon position,
 ) => switch (mode) {
   final MapMode map => (
     map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),

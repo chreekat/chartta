@@ -1,4 +1,4 @@
-import 'package:maplibre/maplibre.dart';
+import '../geo/geo.dart';
 
 /// A point the user put on the map.
 final class Waypoint {
@@ -6,7 +6,7 @@ final class Waypoint {
 
   /// Its number among the waypoints, from 1; no two share one.
   final int index;
-  final Geographic position;
+  final LatLon position;
 
   /// What the user called it: uppercase, at most [freeTextLimit]
   /// characters, never blank. Null when unnamed.
@@ -50,7 +50,7 @@ int nextIndex(Iterable<Waypoint> waypoints) {
 String nextIdent(Iterable<Waypoint> waypoints) => identOf(nextIndex(waypoints));
 
 /// [waypoints] with a new waypoint at [position].
-List<Waypoint> addWaypoint(List<Waypoint> waypoints, Geographic position) => [
+List<Waypoint> addWaypoint(List<Waypoint> waypoints, LatLon position) => [
   ...waypoints,
   Waypoint(index: nextIndex(waypoints), position: position),
 ];

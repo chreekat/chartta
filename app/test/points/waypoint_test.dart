@@ -1,8 +1,8 @@
 import 'package:chartta/points/waypoint.dart';
-import 'package:maplibre/maplibre.dart';
+import 'package:chartta/geo/geo.dart';
 import 'package:test/test.dart';
 
-const here = Geographic(lon: 24.1, lat: 68.0);
+const here = LatLon(lon: 24.1, lat: 68.0);
 
 void main() {
   test('the first waypoint is W01, and later ones count up', () {

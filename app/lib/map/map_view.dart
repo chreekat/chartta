@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
+import '../geo/geo.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
 import '../ui/waypoint_mark.dart';
+import 'geographic.dart';
 import 'style.dart';
 
 /// Pallastunturi, the middle of the first test area.
@@ -44,7 +46,7 @@ class MapView extends StatefulWidget {
   final modes.MapTap? tap;
 
   /// Where a tap touched, on the map and on the screen.
-  final void Function(Geographic position, Offset screen) onTap;
+  final void Function(LatLon position, Offset screen) onTap;
   final void Function(MapController controller) onMapCreated;
 
   @override
@@ -93,7 +95,10 @@ class _MapViewState extends State<MapView> {
       _setBrightness(style, widget.brightness);
     },
     onClick: switch (widget.tap) {
-      modes.MapTap() => (event) => widget.onTap(event.point, event.screenPoint),
+      modes.MapTap() => (event) => widget.onTap(
+        event.point.latLon,
+        event.screenPoint,
+      ),
       null => null,
     },
     layers: [
@@ -102,7 +107,8 @@ class _MapViewState extends State<MapView> {
           polylines: [
             Feature(
               geometry: LineString.from([
-                for (final waypoint in widget.route) waypoint.position,
+                for (final waypoint in widget.route)
+                  waypoint.position.geographic,
               ]),
             ),
           ],
@@ -115,12 +121,12 @@ class _MapViewState extends State<MapView> {
         markers: [
           for (final waypoint in widget.waypoints) ...[
             Marker(
-              point: waypoint.position,
+              point: waypoint.position.geographic,
               size: const Size.square(WaypointMark.symbolSize),
               child: const WaypointSymbol(),
             ),
             Marker(
-              point: waypoint.position,
+              point: waypoint.position.geographic,
               size: WaypointMark.labelSize,
               // The label's left edge at the point, clear of the symbol.
               alignment: Alignment.centerLeft,
@@ -143,7 +149,7 @@ class _MapViewState extends State<MapView> {
 Future<void> perform(
   MapController map,
   modes.Effect effect, {
-  required Future<Geographic?> Function() locate,
+  required Future<LatLon?> Function() locate,
 }) async {
   switch (effect) {
     case modes.Effect.faceNorth:
@@ -151,7 +157,7 @@ Future<void> perform(
     case modes.Effect.centerOnPosition:
       final position = await locate();
       if (position == null) return;
-      await map.moveCamera(CameraUpdate.position(center: position));
+      await map.moveCamera(CameraUpdate.position(center: position.geographic));
   }
 }
 
