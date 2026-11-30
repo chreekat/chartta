@@ -136,6 +136,8 @@ tilt. A gesture that is not in the table does nothing.
   The map carries all other color. The foreground is the AH-64D MPD's
   symbology green on black; white vanished against the pale map, green
   does not.
+- The map is drawn dimmed, its brightest white at 70%, so thin green
+  strokes read over it.
 - Fixed-width typeface for soft keys; the map's own labels are the map's.
 - Text drawn over the map sits on a backdrop in the background color
   exactly the size of its glyphs, with no margin, as on the TSD; that is

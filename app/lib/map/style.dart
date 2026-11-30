@@ -14,6 +14,12 @@ String maastokarttaStyle({required String archivePath}) => jsonEncode({
     },
   },
   'layers': [
-    {'id': 'maastokartta', 'type': 'raster', 'source': 'maastokartta'},
+    {
+      'id': 'maastokartta',
+      'type': 'raster',
+      'source': 'maastokartta',
+      // Dimmed, so the chrome's green reads over the map's white.
+      'paint': {'raster-brightness-max': 0.7},
+    },
   ],
 });
