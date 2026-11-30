@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'location/gps.dart';
+import 'map/brightness.dart';
 import 'map/map_view.dart';
 import 'modes/mode.dart';
 import 'points/review.dart';

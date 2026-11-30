@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
 
+import '../map/brightness.dart';
 import '../modes/mode.dart';
 import '../points/waypoint.dart' show freeTextLimit;
 import 'label_text.dart';

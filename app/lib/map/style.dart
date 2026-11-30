@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../modes/mode.dart' show initialBrightness;
+import 'brightness.dart';
 
 /// A MapLibre style that draws one raster archive, the `maastokartta` as
 /// the pipeline packed it, from the file at [archivePath] (ARCHITECTURE.md,
