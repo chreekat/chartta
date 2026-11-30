@@ -18,10 +18,11 @@ const _initialCamera = CameraUpdate.position(
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. The waypoint at index [reviewed] has its
-/// label in inverse video.
-class MapView extends StatelessWidget {
+/// label in inverse video. The map's white is drawn at [brightness].
+class MapView extends StatefulWidget {
   const MapView({
     required this.archivePath,
+    required this.brightness,
     required this.orientation,
     required this.waypoints,
     required this.route,
@@ -33,6 +34,7 @@ class MapView extends StatelessWidget {
   });
 
   final String archivePath;
+  final double brightness;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
 
@@ -46,12 +48,35 @@ class MapView extends StatelessWidget {
   final void Function(MapController controller) onMapCreated;
 
   @override
+  State<MapView> createState() => _MapViewState();
+}
+
+class _MapViewState extends State<MapView> {
+  /// The style, fixed for the map's life: a new one would reload it.
+  late final _style = MapStyle.json(
+    maastokarttaStyle(
+      archivePath: widget.archivePath,
+      brightness: widget.brightness,
+    ),
+  );
+
+  StyleController? _loaded;
+
+  @override
+  void didUpdateWidget(MapView old) {
+    super.didUpdateWidget(old);
+    if (_loaded case final style? when widget.brightness != old.brightness) {
+      _setBrightness(style, widget.brightness);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => MapLibreMap(
     options: MapOptions(
-      style: MapStyle.json(maastokarttaStyle(archivePath: archivePath)),
+      style: _style,
       initCamera: _initialCamera,
       movements: MapMovements(
-        rotate: orientation == modes.MapOrientation.free,
+        rotate: widget.orientation == modes.MapOrientation.free,
         pitch: false,
       ),
       gestures: const MapGestures(
@@ -62,18 +87,22 @@ class MapView extends StatelessWidget {
         scrollWheel: false,
       ),
     ),
-    onMapCreated: onMapCreated,
-    onClick: switch (tap) {
-      modes.MapTap() => (event) => onTap(event.point, event.screenPoint),
+    onMapCreated: widget.onMapCreated,
+    onStyleLoaded: (style) {
+      _loaded = style;
+      _setBrightness(style, widget.brightness);
+    },
+    onClick: switch (widget.tap) {
+      modes.MapTap() => (event) => widget.onTap(event.point, event.screenPoint),
       null => null,
     },
     layers: [
-      if (route.length > 1)
+      if (widget.route.length > 1)
         PolylineLayer(
           polylines: [
             Feature(
               geometry: LineString.from([
-                for (final waypoint in route) waypoint.position,
+                for (final waypoint in widget.route) waypoint.position,
               ]),
             ),
           ],
@@ -84,7 +113,7 @@ class MapView extends StatelessWidget {
     children: [
       WidgetLayer(
         markers: [
-          for (final waypoint in waypoints) ...[
+          for (final waypoint in widget.waypoints) ...[
             Marker(
               point: waypoint.position,
               size: const Size.square(WaypointMark.symbolSize),
@@ -97,7 +126,7 @@ class MapView extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: WaypointLabel(
                 text: waypoint.label,
-                display: waypoint.index == reviewed
+                display: waypoint.index == widget.reviewed
                     ? modes.KeyDisplay.inverse
                     : modes.KeyDisplay.plain,
               ),
@@ -132,8 +161,8 @@ Future<void> zoomBy(MapController map, double levels) =>
 
 /// Draws the map's white at [brightness], dimming the rest with it, in
 /// place: the style does not reload.
-void setBrightness(MapController map, double brightness) {
-  if (map.style?.layers[mapLayer] case final RasterStyleLayer layer) {
+void _setBrightness(StyleController style, double brightness) {
+  if (style.layers[mapLayer] case final RasterStyleLayer layer) {
     layer.brightnessMax = .literal(brightness);
   }
 }

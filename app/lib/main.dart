@@ -63,7 +63,7 @@ class _MapPageState extends State<MapPage> {
   /// The route, as waypoint indexes in order.
   List<int> _route = const [];
 
-  /// How bright the map is drawn; see setBrightness.
+  /// How bright the map is drawn.
   double _brightness = initialBrightness;
 
   /// The phone's last known position.
@@ -165,6 +165,7 @@ class _MapPageState extends State<MapPage> {
             status: status(_mode, _waypoints, here: _here),
             map: MapView(
               archivePath: path,
+              brightness: _brightness,
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },
@@ -184,7 +185,6 @@ class _MapPageState extends State<MapPage> {
               setState(
                 () => _brightness = adjustBrightness(_brightness, delta),
               );
-              if (_map case final map?) setBrightness(map, _brightness);
             },
             onConfirmDelete: () {
               final (mode, waypoints, route) = confirmDelete(
