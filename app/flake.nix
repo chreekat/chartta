@@ -90,6 +90,8 @@
           pkgs.jdk17
           # For run-hot.sh
           pkgs.watchexec
+          # For ../bin/phone
+          pkgs.python3
         ];
 
         ANDROID_HOME = sdkRoot;
