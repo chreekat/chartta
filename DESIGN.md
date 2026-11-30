@@ -110,10 +110,11 @@ The RTE sub-page's left column:
   route. `END` follows the last point in the window. A tap on a waypoint
   selects it for review, then a press on a window slot puts it there,
   the point in that place and those after it moving one later, and ends
-  the review.
+  the review and ADD format.
 - `DEL` at L4, maintained: the DEL format, for taking points out of the
   route. A press on a window slot takes its point out; a tap on a
-  waypoint on the map takes every visit to it out.
+  waypoint on the map takes every visit to it out. Either ends DEL
+  format.
 
 Outside a format, a press on a window slot reviews its point, and a tap
 on a waypoint reviews it, as on the POINT sub-page.

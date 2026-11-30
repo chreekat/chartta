@@ -720,26 +720,40 @@ typedef RouteRow = ({String label, KeyDisplay display, int position});
 
 /// A press on the route window slot for [position] in [route]: in ADD
 /// format, the reviewed waypoint goes there, ending the review; in DEL
-/// format, the point there leaves the route; otherwise its point is
-/// reviewed.
+/// format, the point there leaves the route; either edit ends the format.
+/// Otherwise its point is reviewed.
 (Mode, List<int>) pressRouteSlot(Mode mode, List<int> route, int position) =>
     switch (mode) {
       MapMode(
         subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
       ) =>
-        (review(mode, index), insertIntoRoute(route, position, index)),
+        (
+          _unformatted(review(mode, index)),
+          insertIntoRoute(route, position, index),
+        ),
       MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => (mode, route),
       MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
-        mode,
+        _unformatted(mode),
         [...route.take(position), ...route.skip(position + 1)],
       ),
       _ when position < route.length => (review(mode, route[position]), route),
       _ => (mode, route),
     };
 
-/// A tap on the waypoint at [index] in DEL format: [route] without it.
+/// A tap on the waypoint at [index] in DEL format: [route] without it, out
+/// of DEL format if it was on the route.
 (Mode, List<int>) leaveRouteAt(Mode mode, List<int> route, int index) =>
-    (mode, leaveRoute(route, index));
+    route.contains(index)
+    ? (_unformatted(mode), leaveRoute(route, index))
+    : (mode, route);
+
+/// [mode] out of the RTE sub-page's ADD or DEL format.
+Mode _unformatted(Mode mode) => switch (mode) {
+  MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
+    subPage: page.copyWith(format: RouteFormat.plain),
+  ),
+  _ => mode,
+};
 
 /// The dimmest the map may be drawn, as the brightness of its white.
 const minBrightness = 0.2;
