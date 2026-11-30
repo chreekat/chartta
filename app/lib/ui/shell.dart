@@ -62,7 +62,7 @@ class Shell extends StatelessWidget {
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
-  /// How far a drag in the brightness menu goes from black to full.
+  /// How far a drag in the brightness menu goes from the dimmest to full.
   static const double dragPerBrightness = columnSlots * SoftKey.minHeight;
 
   /// A drag menu over the whole right column, titled [title], its face
@@ -185,7 +185,9 @@ class Shell extends StatelessWidget {
                   middle: '${(brightness * 100).round()}%',
                   bottom: 'LO',
                 ),
-                onDrag: (up) => onBrightness?.call(up / dragPerBrightness),
+                onDrag: (up) => onBrightness?.call(
+                  up / dragPerBrightness * (1 - minBrightness),
+                ),
               ),
             ],
           },

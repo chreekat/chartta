@@ -1,3 +1,4 @@
+import 'package:chartta/map/brightness.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/ui/shell.dart';
 import 'package:chartta/ui/soft_key.dart';
@@ -211,7 +212,7 @@ void main() {
   });
 
   testWidgets('the brightness menu shows the brightness, and a drag up its '
-      'whole height brightens by full', (tester) async {
+      'whole height brightens from the dimmest to full', (tester) async {
     final deltas = <double>[];
     await tester.pumpWidget(
       host(
@@ -229,6 +230,9 @@ void main() {
       tester.getCenter(find.text('70%')),
       const Offset(0, -Shell.dragPerBrightness / 2 - kTouchSlop),
     );
-    expect(deltas.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
+    expect(
+      deltas.fold(0.0, (a, b) => a + b),
+      closeTo((1 - minBrightness) / 2, 0.02),
+    );
   });
 }
