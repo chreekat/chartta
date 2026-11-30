@@ -4,6 +4,7 @@ library;
 
 import 'package:maplibre/maplibre.dart' show Geographic;
 
+import '../points/review.dart';
 import '../points/waypoint.dart';
 
 /// How the map is turned.
@@ -42,16 +43,20 @@ final class NoSubPage extends SubPage {
 
 /// The POINT sub-page: points on the map.
 final class PointSubPage extends SubPage {
-  const PointSubPage();
+  const PointSubPage({this.reviewing});
+
+  /// The index of the waypoint under review, if any.
+  final int? reviewing;
 
   @override
-  bool operator ==(Object other) => other is PointSubPage;
+  bool operator ==(Object other) =>
+      other is PointSubPage && other.reviewing == reviewing;
 
   @override
-  int get hashCode => (PointSubPage).hashCode;
+  int get hashCode => Object.hash(PointSubPage, reviewing);
 
   @override
-  String toString() => 'PointSubPage';
+  String toString() => 'PointSubPage(reviewing: $reviewing)';
 }
 
 /// The POINT sub-page in ADD format: adding a waypoint.
@@ -337,24 +342,55 @@ final class FreeTextPrompt extends Status {
   String toString() => 'FreeTextPrompt($ident)';
 }
 
-/// The status window in [mode], given the [waypoints] on the map; null when
-/// the window is not shown.
-Status? status(Mode mode, List<Waypoint> waypoints) => switch (mode) {
+/// The status window in [mode], given the [waypoints] on the map and the
+/// phone's position [here], if known; null when the window is not shown.
+Status? status(
+  Mode mode,
+  List<Waypoint> waypoints, {
+  Geographic? here,
+}) => switch (mode) {
+  MapMode(subPage: PointSubPage(reviewing: final index?)) => switch (waypoints
+      .where((w) => w.index == index)
+      .firstOrNull) {
+    final waypoint? => StatusLine(reviewLines(waypoint, here: here).join('\n')),
+    null => null,
+  },
   MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
     ident: identOf(index),
   ),
   MapMode(subPage: PointAdd(naming: null)) => StatusLine(nextIdent(waypoints)),
-  MapMode(subPage: NoSubPage() || PointSubPage()) => null,
+  MapMode(subPage: NoSubPage() || PointSubPage(reviewing: null)) => null,
 };
 
-/// A map gesture that drops a waypoint where it touches.
-enum Drop { tap }
+/// What a tap on the map does.
+enum MapTap {
+  /// Drops a waypoint where it touched.
+  dropWaypoint,
 
-/// The gesture that drops a waypoint in [mode], if any.
-Drop? armedDrop(Mode mode) => switch (mode) {
-  MapMode(subPage: PointAdd(naming: null)) => Drop.tap,
+  /// Reviews the waypoint it touched; stops reviewing when it touches none.
+  reviewWaypoint,
+}
+
+/// What a tap on the map does in [mode], if anything.
+MapTap? mapTap(Mode mode) => switch (mode) {
+  MapMode(subPage: PointAdd(naming: null)) => MapTap.dropWaypoint,
   MapMode(subPage: PointAdd(naming: int())) => null,
-  MapMode(subPage: NoSubPage() || PointSubPage()) => null,
+  MapMode(subPage: PointSubPage()) => MapTap.reviewWaypoint,
+  MapMode(subPage: NoSubPage()) => null,
+};
+
+/// [mode] reviewing the waypoint at [index], or none when null.
+Mode review(Mode mode, int? index) => switch (mode) {
+  MapMode(subPage: PointSubPage()) && final map => map.copyWith(
+    subPage: PointSubPage(reviewing: index),
+  ),
+  _ => mode,
+};
+
+/// The index of the waypoint under review in [mode], if any.
+int? reviewed(Mode mode) => switch (mode) {
+  MapMode(subPage: PointSubPage(:final reviewing)) => reviewing,
+  _ => null,
 };
 
 /// [waypoints] with a new one at [position], and [mode] prompting for its

@@ -5,8 +5,10 @@ import 'package:maplibre/maplibre.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'location/gps.dart';
 import 'map/map_view.dart';
 import 'modes/mode.dart';
+import 'points/review.dart';
 import 'points/waypoint.dart';
 import 'ui/shell.dart';
 
@@ -45,6 +47,9 @@ class _MapPageState extends State<MapPage> {
   MapController? _map;
   List<Waypoint> _waypoints = const [];
 
+  /// The phone's last known position.
+  Geographic? _here;
+
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
 
@@ -60,6 +65,33 @@ class _MapPageState extends State<MapPage> {
     _mode = mode;
     _waypoints = waypoints;
   });
+
+  /// Does what a tap on the map at [position], [screen] on the screen, does
+  /// in the current mode.
+  void _tap(Geographic position, Offset screen) {
+    switch (mapTap(_mode)) {
+      case MapTap.dropWaypoint:
+        _update(drop(_mode, _waypoints, position));
+      case MapTap.reviewWaypoint:
+        final map = _map;
+        if (map == null) return;
+        final at = map.toScreenLocations([
+          for (final w in _waypoints) w.position,
+        ]);
+        final index = waypointAt([
+          for (final (i, w) in _waypoints.indexed) (w.index, at[i]),
+        ], screen);
+        setState(() => _mode = review(_mode, index));
+        if (index != null) _locate();
+      case null:
+    }
+  }
+
+  /// Updates [_here] from a fresh fix.
+  Future<void> _locate() async {
+    final position = await phonePosition();
+    if (position != null && mounted) setState(() => _here = position);
+  }
 
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
@@ -98,15 +130,16 @@ class _MapPageState extends State<MapPage> {
           }
           return Shell(
             mode: _mode,
-            status: status(_mode, _waypoints),
+            status: status(_mode, _waypoints, here: _here),
             map: MapView(
               archivePath: path,
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },
               waypoints: _waypoints,
-              drop: armedDrop(_mode),
-              onDrop: (position) => _update(drop(_mode, _waypoints, position)),
+              reviewed: reviewed(_mode),
+              tap: mapTap(_mode),
+              onTap: _tap,
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,

@@ -64,6 +64,20 @@ The POINT sub-page's left column:
   entered blank, the waypoint has no free text. Leaving ADD format at
   the prompt keeps the waypoint without free text.
 
+On the POINT sub-page outside ADD format, a tap on a waypoint's ring or
+label reviews it: its label turns inverse, and the status window shows
+it in the TSD's review layout, three lines in fixed columns:
+
+    W01    LUNCH
+                                    9.0 KM
+    N68 10.39 E024 5.53
+
+ident and free text; distance from the phone's last fix, blank until
+one arrives; latitude and longitude in degrees and minutes. The TSD's
+identification, ETE, ETA, datum, MGRS, bearing, altitude (to be in
+meters) and NM columns stay blank. A tap clear of every waypoint ends
+the review, as do ADD and closing the sub-page.
+
 ## Gestures
 
 Exactly these:
@@ -73,7 +87,7 @@ Exactly these:
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
 | two-finger twist | turn the map, only while `N-UP` is off |
-| tap | drop a waypoint where it touched, only in the POINT sub-page's ADD format before its free text prompt |
+| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, review the waypoint it touched |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`

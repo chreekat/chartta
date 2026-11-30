@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../modes/mode.dart' show KeyDisplay;
 import 'label_text.dart';
 
 /// How a waypoint is drawn on the map: a ring at its position and its
@@ -29,22 +30,33 @@ class WaypointSymbol extends StatelessWidget {
   }
 }
 
-/// A waypoint's label, on a backdrop the size of its glyphs.
+/// A waypoint's label, on a backdrop the size of its glyphs, drawn as
+/// [display] says.
 class WaypointLabel extends StatelessWidget {
-  const WaypointLabel({required this.text, super.key});
+  const WaypointLabel({
+    required this.text,
+    this.display = KeyDisplay.plain,
+    super.key,
+  });
 
   final String text;
+  final KeyDisplay display;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final (ink, paper) = switch (display) {
+      KeyDisplay.inverse => (scheme.surface, scheme.onSurface),
+      KeyDisplay.plain ||
+      KeyDisplay.boxed => (scheme.onSurface, scheme.surface),
+    };
     return Padding(
       padding: const EdgeInsets.only(left: WaypointMark.symbolSize / 2 + 2),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Text(
           text,
-          style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+          style: labelText(ink: ink, paper: paper),
         ),
       ),
     );

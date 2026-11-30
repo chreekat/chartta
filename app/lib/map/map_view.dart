@@ -16,15 +16,17 @@ const _initialCamera = CameraUpdate.position(
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
 /// pan, scale-only pinch, the rotation gesture
-/// while the orientation is free, and [drop], if armed, sending where it
-/// touched to [onDrop].
+/// while the orientation is free, and, when [tap] is set, a tap sending
+/// where it touched to [onTap]. The waypoint at index [reviewed] has its
+/// label in inverse video.
 class MapView extends StatelessWidget {
   const MapView({
     required this.archivePath,
     required this.orientation,
     required this.waypoints,
-    required this.drop,
-    required this.onDrop,
+    required this.reviewed,
+    required this.tap,
+    required this.onTap,
     required this.onMapCreated,
     super.key,
   });
@@ -32,8 +34,11 @@ class MapView extends StatelessWidget {
   final String archivePath;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
-  final modes.Drop? drop;
-  final void Function(Geographic position) onDrop;
+  final int? reviewed;
+  final modes.MapTap? tap;
+
+  /// Where a tap touched, on the map and on the screen.
+  final void Function(Geographic position, Offset screen) onTap;
   final void Function(MapController controller) onMapCreated;
 
   @override
@@ -54,8 +59,8 @@ class MapView extends StatelessWidget {
       ),
     ),
     onMapCreated: onMapCreated,
-    onClick: switch (drop) {
-      modes.Drop.tap => (event) => onDrop(event.point),
+    onClick: switch (tap) {
+      modes.MapTap() => (event) => onTap(event.point, event.screenPoint),
       null => null,
     },
     children: [
@@ -72,7 +77,12 @@ class MapView extends StatelessWidget {
               size: WaypointMark.labelSize,
               // The label's left edge at the point, clear of the symbol.
               alignment: Alignment.centerLeft,
-              child: WaypointLabel(text: waypoint.label),
+              child: WaypointLabel(
+                text: waypoint.label,
+                display: waypoint.index == reviewed
+                    ? modes.KeyDisplay.inverse
+                    : modes.KeyDisplay.plain,
+              ),
             ),
           ],
         ],

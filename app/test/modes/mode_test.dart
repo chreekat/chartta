@@ -1,4 +1,5 @@
 import 'package:chartta/modes/mode.dart';
+import 'package:chartta/points/review.dart';
 import 'package:chartta/points/waypoint.dart';
 import 'package:maplibre/maplibre.dart' show Geographic;
 import 'package:test/test.dart';
@@ -195,10 +196,52 @@ void main() {
     });
   });
 
-  test('a tap drops a waypoint in ADD format only', () {
-    expect(armedDrop(const MapMode(subPage: PointAdd())), Drop.tap);
-    expect(armedDrop(const MapMode(subPage: PointSubPage())), isNull);
-    expect(armedDrop(const MapMode()), isNull);
+  test('a tap on the map drops a waypoint in ADD format, reviews one on '
+      'the POINT sub-page, and does nothing without a sub-page', () {
+    expect(mapTap(const MapMode(subPage: PointAdd())), MapTap.dropWaypoint);
+    expect(
+      mapTap(const MapMode(subPage: PointSubPage())),
+      MapTap.reviewWaypoint,
+    );
+    expect(mapTap(const MapMode()), isNull);
+  });
+
+  group('reviewing a waypoint', () {
+    final lunch = Waypoint(
+      index: 1,
+      position: const Geographic(lon: 24.0921, lat: 68.17315),
+      freeText: 'LUNCH',
+    );
+
+    test('a tap on it reviews it, and a tap clear of every waypoint stops', () {
+      final reviewing = review(const MapMode(subPage: PointSubPage()), 1);
+      expect(reviewing, const MapMode(subPage: PointSubPage(reviewing: 1)));
+      expect(review(reviewing, null), const MapMode(subPage: PointSubPage()));
+    });
+
+    test('shows it in the status window', () {
+      const here = Geographic(lon: 24.0921, lat: 68.0921);
+      expect(
+        status(const MapMode(subPage: PointSubPage(reviewing: 1)), [
+          lunch,
+        ], here: here),
+        StatusLine(reviewLines(lunch, here: here).join('\n')),
+      );
+    });
+
+    test('marks it reviewed', () {
+      expect(reviewed(const MapMode(subPage: PointSubPage(reviewing: 1))), 1);
+      expect(reviewed(const MapMode(subPage: PointSubPage())), isNull);
+    });
+
+    test('ends on entering ADD format or closing the sub-page', () {
+      const reviewing = MapMode(subPage: PointSubPage(reviewing: 1));
+      expect(
+        step(reviewing, Action.toggleAdd).$1,
+        const MapMode(subPage: PointAdd()),
+      );
+      expect(step(reviewing, Action.togglePoint).$1, const MapMode());
+    });
   });
 
   group('dropping a waypoint', () {
@@ -216,8 +259,8 @@ void main() {
       expect(status(mode, waypoints), const FreeTextPrompt(ident: 'W02'));
     });
 
-    test('arms no drop while the prompt is up', () {
-      expect(armedDrop(const MapMode(subPage: PointAdd(naming: 1))), isNull);
+    test('arms no tap while the prompt is up', () {
+      expect(mapTap(const MapMode(subPage: PointAdd(naming: 1))), isNull);
     });
 
     test('entering the free text names it and leaves ADD format', () {
