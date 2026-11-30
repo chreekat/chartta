@@ -13,7 +13,8 @@ import 'soft_key.dart';
 /// bottom row, or above the keyboard while one is up; free text entered
 /// at its prompt goes to [onFreeText]. While the zoom menu is open, a drag
 /// in it zooms by [onZoom], and a tap in it closes it. In DEL format, YES
-/// calls [onConfirmDelete].
+/// calls [onConfirmDelete]. [routeWindow], if any, shows over R2 to R5, a
+/// press on a row sending its route position to [onRouteSlot].
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
@@ -23,6 +24,8 @@ class Shell extends StatelessWidget {
     this.onFreeText,
     this.onZoom,
     this.onConfirmDelete,
+    this.routeWindow,
+    this.onRouteSlot,
     super.key,
   });
 
@@ -35,6 +38,8 @@ class Shell extends StatelessWidget {
   /// Zoom levels to zoom in by; negative zooms out.
   final void Function(double levels)? onZoom;
   final VoidCallback? onConfirmDelete;
+  final ({String title, List<RouteRow?> rows})? routeWindow;
+  final void Function(int position)? onRouteSlot;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -101,6 +106,37 @@ class Shell extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(child: map),
+        if (routeWindow case (:final title, :final rows))
+          _onSlots(
+            _Edge.right,
+            first: 1,
+            count: rows.length,
+            child: _RouteSwipe(
+              onScroll: onKey,
+              child: _SelectionMenu(
+                edge: _Edge.right,
+                title: title,
+                child: Column(
+                  children: [
+                    for (final row in rows)
+                      SizedBox(
+                        height: SoftKey.minHeight,
+                        child: switch (row) {
+                          (:final label, :final display, :final position) =>
+                            SoftKey(
+                              label: label,
+                              display: display,
+                              alignment: Alignment.center,
+                              onPressed: () => onRouteSlot?.call(position),
+                            ),
+                          null => null,
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         if (mode case MapMode(zoomMenu: ZoomMenu.open))
           _onSlots(
             _Edge.right,
@@ -180,6 +216,43 @@ class Shell extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Turns vertical swipes over [child] into route scrolls sent to
+/// [onScroll], one per slot's height swiped: down scrolls toward the
+/// route's end, as the route runs up the window.
+class _RouteSwipe extends StatefulWidget {
+  const _RouteSwipe({required this.onScroll, required this.child});
+
+  final void Function(Action action) onScroll;
+  final Widget child;
+
+  @override
+  State<_RouteSwipe> createState() => _RouteSwipeState();
+}
+
+class _RouteSwipeState extends State<_RouteSwipe> {
+  /// How far the swipe has gone since its last scroll, down positive.
+  double _travel = 0;
+
+  void _swipe(DragUpdateDetails details) {
+    _travel += details.delta.dy;
+    while (_travel.abs() >= SoftKey.minHeight) {
+      final down = _travel > 0;
+      widget.onScroll(
+        down ? Action.scrollRouteForward : Action.scrollRouteBack,
+      );
+      _travel -= down ? SoftKey.minHeight : -SoftKey.minHeight;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onVerticalDragStart: (_) => _travel = 0,
+    onVerticalDragUpdate: _swipe,
+    child: widget.child,
+  );
 }
 
 /// A side of the screen.

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
 import '../location/gps.dart';
@@ -14,7 +14,8 @@ const _initialCamera = CameraUpdate.position(
 );
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
-/// [orientation] says, with [waypoints] on it. DESIGN.md's gestures only:
+/// [orientation] says, with [waypoints] on it and the [route] through them
+/// as a line. DESIGN.md's gestures only:
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. The waypoint at index [reviewed] has its
@@ -24,6 +25,7 @@ class MapView extends StatelessWidget {
     required this.archivePath,
     required this.orientation,
     required this.waypoints,
+    required this.route,
     required this.reviewed,
     required this.tap,
     required this.onTap,
@@ -34,6 +36,9 @@ class MapView extends StatelessWidget {
   final String archivePath;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
+
+  /// The route's waypoints, in order.
+  final List<Waypoint> route;
   final int? reviewed;
   final modes.MapTap? tap;
 
@@ -63,6 +68,24 @@ class MapView extends StatelessWidget {
       modes.MapTap() => (event) => onTap(event.point, event.screenPoint),
       null => null,
     },
+    layers: [
+      if (route.length > 1)
+        for (final (color, width) in [
+          (Theme.of(context).colorScheme.surface, 5),
+          (Theme.of(context).colorScheme.onSurface, 2.5),
+        ])
+          PolylineLayer(
+            polylines: [
+              Feature(
+                geometry: LineString.from([
+                  for (final waypoint in route) waypoint.position,
+                ]),
+              ),
+            ],
+            color: .literal(color),
+            width: .literal(width),
+          ),
+    ],
     children: [
       WidgetLayer(
         markers: [

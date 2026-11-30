@@ -6,6 +6,7 @@ import 'package:maplibre/maplibre.dart' show Geographic;
 
 import '../points/review.dart';
 import '../points/waypoint.dart';
+import '../routes/route.dart';
 
 /// How the map is turned.
 enum MapOrientation {
@@ -94,6 +95,56 @@ final class PointAdd extends SubPage {
   String toString() => 'PointAdd(naming: $naming)';
 }
 
+/// What the RTE sub-page's left keys have it doing.
+enum RouteFormat {
+  /// Reviewing the route.
+  plain,
+
+  /// ADD: putting waypoints into the route.
+  add,
+
+  /// DEL: taking points out of the route.
+  delete,
+}
+
+/// The RTE sub-page: the route.
+final class RouteSubPage extends SubPage {
+  const RouteSubPage({
+    this.format = RouteFormat.plain,
+    this.reviewing,
+    this.scroll = 0,
+  });
+
+  final RouteFormat format;
+
+  /// The index of the waypoint under review, if any.
+  final int? reviewing;
+
+  /// How many entries the route window is scrolled past, from the route's
+  /// start; see [routeWindow].
+  final int scroll;
+
+  RouteSubPage copyWith({RouteFormat? format, int? scroll}) => RouteSubPage(
+    format: format ?? this.format,
+    reviewing: reviewing,
+    scroll: scroll ?? this.scroll,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RouteSubPage &&
+      other.format == format &&
+      other.reviewing == reviewing &&
+      other.scroll == scroll;
+
+  @override
+  int get hashCode => Object.hash(format, reviewing, scroll);
+
+  @override
+  String toString() =>
+      'RouteSubPage($format, reviewing: $reviewing, scroll: $scroll)';
+}
+
 /// The display's mode (the TSD's page).
 sealed class Mode {
   const Mode();
@@ -150,6 +201,16 @@ enum Action {
 
   /// NO in the DEL format's menu.
   abortDelete,
+  toggleRoute,
+
+  /// DEL on the RTE sub-page.
+  toggleRouteDelete,
+
+  /// A swipe down the route window: toward the route's end.
+  scrollRouteForward,
+
+  /// A swipe up the route window: toward the route's start.
+  scrollRouteBack,
   openZoomMenu,
 
   /// A tap in the open selection menu.
@@ -215,6 +276,26 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     (
       left: switch (subPage) {
         NoSubPage() || PointDelete() => [],
+        RouteSubPage(:final format) => [
+          null,
+          (
+            label: 'ADD',
+            opens: Opens.nothing,
+            display: format == RouteFormat.add
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleAdd,
+          ),
+          null,
+          (
+            label: 'DEL',
+            opens: Opens.nothing,
+            display: format == RouteFormat.delete
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleRouteDelete,
+          ),
+        ],
         PointSubPage() => [
           (
             label: 'ADD',
@@ -240,9 +321,11 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           ),
         ],
       },
-      right: switch (zoomMenu) {
-        ZoomMenu.open => [],
-        ZoomMenu.closed => [
+      right: switch ((zoomMenu, subPage)) {
+        (ZoomMenu.open, _) => [],
+        // The route window takes R2 to R5; see routeWindow.
+        (ZoomMenu.closed, RouteSubPage()) => [],
+        (ZoomMenu.closed, _) => [
           (
             label: 'N-UP',
             opens: Opens.nothing,
@@ -271,11 +354,20 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       },
       bottom: [
         (
+          label: 'RTE',
+          opens: Opens.subPage,
+          display: switch (subPage) {
+            RouteSubPage() => KeyDisplay.boxed,
+            _ => KeyDisplay.plain,
+          },
+          action: Action.toggleRoute,
+        ),
+        (
           label: 'POINT',
           opens: Opens.subPage,
           display: switch (subPage) {
-            NoSubPage() => KeyDisplay.plain,
             PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
+            _ => KeyDisplay.plain,
           },
           action: Action.togglePoint,
         ),
@@ -283,8 +375,13 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     ),
 };
 
-/// The mode after [action], and what the map must do for it.
-(Mode, Effect?) step(Mode mode, Action action) => switch ((mode, action)) {
+/// The mode after [action], given the [route], and what the map must do
+/// for it.
+(Mode, Effect?) step(
+  Mode mode,
+  Action action, {
+  List<int> route = const [],
+}) => switch ((mode, action)) {
   (
     MapMode(orientation: MapOrientation.free) && final map,
     Action.toggleNorthUp,
@@ -300,16 +397,64 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     Effect.centerOnPosition,
   ),
   (MapMode(centering: Centering.seeking), Action.centerOnMe) => (mode, null),
-  (MapMode(subPage: NoSubPage()) && final map, Action.togglePoint) => (
-    map.copyWith(subPage: const PointSubPage()),
-    null,
-  ),
   (
     MapMode(subPage: PointSubPage() || PointAdd() || PointDelete()) &&
         final map,
     Action.togglePoint,
   ) =>
     (map.copyWith(subPage: const NoSubPage()), null),
+  (final MapMode map, Action.togglePoint) => (
+    map.copyWith(subPage: const PointSubPage()),
+    null,
+  ),
+  (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRoute) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
+  (final MapMode map, Action.toggleRoute) => (
+    map.copyWith(subPage: const RouteSubPage()),
+    null,
+  ),
+  (MapMode(subPage: final RouteSubPage page) && final map, Action.toggleAdd) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.add
+              ? RouteFormat.plain
+              : RouteFormat.add,
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.toggleRouteDelete,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.delete
+              ? RouteFormat.plain
+              : RouteFormat.delete,
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.scrollRouteForward || Action.scrollRouteBack,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          scroll:
+              (_scrollOf(page, route) +
+                      (action == Action.scrollRouteForward ? 1 : -1))
+                  .clamp(0, _maxScroll(page, route)),
+        ),
+      ),
+      null,
+    ),
   (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
     map.copyWith(subPage: const PointAdd()),
     null,
@@ -318,10 +463,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     map.copyWith(subPage: const PointSubPage()),
     null,
   ),
-  (MapMode(subPage: NoSubPage() || PointDelete()), Action.toggleAdd) => (
-    mode,
-    null,
-  ),
+
   (
     MapMode(subPage: PointSubPage(:final reviewing)) && final map,
     Action.openDelete,
@@ -332,16 +474,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     Action.abortDelete,
   ) =>
     (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
-  (
-    MapMode(subPage: NoSubPage() || PointAdd() || PointDelete()),
-    Action.openDelete,
-  ) =>
-    (mode, null),
-  (
-    MapMode(subPage: NoSubPage() || PointAdd() || PointSubPage()),
-    Action.abortDelete,
-  ) =>
-    (mode, null),
+
   (final MapMode map, Action.openZoomMenu) => (
     map.copyWith(zoomMenu: ZoomMenu.open),
     null,
@@ -350,11 +483,12 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     map.copyWith(zoomMenu: ZoomMenu.closed),
     null,
   ),
-  (MapMode(zoomMenu: ZoomMenu.closed), Action.closeMenu) => (mode, null),
   (final MapMode map, Action.centeringEnded) => (
     map.copyWith(centering: Centering.idle),
     null,
   ),
+  // The key is not shown in this mode.
+  _ => (mode, null),
 };
 
 /// The action to send once [effect] has been performed, if any.
@@ -403,31 +537,24 @@ final class FreeTextPrompt extends Status {
 
 /// The status window in [mode], given the [waypoints] on the map and the
 /// phone's position [here], if known; null when the window is not shown.
-Status? status(Mode mode, List<Waypoint> waypoints, {Geographic? here}) =>
-    switch (mode) {
-      MapMode(
-        subPage: PointSubPage(reviewing: final index?) ||
-            PointDelete(reviewing: final index?),
-      ) =>
-        switch (waypoints.where((w) => w.index == index).firstOrNull) {
-          final waypoint? => StatusLine(
-            reviewLines(waypoint, here: here).join('\n'),
-          ),
-          null => null,
-        },
-      MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
-        ident: identOf(index),
-      ),
-      MapMode(subPage: PointAdd(naming: null)) => StatusLine(
-        nextIdent(waypoints),
-      ),
-      MapMode(
-        subPage: NoSubPage() ||
-            PointSubPage(reviewing: null) ||
-            PointDelete(reviewing: null),
-      ) =>
-        null,
-    };
+Status? status(Mode mode, List<Waypoint> waypoints, {Geographic? here}) {
+  final index = reviewed(mode);
+  if (index != null) {
+    final waypoint = waypoints.where((w) => w.index == index).firstOrNull;
+    return waypoint == null
+        ? null
+        : StatusLine(reviewLines(waypoint, here: here).join('\n'));
+  }
+  return switch (mode) {
+    MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
+      ident: identOf(index),
+    ),
+    MapMode(subPage: PointAdd(naming: null)) => StatusLine(
+      nextIdent(waypoints),
+    ),
+    _ => null,
+  };
+}
 
 /// What a tap on the map does.
 enum MapTap {
@@ -436,6 +563,9 @@ enum MapTap {
 
   /// Reviews the waypoint it touched; stops reviewing when it touches none.
   reviewWaypoint,
+
+  /// Takes the waypoint it touched out of the route.
+  leaveRoute,
 }
 
 /// What a tap on the map does in [mode], if anything.
@@ -443,6 +573,9 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: PointAdd(naming: null)) => MapTap.dropWaypoint,
   MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: PointSubPage() || PointDelete()) => MapTap.reviewWaypoint,
+  MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) =>
+    MapTap.leaveRoute,
+  MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
   MapMode(subPage: NoSubPage()) => null,
 };
 
@@ -455,6 +588,13 @@ Mode review(Mode mode, int? index) {
       map.copyWith(subPage: PointSubPage(reviewing: next(reviewing))),
     MapMode(subPage: PointDelete(:final reviewing)) && final map =>
       map.copyWith(subPage: PointDelete(reviewing: next(reviewing))),
+    MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
+      subPage: RouteSubPage(
+        format: page.format,
+        reviewing: next(page.reviewing),
+        scroll: page.scroll,
+      ),
+    ),
     _ => mode,
   };
 }
@@ -462,7 +602,9 @@ Mode review(Mode mode, int? index) {
 /// The index of the waypoint under review in [mode], if any.
 int? reviewed(Mode mode) => switch (mode) {
   MapMode(
-    subPage: PointSubPage(:final reviewing) || PointDelete(:final reviewing),
+    subPage: PointSubPage(:final reviewing) ||
+        PointDelete(:final reviewing) ||
+        RouteSubPage(:final reviewing),
   ) =>
     reviewing,
   _ => null,
@@ -495,13 +637,92 @@ int? reviewed(Mode mode) => switch (mode) {
   _ => (mode, waypoints),
 };
 
-/// YES in the DEL format: [waypoints] without the reviewed one, and [mode]
-/// out of DEL format; nothing changes while none is reviewed.
-(Mode, List<Waypoint>) confirmDelete(Mode mode, List<Waypoint> waypoints) =>
+/// YES in the DEL format: [waypoints] and [route] without the reviewed
+/// waypoint, and [mode] out of DEL format; nothing changes while none is
+/// reviewed.
+(Mode, List<Waypoint>, List<int>) confirmDelete(
+  Mode mode,
+  List<Waypoint> waypoints,
+  List<int> route,
+) => switch (mode) {
+  MapMode(subPage: PointDelete(reviewing: final index?)) && final map => (
+    map.copyWith(subPage: const PointSubPage()),
+    deleteWaypoint(waypoints, index),
+    leaveRoute(route, index),
+  ),
+  _ => (mode, waypoints, route),
+};
+
+/// The route window's slots, R2 to R5.
+const _windowSlots = 4;
+
+/// The route window's entries in [page]: the route's points, then, in ADD
+/// format, its END.
+int _entries(RouteSubPage page, List<int> route) =>
+    route.length + (page.format == RouteFormat.add ? 1 : 0);
+
+int _maxScroll(RouteSubPage page, List<int> route) =>
+    (_entries(page, route) - _windowSlots).clamp(0, route.length + 1);
+
+/// [page]'s scroll, kept within [route] as it is now.
+int _scrollOf(RouteSubPage page, List<int> route) =>
+    page.scroll.clamp(0, _maxScroll(page, route));
+
+/// A route window row: what it shows, how, and the route position its
+/// slot stands for.
+typedef RouteRow = ({String label, KeyDisplay display, int position});
+
+/// The route window on the RTE sub-page, over slots R2 to R5: the route's
+/// name, and its rows top down, the route running from the bottom up, null
+/// where a slot is empty. The reviewed point is boxed. Null off the RTE
+/// sub-page.
+({String title, List<RouteRow?> rows})? routeWindow(
+  Mode mode,
+  List<int> route,
+) => switch (mode) {
+  MapMode(subPage: final RouteSubPage page) => (
+    title: routeName,
+    rows: [
+      for (var slot = _windowSlots - 1; slot >= 0; slot--)
+        switch (_scrollOf(page, route) + slot) {
+          final position when position < route.length => (
+            label: identOf(route[position]),
+            display: route[position] == page.reviewing
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            position: position,
+          ),
+          final position when position < _entries(page, route) => (
+            label: 'END',
+            display: KeyDisplay.plain,
+            position: position,
+          ),
+          _ => null,
+        },
+    ],
+  ),
+  _ => null,
+};
+
+/// A press on the route window slot for [position] in [route]: in ADD
+/// format, the reviewed waypoint goes there, ending the review; in DEL
+/// format, the point there leaves the route; otherwise its point is
+/// reviewed.
+(Mode, List<int>) pressRouteSlot(Mode mode, List<int> route, int position) =>
     switch (mode) {
-      MapMode(subPage: PointDelete(reviewing: final index?)) && final map => (
-        map.copyWith(subPage: const PointSubPage()),
-        deleteWaypoint(waypoints, index),
+      MapMode(
+        subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
+      ) =>
+        (review(mode, index), insertIntoRoute(route, position, index)),
+      MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => (mode, route),
+      MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
+        mode,
+        [...route.take(position), ...route.skip(position + 1)],
       ),
-      _ => (mode, waypoints),
+      _ when position < route.length => (review(mode, route[position]), route),
+      _ => (mode, route),
     };
+
+/// A tap on the waypoint at [index] in DEL format: [route] without it.
+(Mode, List<int>) leaveRouteAt(Mode mode, List<int> route, int index) =>
+    (mode, leaveRoute(route, index));

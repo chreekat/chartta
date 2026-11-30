@@ -38,7 +38,7 @@ status window, a boxed line of text, sits just above the bottom row.
 
 ## Soft keys
 
-The right column, top down, on every sub-page:
+The right column, top down, on every sub-page but RTE:
 
 - `N-UP`, maintained: holds north up.
 - `CTR`, momentary: centers the map on the phone's position. Zoom and
@@ -52,6 +52,7 @@ The right column, top down, on every sub-page:
 
 The bottom row selects a sub-page, as the TSD's does:
 
+- `RTE`, maintained: the RTE sub-page, for the route.
 - `POINT`, maintained: the POINT sub-page, for the points on the map.
 
 The POINT sub-page's left column:
@@ -86,6 +87,32 @@ meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page.
 
+There is one route, `ALPHA`: waypoints in the order they are to be
+walked, drawn on the map as a straight green line from each to the next,
+on every sub-page. (Paths, which follow trails and streets, are another
+thing, not built.) Deleting a waypoint takes it out of the route too.
+
+The RTE sub-page's right column is the route window, over R2 to R5: a
+selection menu titled `ALPHA`, attached to the right edge, listing the
+route's points by ident from the bottom up, the first at R5. The
+reviewed point is boxed. A swipe in the window scrolls it a slot per
+slot's height swiped, down toward the route's end, no further than its
+ends. R1 and R6 are empty.
+
+The RTE sub-page's left column:
+
+- `ADD` at L2, maintained: the ADD format, for putting waypoints into the
+  route. `END` follows the last point in the window. A tap on a waypoint
+  selects it for review, then a press on a window slot puts it there,
+  the point in that place and those after it moving one later, and ends
+  the review.
+- `DEL` at L4, maintained: the DEL format, for taking points out of the
+  route. A press on a window slot takes its point out; a tap on a
+  waypoint on the map takes every visit to it out.
+
+Outside a format, a press on a window slot reviews its point, and a tap
+on a waypoint reviews it, as on the POINT sub-page.
+
 ## Gestures
 
 Exactly these:
@@ -95,7 +122,7 @@ Exactly these:
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
 | two-finger twist | turn the map, only while `N-UP` is off |
-| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, review the waypoint it touched |
+| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL format, review the waypoint it touched; in the RTE sub-page's DEL format, take the waypoint it touched out of the route |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`

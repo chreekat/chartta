@@ -47,6 +47,9 @@ class _MapPageState extends State<MapPage> {
   MapController? _map;
   List<Waypoint> _waypoints = const [];
 
+  /// The route, as waypoint indexes in order.
+  List<int> _route = const [];
+
   /// The phone's last known position.
   Geographic? _here;
 
@@ -66,6 +69,22 @@ class _MapPageState extends State<MapPage> {
     _waypoints = waypoints;
   });
 
+  void _edit((Mode, List<int>) next) => setState(() {
+    final (mode, route) = next;
+    _mode = mode;
+    _route = route;
+  });
+
+  /// The index of the waypoint whose mark is at [screen], if any.
+  int? _waypointAt(Offset screen) {
+    final map = _map;
+    if (map == null) return null;
+    final at = map.toScreenLocations([for (final w in _waypoints) w.position]);
+    return waypointAt([
+      for (final (i, w) in _waypoints.indexed) (w.index, at[i]),
+    ], screen);
+  }
+
   /// Does what a tap on the map at [position], [screen] on the screen, does
   /// in the current mode.
   void _tap(Geographic position, Offset screen) {
@@ -73,16 +92,13 @@ class _MapPageState extends State<MapPage> {
       case MapTap.dropWaypoint:
         _update(drop(_mode, _waypoints, position));
       case MapTap.reviewWaypoint:
-        final map = _map;
-        if (map == null) return;
-        final at = map.toScreenLocations([
-          for (final w in _waypoints) w.position,
-        ]);
-        final index = waypointAt([
-          for (final (i, w) in _waypoints.indexed) (w.index, at[i]),
-        ], screen);
+        final index = _waypointAt(screen);
         setState(() => _mode = review(_mode, index));
         if (index != null) _locate();
+      case MapTap.leaveRoute:
+        if (_waypointAt(screen) case final index?) {
+          _edit(leaveRouteAt(_mode, _route, index));
+        }
       case null:
     }
   }
@@ -95,7 +111,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
-    final (mode, effect) = step(_mode, action);
+    final (mode, effect) = step(_mode, action, route: _route);
     setState(() => _mode = mode);
     if (effect != null) _run(effect);
   }
@@ -137,13 +153,31 @@ class _MapPageState extends State<MapPage> {
                 MapMode(:final orientation) => orientation,
               },
               waypoints: _waypoints,
+              route: [
+                for (final index in _route)
+                  ?_waypoints.where((w) => w.index == index).firstOrNull,
+              ],
               reviewed: reviewed(_mode),
               tap: mapTap(_mode),
               onTap: _tap,
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
-            onConfirmDelete: () => _update(confirmDelete(_mode, _waypoints)),
+            onConfirmDelete: () {
+              final (mode, waypoints, route) = confirmDelete(
+                _mode,
+                _waypoints,
+                _route,
+              );
+              setState(() {
+                _mode = mode;
+                _waypoints = waypoints;
+                _route = route;
+              });
+            },
+            routeWindow: routeWindow(_mode, _route),
+            onRouteSlot: (position) =>
+                _edit(pressRouteSlot(_mode, _route, position)),
             onZoom: (levels) {
               if (_map case final map?) zoomBy(map, levels);
             },

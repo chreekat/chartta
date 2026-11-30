@@ -81,7 +81,13 @@ void main() {
       ),
     );
     final keys = tester.widgetList<SoftKey>(find.byType(SoftKey)).toList();
-    expect(keys.map((key) => key.label), ['N-UP', 'CTR', 'ZOOM', 'POINT']);
+    expect(keys.map((key) => key.label), [
+      'N-UP',
+      'CTR',
+      'ZOOM',
+      'RTE',
+      'POINT',
+    ]);
     expect(keys[0].display, KeyDisplay.boxed);
     await tester.tap(find.byType(SoftKey).at(1));
     expect(presses, [Action.centerOnMe]);
@@ -160,5 +166,46 @@ void main() {
     expect(confirmed, 1);
     await tester.tap(find.text('NO'));
     expect(keys, [Action.abortDelete]);
+  });
+
+  testWidgets('the route window takes R2 to R5, sends a pressed row\'s '
+      'route position, and scrolls a slot per slot swiped, down forward', (
+    tester,
+  ) async {
+    final pressed = <int>[];
+    final keys = <Action>[];
+    const mode = MapMode(subPage: RouteSubPage());
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: mode,
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+          routeWindow: routeWindow(mode, [1, 2]),
+          onRouteSlot: pressed.add,
+        ),
+      ),
+    );
+    final w01 = tester.getRect(find.widgetWithText(SoftKey, 'W01'));
+    final w02 = tester.getRect(find.widgetWithText(SoftKey, 'W02'));
+    expect(w02.bottom, w01.top);
+    final screen = tester.getRect(find.byType(Shell));
+    expect(
+      w01.bottom,
+      screen.bottom - SoftKey.minHeight - Shell.columnGap - SoftKey.minHeight,
+    );
+    await tester.tap(find.text('W02'));
+    expect(pressed, [1]);
+    await tester.dragFrom(
+      w02.center,
+      const Offset(0, 2 * SoftKey.minHeight + kTouchSlop + 10),
+    );
+    expect(keys, [Action.scrollRouteForward, Action.scrollRouteForward]);
+    keys.clear();
+    await tester.dragFrom(
+      w01.center,
+      const Offset(0, -(SoftKey.minHeight + kTouchSlop + 10)),
+    );
+    expect(keys, [Action.scrollRouteBack]);
   });
 }

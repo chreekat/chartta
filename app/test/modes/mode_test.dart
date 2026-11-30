@@ -116,15 +116,16 @@ void main() {
         display: KeyDisplay.boxed,
         action: Action.togglePoint,
       );
-      expect(softKeys(const MapMode()).bottom, [
-        (
-          label: 'POINT',
-          opens: Opens.subPage,
-          display: KeyDisplay.plain,
-          action: Action.togglePoint,
-        ),
-      ]);
-      expect(softKeys(const MapMode(subPage: PointSubPage())).bottom, [point]);
+      expect(softKeys(const MapMode()).bottom.last, (
+        label: 'POINT',
+        opens: Opens.subPage,
+        display: KeyDisplay.plain,
+        action: Action.togglePoint,
+      ));
+      expect(
+        softKeys(const MapMode(subPage: PointSubPage())).bottom.last,
+        point,
+      );
     });
 
     test('keeps N-UP and CTR where they are', () {
@@ -164,7 +165,7 @@ void main() {
         ),
       ]);
       expect(
-        softKeys(const MapMode(subPage: PointAdd())).bottom.single.display,
+        softKeys(const MapMode(subPage: PointAdd())).bottom.last.display,
         KeyDisplay.boxed,
       );
     });
@@ -259,22 +260,27 @@ void main() {
       );
     });
 
-    test('YES deletes the reviewed waypoint and leaves it', () {
-      final (mode, waypoints) = confirmDelete(
+    test('YES deletes the reviewed waypoint, from the route too, and leaves '
+        'it', () {
+      final (mode, waypoints, route) = confirmDelete(
         const MapMode(subPage: PointDelete(reviewing: 1)),
         [lunch, kyla],
+        [2, 1, 2],
       );
       expect(mode, const MapMode(subPage: PointSubPage()));
       expect(waypoints, [kyla]);
+      expect(route, [2, 2]);
     });
 
     test('YES does nothing while no waypoint is reviewed', () {
-      final (mode, waypoints) = confirmDelete(
+      final (mode, waypoints, route) = confirmDelete(
         const MapMode(subPage: PointDelete()),
         [lunch],
+        [1],
       );
       expect(mode, const MapMode(subPage: PointDelete()));
       expect(waypoints, [lunch]);
+      expect(route, [1]);
     });
 
     test('a tap on a waypoint reviews it, shown in the status window', () {
@@ -298,6 +304,155 @@ void main() {
         ),
         (const MapMode(), null),
       );
+    });
+  });
+
+  group('the RTE sub-page', () {
+    const rte = MapMode(subPage: RouteSubPage());
+    const add = MapMode(subPage: RouteSubPage(format: RouteFormat.add));
+    const del = MapMode(subPage: RouteSubPage(format: RouteFormat.delete));
+
+    void expectEdit((Mode, List<int>) result, Mode mode, List<int> route) {
+      expect(result.$1, mode);
+      expect(result.$2, route);
+    }
+
+    final waypoints = [
+      for (var i = 1; i <= 6; i++)
+        Waypoint(index: i, position: const Geographic(lon: 24, lat: 68)),
+    ];
+
+    test('RTE sits left of POINT in the bottom row, boxed while open, and '
+        'pressing it switches between them', () {
+      expect(softKeys(const MapMode()).bottom.map((k) => k.label), [
+        'RTE',
+        'POINT',
+      ]);
+      expect(softKeys(rte).bottom.first, (
+        label: 'RTE',
+        opens: Opens.subPage,
+        display: KeyDisplay.boxed,
+        action: Action.toggleRoute,
+      ));
+      expect(softKeys(rte).bottom.last.display, KeyDisplay.plain);
+      expect(step(const MapMode(), Action.toggleRoute), (rte, null));
+      expect(step(rte, Action.toggleRoute), (const MapMode(), null));
+      expect(step(const MapMode(subPage: PointSubPage()), Action.toggleRoute), (
+        rte,
+        null,
+      ));
+      expect(step(add, Action.togglePoint), (
+        const MapMode(subPage: PointSubPage()),
+        null,
+      ));
+    });
+
+    test('ADD at L2 and DEL at L4, each boxed in its format', () {
+      SoftKeySpec key(String label, KeyDisplay display, Action action) => (
+        label: label,
+        opens: Opens.nothing,
+        display: display,
+        action: action,
+      );
+      expect(softKeys(rte).left, [
+        null,
+        key('ADD', KeyDisplay.plain, Action.toggleAdd),
+        null,
+        key('DEL', KeyDisplay.plain, Action.toggleRouteDelete),
+      ]);
+      expect(softKeys(add).left[1]!.display, KeyDisplay.boxed);
+      expect(softKeys(del).left[3]!.display, KeyDisplay.boxed);
+    });
+
+    test('ADD and DEL each enter their format and leave it, one at a time', () {
+      expect(step(rte, Action.toggleAdd).$1, add);
+      expect(step(add, Action.toggleAdd).$1, rte);
+      expect(step(rte, Action.toggleRouteDelete).$1, del);
+      expect(step(del, Action.toggleRouteDelete).$1, rte);
+      expect(step(add, Action.toggleRouteDelete).$1, del);
+      expect(step(del, Action.toggleAdd).$1, add);
+    });
+
+    test('no right key shows', () {
+      expect(softKeys(rte).right, isEmpty);
+    });
+
+    test('the route window lists the route from R5 up, the first point at '
+        'the bottom, the reviewed point boxed', () {
+      final window = routeWindow(
+        const MapMode(subPage: RouteSubPage(reviewing: 2)),
+        [1, 2],
+      )!;
+      expect(window.title, 'ALPHA');
+      expect(window.rows, [
+        null,
+        null,
+        (label: 'W02', display: KeyDisplay.boxed, position: 1),
+        (label: 'W01', display: KeyDisplay.plain, position: 0),
+      ]);
+      expect(routeWindow(const MapMode(), [1]), isNull);
+    });
+
+    test('in ADD format, END follows the last point', () {
+      expect(routeWindow(add, [])!.rows.last, (
+        label: 'END',
+        display: KeyDisplay.plain,
+        position: 0,
+      ));
+      expect(routeWindow(add, [1])!.rows[2]?.label, 'END');
+    });
+
+    test('swipes scroll the window through the route, no further', () {
+      const route = [1, 2, 3, 4, 5];
+      final (forward, _) = step(rte, Action.scrollRouteForward, route: route);
+      expect(routeWindow(forward, route)!.rows.map((r) => r?.label), [
+        'W05',
+        'W04',
+        'W03',
+        'W02',
+      ]);
+      expect(
+        step(forward, Action.scrollRouteForward, route: route).$1,
+        forward,
+      );
+      expect(step(forward, Action.scrollRouteBack, route: route).$1, rte);
+      expect(step(rte, Action.scrollRouteBack, route: route).$1, rte);
+      final (withEnd, _) = step(
+        step(add, Action.scrollRouteForward, route: route).$1,
+        Action.scrollRouteForward,
+        route: route,
+      );
+      expect(routeWindow(withEnd, route)!.rows.first?.label, 'END');
+    });
+
+    test('a tap on a waypoint reviews it, shown in the status window', () {
+      expect(mapTap(rte), MapTap.reviewWaypoint);
+      expect(mapTap(add), MapTap.reviewWaypoint);
+      final reviewing = review(add, 3);
+      expect(reviewed(reviewing), 3);
+      expect(
+        status(reviewing, waypoints),
+        StatusLine(reviewLines(waypoints[2], here: null).join('\n')),
+      );
+    });
+
+    test('in ADD format, a route slot takes the reviewed waypoint, the '
+        'point there moving one later', () {
+      final reviewing = review(add, 3);
+      expectEdit(pressRouteSlot(reviewing, [1, 2], 2), add, [1, 2, 3]);
+      expectEdit(pressRouteSlot(reviewing, [1, 2], 0), add, [3, 1, 2]);
+      expectEdit(pressRouteSlot(add, [1, 2], 2), add, [1, 2]);
+    });
+
+    test('outside a format, a route slot reviews its point', () {
+      expect(pressRouteSlot(rte, [1, 2], 1).$1, review(rte, 2));
+    });
+
+    test('in DEL format, a route slot or a tap on a route point takes the '
+        'point out of the route', () {
+      expectEdit(pressRouteSlot(del, [1, 2, 1], 2), del, [1, 2]);
+      expect(mapTap(del), MapTap.leaveRoute);
+      expectEdit(leaveRouteAt(del, [1, 2, 1], 1), del, [2]);
     });
   });
 
