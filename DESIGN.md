@@ -75,8 +75,9 @@ it in the TSD's review layout, three lines in fixed columns:
 ident and free text; distance from the phone's last fix, blank until
 one arrives; latitude and longitude in degrees and minutes. The TSD's
 identification, ETE, ETA, datum, MGRS, bearing, altitude (to be in
-meters) and NM columns stay blank. A tap clear of every waypoint ends
-the review, as do ADD and closing the sub-page.
+meters) and NM columns stay blank. Another tap on the reviewed waypoint
+ends the review, as do a tap clear of every waypoint, ADD, and closing
+the sub-page.
 
 ## Gestures
 

@@ -379,10 +379,11 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: NoSubPage()) => null,
 };
 
-/// [mode] reviewing the waypoint at [index], or none when null.
+/// [mode] after a tap on the waypoint at [index], or clear of every
+/// waypoint when null: reviewing it, or none if it was already under review.
 Mode review(Mode mode, int? index) => switch (mode) {
-  MapMode(subPage: PointSubPage()) && final map => map.copyWith(
-    subPage: PointSubPage(reviewing: index),
+  MapMode(subPage: PointSubPage(:final reviewing)) && final map => map.copyWith(
+    subPage: PointSubPage(reviewing: index == reviewing ? null : index),
   ),
   _ => mode,
 };

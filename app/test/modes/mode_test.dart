@@ -219,6 +219,13 @@ void main() {
       expect(review(reviewing, null), const MapMode(subPage: PointSubPage()));
     });
 
+    test('a second tap on it stops', () {
+      expect(
+        review(const MapMode(subPage: PointSubPage(reviewing: 1)), 1),
+        const MapMode(subPage: PointSubPage()),
+      );
+    });
+
     test('shows it in the status window', () {
       const here = Geographic(lon: 24.0921, lat: 68.0921);
       expect(
