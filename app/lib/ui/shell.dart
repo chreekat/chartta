@@ -7,12 +7,13 @@ import 'label_text.dart';
 import 'soft_key.dart';
 
 /// The TSD shell of DESIGN.md: [map] fills the display, and [mode]'s soft
-/// keys are drawn over its edges: a left and a right column of slots
-/// filled top down, above a bottom row ending at the bottom right corner. A key press sends the key's
-/// action to [onKey]. [status], if any, shows in a window above the
+/// keys are drawn over its edges: a left and a right column of slots above
+/// a bottom row ending at the bottom right corner. A key press sends the
+/// key's action to [onKey]. [status], if any, shows in a window above the
 /// bottom row, or above the keyboard while one is up; free text entered
 /// at its prompt goes to [onFreeText]. While the zoom menu is open, a drag
-/// in it zooms by [onZoom], and a tap in it closes it.
+/// in it zooms by [onZoom], and a tap in it closes it. In DEL format, YES
+/// calls [onConfirmDelete].
 class Shell extends StatelessWidget {
   const Shell({
     required this.mode,
@@ -21,6 +22,7 @@ class Shell extends StatelessWidget {
     this.status,
     this.onFreeText,
     this.onZoom,
+    this.onConfirmDelete,
     super.key,
   });
 
@@ -32,6 +34,7 @@ class Shell extends StatelessWidget {
 
   /// Zoom levels to zoom in by; negative zooms out.
   final void Function(double levels)? onZoom;
+  final VoidCallback? onConfirmDelete;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -45,66 +48,106 @@ class Shell extends StatelessWidget {
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
+  /// [child] over [count] slots of the column at [edge], from slot [first]
+  /// (0 at the top).
+  static Widget _onSlots(
+    _Edge edge, {
+    required int first,
+    required int count,
+    required Widget child,
+  }) => Positioned(
+    left: edge == _Edge.left ? 0 : null,
+    right: edge == _Edge.right ? 0 : null,
+    bottom:
+        SoftKey.minHeight +
+        columnGap +
+        (columnSlots - first - count) * SoftKey.minHeight,
+    width: keyWidth,
+    height: count * SoftKey.minHeight,
+    child: child,
+  );
+
+  /// The column of [keys] at [edge], an empty slot for each null.
+  Widget _column(_Edge edge, List<SoftKeySpec?> keys) => _onSlots(
+    edge,
+    first: 0,
+    count: columnSlots,
+    child: Column(
+      children: [
+        for (final key in keys)
+          SizedBox(
+            height: SoftKey.minHeight,
+            child: switch (key) {
+              final key? => SoftKey(
+                label: key.label,
+                opens: key.opens,
+                display: key.display,
+                alignment: switch (edge) {
+                  _Edge.left => Alignment.centerLeft,
+                  _Edge.right => Alignment.centerRight,
+                },
+                onPressed: () => onKey(key.action),
+              ),
+              null => null,
+            },
+          ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final keys = softKeys(mode);
     return Stack(
       children: [
         Positioned.fill(child: map),
-        if (mode case MapMode(zoomMenu: ZoomMenu.open)) ...[
-          Positioned(
-            right: 0,
-            bottom: SoftKey.minHeight + columnGap,
-            width: keyWidth,
-            height: columnSlots * SoftKey.minHeight,
-            child: _ZoomMenu(
-              onZoom: (dy) => onZoom?.call(-dy / dragPerZoomLevel),
+        if (mode case MapMode(zoomMenu: ZoomMenu.open))
+          _onSlots(
+            _Edge.right,
+            first: 0,
+            count: columnSlots,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragUpdate: (details) =>
+                  onZoom?.call(-details.delta.dy / dragPerZoomLevel),
               onTap: () => onKey(Action.closeMenu),
+              child: const _SelectionMenu(
+                edge: _Edge.right,
+                title: 'ZOOM',
+                child: _ZoomScale(),
+              ),
             ),
           ),
-        ],
-        Positioned(
-          left: 0,
-          bottom: SoftKey.minHeight + columnGap,
-          width: keyWidth,
-          height: columnSlots * SoftKey.minHeight,
-          child: Column(
-            children: [
-              for (final key in keys.left)
-                SizedBox(
-                  height: SoftKey.minHeight,
-                  child: SoftKey(
-                    label: key.label,
-                    opens: key.opens,
-                    display: key.display,
-                    alignment: Alignment.centerLeft,
-                    onPressed: () => onKey(key.action),
-                  ),
-                ),
-            ],
+        // YES and NO in place of L3 and L4, as on the TSD.
+        if (mode case MapMode(subPage: PointDelete()))
+          _onSlots(
+            _Edge.left,
+            first: 2,
+            count: 2,
+            child: _SelectionMenu(
+              edge: _Edge.left,
+              title: 'DEL',
+              child: Column(
+                children: [
+                  for (final (label, onPressed) in [
+                    ('YES', onConfirmDelete ?? () {}),
+                    ('NO', () => onKey(Action.abortDelete)),
+                  ])
+                    SizedBox(
+                      height: SoftKey.minHeight,
+                      child: SoftKey(
+                        label: label,
+                        display: KeyDisplay.plain,
+                        alignment: Alignment.centerLeft,
+                        onPressed: onPressed,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-        Positioned(
-          right: 0,
-          bottom: SoftKey.minHeight + columnGap,
-          width: keyWidth,
-          height: columnSlots * SoftKey.minHeight,
-          child: Column(
-            children: [
-              for (final key in keys.right)
-                SizedBox(
-                  height: SoftKey.minHeight,
-                  child: SoftKey(
-                    label: key.label,
-                    opens: key.opens,
-                    display: key.display,
-                    alignment: Alignment.centerRight,
-                    onPressed: () => onKey(key.action),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        _column(_Edge.left, keys.left),
+        _column(_Edge.right, keys.right),
         Positioned(
           right: 0,
           bottom: 0,
@@ -139,15 +182,21 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The zoom selection menu: a box in place of the right column, open to
-/// the screen's edge. A vertical
-/// drag in it sends how far it moved, down positive, to [onZoom]; a tap in
-/// it goes to [onTap].
-class _ZoomMenu extends StatelessWidget {
-  const _ZoomMenu({required this.onZoom, required this.onTap});
+/// A side of the screen.
+enum _Edge { left, right }
 
-  final void Function(double dy) onZoom;
-  final VoidCallback onTap;
+/// A TSD selection menu: [child] in a box attached to the screen's [edge],
+/// open on that side, with [title] written down its inner border.
+class _SelectionMenu extends StatelessWidget {
+  const _SelectionMenu({
+    required this.edge,
+    required this.title,
+    required this.child,
+  });
+
+  final _Edge edge;
+  final String title;
+  final Widget child;
 
   /// Room to center the title's letters on the border in.
   static const double _titleSpan = 40;
@@ -157,45 +206,62 @@ class _ZoomMenu extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     final side = BorderSide(color: scheme.onSurface, width: SoftKey.boxWidth);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragUpdate: (details) => onZoom(details.delta.dy),
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
+    final titleAt = SoftKey.boxWidth / 2 - _titleSpan / 2;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(
+                top: side,
+                bottom: side,
+                left: edge == _Edge.right ? side : BorderSide.none,
+                right: edge == _Edge.left ? side : BorderSide.none,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+        // The title breaks the border it is written down.
+        Positioned(
+          left: edge == _Edge.right ? titleAt : null,
+          right: edge == _Edge.left ? titleAt : null,
+          width: _titleSpan,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final letter in title.split(''))
+                  Text(letter, style: style),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The zoom menu's face: which way a drag zooms.
+class _ZoomScale extends StatelessWidget {
+  const _ZoomScale();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    return Padding(
+      padding: const EdgeInsets.all(SoftKey.edgeMargin),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Positioned.fill(
-            child: Container(
-              padding: const EdgeInsets.all(SoftKey.edgeMargin),
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                border: Border(top: side, left: side, bottom: side),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('IN', style: style),
-                  Text('OUT', style: style),
-                ],
-              ),
-            ),
-          ),
-          // The menu's title, down its inner border, which it breaks.
-          Positioned(
-            left: SoftKey.boxWidth / 2 - _titleSpan / 2,
-            width: _titleSpan,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final letter in 'ZOOM'.split(''))
-                    Text(letter, style: style),
-                ],
-              ),
-            ),
-          ),
+          Text('IN', style: style),
+          Text('OUT', style: style),
         ],
       ),
     );

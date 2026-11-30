@@ -143,6 +143,7 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
+            onConfirmDelete: () => _update(confirmDelete(_mode, _waypoints)),
             onZoom: (levels) {
               if (_map case final map?) zoomBy(map, levels);
             },

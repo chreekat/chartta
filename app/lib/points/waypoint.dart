@@ -55,6 +55,12 @@ List<Waypoint> addWaypoint(List<Waypoint> waypoints, Geographic position) => [
   Waypoint(index: nextIndex(waypoints), position: position),
 ];
 
+/// [waypoints] without the one numbered [index].
+List<Waypoint> deleteWaypoint(List<Waypoint> waypoints, int index) => [
+  for (final w in waypoints)
+    if (w.index != index) w,
+];
+
 /// The most characters a waypoint's free text holds.
 const freeTextLimit = 8;
 

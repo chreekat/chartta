@@ -149,14 +149,12 @@ void main() {
     test('ADD shows on the POINT sub-page only, boxed in ADD format', () {
       const add = (label: 'ADD', action: Action.toggleAdd);
       expect(softKeys(const MapMode()).left, isEmpty);
-      expect(softKeys(const MapMode(subPage: PointSubPage())).left, [
-        (
-          label: add.label,
-          opens: Opens.nothing,
-          display: KeyDisplay.plain,
-          action: add.action,
-        ),
-      ]);
+      expect(softKeys(const MapMode(subPage: PointSubPage())).left.first, (
+        label: add.label,
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: add.action,
+      ));
       expect(softKeys(const MapMode(subPage: PointAdd())).left, [
         (
           label: add.label,
@@ -204,6 +202,103 @@ void main() {
       MapTap.reviewWaypoint,
     );
     expect(mapTap(const MapMode()), isNull);
+  });
+
+  group('the DEL format', () {
+    final lunch = Waypoint(
+      index: 1,
+      position: const Geographic(lon: 24.0921, lat: 68.17315),
+      freeText: 'LUNCH',
+    );
+    final kyla = Waypoint(
+      index: 2,
+      position: const Geographic(lon: 24.0, lat: 68.0),
+    );
+
+    test('DEL sits at L4 on the POINT sub-page, reviewing or not', () {
+      const del = (
+        label: 'DEL',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.openDelete,
+      );
+      for (final reviewing in [null, 1]) {
+        final left = softKeys(
+          MapMode(subPage: PointSubPage(reviewing: reviewing)),
+        ).left;
+        expect(left.length, 4);
+        expect(left[1], isNull);
+        expect(left[2], isNull);
+        expect(left[3], del);
+      }
+    });
+
+    test('pressing DEL enters it, keeping the reviewed waypoint, if any', () {
+      for (final reviewing in [null, 1]) {
+        expect(
+          step(
+            MapMode(subPage: PointSubPage(reviewing: reviewing)),
+            Action.openDelete,
+          ),
+          (MapMode(subPage: PointDelete(reviewing: reviewing)), null),
+        );
+      }
+    });
+
+    test('its YES and NO menu takes L3 and L4; no other left key shows', () {
+      expect(softKeys(const MapMode(subPage: PointDelete())).left, isEmpty);
+    });
+
+    test('NO leaves it, keeping the reviewed waypoint', () {
+      expect(
+        step(
+          const MapMode(subPage: PointDelete(reviewing: 1)),
+          Action.abortDelete,
+        ),
+        (const MapMode(subPage: PointSubPage(reviewing: 1)), null),
+      );
+    });
+
+    test('YES deletes the reviewed waypoint and leaves it', () {
+      final (mode, waypoints) = confirmDelete(
+        const MapMode(subPage: PointDelete(reviewing: 1)),
+        [lunch, kyla],
+      );
+      expect(mode, const MapMode(subPage: PointSubPage()));
+      expect(waypoints, [kyla]);
+    });
+
+    test('YES does nothing while no waypoint is reviewed', () {
+      final (mode, waypoints) = confirmDelete(
+        const MapMode(subPage: PointDelete()),
+        [lunch],
+      );
+      expect(mode, const MapMode(subPage: PointDelete()));
+      expect(waypoints, [lunch]);
+    });
+
+    test('a tap on a waypoint reviews it, shown in the status window', () {
+      const deleting = MapMode(subPage: PointDelete());
+      expect(mapTap(deleting), MapTap.reviewWaypoint);
+      final reviewing = review(deleting, 1);
+      expect(reviewing, const MapMode(subPage: PointDelete(reviewing: 1)));
+      expect(reviewed(reviewing), 1);
+      expect(
+        status(reviewing, [lunch]),
+        StatusLine(reviewLines(lunch, here: null).join('\n')),
+      );
+      expect(review(reviewing, 1), deleting);
+    });
+
+    test('pressing POINT closes the sub-page', () {
+      expect(
+        step(
+          const MapMode(subPage: PointDelete(reviewing: 1)),
+          Action.togglePoint,
+        ),
+        (const MapMode(), null),
+      );
+    });
   });
 
   group('reviewing a waypoint', () {

@@ -13,6 +13,16 @@ void main() {
     expect(two.last.position, here);
   });
 
+  test('deleting a waypoint frees its index', () {
+    const kept = [
+      Waypoint(index: 1, position: here),
+      Waypoint(index: 2, position: here),
+    ];
+    final left = deleteWaypoint(kept, 1);
+    expect(left.map((w) => w.ident), ['W02']);
+    expect(nextIdent(left), 'W01');
+  });
+
   test('a new waypoint takes the lowest free index', () {
     const kept = [
       Waypoint(index: 1, position: here),

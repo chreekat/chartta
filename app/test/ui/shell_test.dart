@@ -135,4 +135,30 @@ void main() {
     await tester.tapAt(menu);
     expect(keys, [Action.closeMenu]);
   });
+
+  testWidgets('in DEL format, YES and NO take the places of L3 and L4; YES '
+      'confirms, NO sends its action', (tester) async {
+    final keys = <Action>[];
+    var confirmed = 0;
+    Widget shell(SubPage subPage) => host(
+      Shell(
+        mode: MapMode(subPage: subPage),
+        map: const ColoredBox(color: Colors.green),
+        onKey: keys.add,
+        onConfirmDelete: () => confirmed++,
+      ),
+    );
+    await tester.pumpWidget(shell(const PointSubPage()));
+    final del = tester.getRect(find.widgetWithText(SoftKey, 'DEL'));
+    await tester.pumpWidget(shell(const PointDelete()));
+    final yes = tester.getRect(find.widgetWithText(SoftKey, 'YES'));
+    final no = tester.getRect(find.widgetWithText(SoftKey, 'NO'));
+    expect(no.top, del.top);
+    expect(yes.bottom, no.top);
+    expect(find.widgetWithText(SoftKey, 'DEL'), findsNothing);
+    await tester.tap(find.text('YES'));
+    expect(confirmed, 1);
+    await tester.tap(find.text('NO'));
+    expect(keys, [Action.abortDelete]);
+  });
 }

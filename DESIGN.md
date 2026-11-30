@@ -64,6 +64,12 @@ The POINT sub-page's left column:
   characters, uppercase. Enter adds the waypoint and leaves ADD format;
   entered blank, the waypoint has no free text. Leaving ADD format at
   the prompt keeps the waypoint without free text.
+- `DEL` at L4, momentary: the DEL format, for deleting the reviewed
+  waypoint, whether or not one is under review yet; a tap on a waypoint
+  reviews it there too. A selection menu titled `DEL` takes the places
+  of L3 and L4, attached to the left edge: `YES` deletes the reviewed
+  waypoint and leaves DEL format, doing nothing while none is reviewed;
+  `NO` leaves DEL format, the review kept. No other left key shows.
 
 On the POINT sub-page outside ADD format, a tap on a waypoint's ring or
 label reviews it: its label turns inverse, and the status window shows
