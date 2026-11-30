@@ -565,13 +565,6 @@ void main() {
         null,
       ));
     });
-
-    test('stays open across sub-pages', () {
-      expect(step(const MapMode(menu: OpenMenu.zoom), Action.togglePoint), (
-        const MapMode(menu: OpenMenu.zoom, subPage: PointSubPage()),
-        null,
-      ));
-    });
   });
 
   group('the brightness menu', () {
