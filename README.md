@@ -7,16 +7,12 @@ guide trainees. Nothing of that exists yet.
 how it looks and handles, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
 built.
 
-## Status: the tracer bullet runs
+## Status
 
 `app/` shows MML's raster `maastokartta` on the phone from an archive that
-`pipeline/` built, and has two soft keys: `N-UP` locks the map north or
-frees it to the rotation gesture, and `CTR` centers the map on the phone's
-position. That is the whole stack end to end,
-thin: the Nix dev shell, Flutter, MapLibre, the mode data of
-ARCHITECTURE.md's decision 5, and the pipeline. The app never talks to
-MML and no build carries the API key; the key is used only by the
-pipeline, on the laptop.
+`pipeline/` built. [DESIGN.md](DESIGN.md) describes what the app does.
+The app never talks to MML and no build carries the API key; the key is
+used only by the pipeline, on the laptop.
 
 ## Running it
 
