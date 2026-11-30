@@ -66,18 +66,28 @@ enforceable.
    issues a request on its own.
 
 5. **Modes are a sum type.** The TSD page model is a state machine.
-   `Mode` is a Dart sealed class; each variant carries the state that
-   mode needs and nothing else. The soft-key layout is a pure function
-   `Mode -> List<SoftKeySpec>`, and a key's action is a pure transition
-   `(Mode, Action) -> (Mode, Effect?)`: the next mode plus a description
-   of what the map must do. An effect that takes time names the action
-   to send when it ends. This is where muscle memory is enforceable: the
-   functions are testable and their output is the layout.
+   `Mode` is a Dart sealed class, and so is its `SubPage`; each variant
+   carries the state that mode needs and nothing else. Everything the
+   mode decides is a pure function of it: the soft-key layout
+   (`softKeys`, `Mode -> SoftKeyLayout`), the status window (`status`),
+   what a tap on the map does (`mapTap`), and the route window
+   (`routeWindow`). A key's action is a pure transition, `step`, from the
+   mode and the route to the next mode and an `Effect?`, a description
+   of what the map must do; an effect that takes time names the action to
+   send when it ends. An edit that changes data as well as the mode
+   (dropping, naming or deleting a waypoint, editing the route) is a pure
+   function from the mode and that data to both, next to `step`. This is
+   where muscle memory is enforceable: the functions are testable and
+   their output is the layout.
 
 6. **Plain Dart for state and dependencies.** State lives in the widget
-   that owns it; dependencies (the position source) are passed as
-   constructor arguments. No dependency-injection or state-management
-   framework until plain Dart hurts.
+   that owns it: `MapPage` holds the mode, the waypoints, the route (as
+   waypoint indexes), the map's brightness and the last position fix,
+   and applies the pure functions of decision 5 to them. The position
+   source is one function, `phonePosition`, called only from `MapPage`;
+   code that needs a fix, like `perform`, is handed one as an argument.
+   No dependency-injection or state-management framework until plain
+   Dart hurts.
 
 7. **MapLibre Native via the `maplibre` Flutter package.** The map
    products end in vector tiles of our own, and MapLibre is the one
@@ -98,12 +108,16 @@ enforceable.
 ## Repository layout
 
     app/                 the Flutter app
-      lib/map/           the engine behind the map widget
+      lib/map/           the engine behind the map widget, its style and brightness
       lib/location/      where the phone is
       lib/modes/         Mode sum type, soft-key layout, transitions
-      lib/ui/            the TSD shell and its soft keys
+      lib/points/        waypoints, and picking and reviewing them
+      lib/routes/        the route as an ordered list of waypoints
+      lib/ui/            the TSD shell, its soft keys and selection menus
       patches/           our changes to pub packages, applied by flake.nix
+      run-hot.sh         the dev loop: hot reload on save, reattach on a dropped link
       test/
+    bin/                 laptop tools: pairing the phone with adb
     pipeline/            turns official map data into the PMTiles the app reads
 
 ## Cross-cutting
@@ -111,6 +125,6 @@ enforceable.
 - **License.** The app is AGPL-3.0, so GPL-3.0 and more permissive
   dependencies are fine; every dependency's license is still checked
   before it is added.
-- **Testing.** Modes: the layout function and transitions tested as data.
-  Shell and soft keys: widget tests for boxing, inverse video and key
-  positions.
+- **Testing.** Modes, points and routes: the pure functions tested as
+  data. Shell and soft keys: widget tests for boxing, inverse video, key
+  positions and the gestures of the selection menus and route window.
