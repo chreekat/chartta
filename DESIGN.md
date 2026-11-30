@@ -49,6 +49,10 @@ The right column, top down, on every sub-page but RTE:
   letter under the other, breaking the line. A drag up in it zooms in, down
   zooms out, about the map's center. A tap in it closes it. The map
   outside it works as usual.
+- `BRT`: the brightness selection menu, drawn and closed like ZOOM's,
+  showing the map's brightness in percent between `HI` and `LO`. A drag
+  up in it brightens the map, down dims it, the menu's height for the
+  whole range, from 20% to full.
 
 The bottom row selects a sub-page, as the TSD's does:
 
@@ -136,8 +140,8 @@ tilt. A gesture that is not in the table does nothing.
   The map carries all other color. The foreground is the AH-64D MPD's
   symbology green on black; white vanished against the pale map, green
   does not.
-- The map is drawn dimmed, its brightest white at 70%, so thin green
-  strokes read over it.
+- The map is drawn dimmed, its brightest white at 70% to start, so thin
+  green strokes read over it; `BRT` changes it.
 - Fixed-width typeface for soft keys; the map's own labels are the map's.
 - Text drawn over the map sits on a backdrop in the background color
   exactly the size of its glyphs, with no margin, as on the TSD; that is

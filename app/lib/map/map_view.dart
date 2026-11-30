@@ -126,3 +126,11 @@ Future<void> perform(MapController map, modes.Effect effect) async {
 /// Zooms the map in by [levels], or out when they are negative.
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
+
+/// Draws the map's white at [brightness], dimming the rest with it, in
+/// place: the style does not reload.
+void setBrightness(MapController map, double brightness) {
+  if (map.style?.layers[mapLayer] case final RasterStyleLayer layer) {
+    layer.brightnessMax = .literal(brightness);
+  }
+}

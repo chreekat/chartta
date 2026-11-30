@@ -20,8 +20,16 @@ enum MapOrientation {
 /// Whether the display is looking for the user's position to center on.
 enum Centering { idle, seeking }
 
-/// Whether the zoom selection menu is open over the map.
-enum ZoomMenu { closed, open }
+/// The selection menu open over the right column, if any.
+enum OpenMenu {
+  none,
+
+  /// ZOOM's: a drag in it zooms the map.
+  zoom,
+
+  /// BRT's: a drag in it sets the map's brightness.
+  brightness,
+}
 
 /// The sub-page shown over the map, as the TSD's bottom-row keys select.
 sealed class SubPage {
@@ -156,24 +164,24 @@ final class MapMode extends Mode {
     this.orientation = MapOrientation.northUp,
     this.centering = Centering.idle,
     this.subPage = const NoSubPage(),
-    this.zoomMenu = ZoomMenu.closed,
+    this.menu = OpenMenu.none,
   });
 
   final MapOrientation orientation;
   final Centering centering;
   final SubPage subPage;
-  final ZoomMenu zoomMenu;
+  final OpenMenu menu;
 
   MapMode copyWith({
     MapOrientation? orientation,
     Centering? centering,
     SubPage? subPage,
-    ZoomMenu? zoomMenu,
+    OpenMenu? menu,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
     subPage: subPage ?? this.subPage,
-    zoomMenu: zoomMenu ?? this.zoomMenu,
+    menu: menu ?? this.menu,
   );
 
   @override
@@ -182,13 +190,13 @@ final class MapMode extends Mode {
       other.orientation == orientation &&
       other.centering == centering &&
       other.subPage == subPage &&
-      other.zoomMenu == zoomMenu;
+      other.menu == menu;
 
   @override
-  int get hashCode => Object.hash(orientation, centering, subPage, zoomMenu);
+  int get hashCode => Object.hash(orientation, centering, subPage, menu);
 
   @override
-  String toString() => 'MapMode($orientation, $centering, $subPage, $zoomMenu)';
+  String toString() => 'MapMode($orientation, $centering, $subPage, $menu)';
 }
 
 /// What a soft key press, or the end of an effect, sends.
@@ -212,6 +220,7 @@ enum Action {
   /// A swipe up the route window: toward the route's start.
   scrollRouteBack,
   openZoomMenu,
+  openBrightnessMenu,
 
   /// A tap in the open selection menu.
   closeMenu,
@@ -267,12 +276,7 @@ typedef SoftKeyLayout = ({
 
 /// The soft keys of [mode].
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
-  MapMode(
-    :final orientation,
-    :final centering,
-    :final subPage,
-    :final zoomMenu,
-  ) =>
+  MapMode(:final orientation, :final centering, :final subPage, :final menu) =>
     (
       left: switch (subPage) {
         NoSubPage() || PointDelete() => [],
@@ -321,11 +325,11 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           ),
         ],
       },
-      right: switch ((zoomMenu, subPage)) {
-        (ZoomMenu.open, _) => [],
+      right: switch ((menu, subPage)) {
+        (OpenMenu.zoom || OpenMenu.brightness, _) => [],
         // The route window takes R2 to R5; see routeWindow.
-        (ZoomMenu.closed, RouteSubPage()) => [],
-        (ZoomMenu.closed, _) => [
+        (OpenMenu.none, RouteSubPage()) => [],
+        (OpenMenu.none, _) => [
           (
             label: 'N-UP',
             opens: Opens.nothing,
@@ -349,6 +353,12 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             opens: Opens.nothing,
             display: KeyDisplay.plain,
             action: Action.openZoomMenu,
+          ),
+          (
+            label: 'BRT',
+            opens: Opens.nothing,
+            display: KeyDisplay.plain,
+            action: Action.openBrightnessMenu,
           ),
         ],
       },
@@ -476,11 +486,15 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
 
   (final MapMode map, Action.openZoomMenu) => (
-    map.copyWith(zoomMenu: ZoomMenu.open),
+    map.copyWith(menu: OpenMenu.zoom),
     null,
   ),
-  (MapMode(zoomMenu: ZoomMenu.open) && final map, Action.closeMenu) => (
-    map.copyWith(zoomMenu: ZoomMenu.closed),
+  (final MapMode map, Action.openBrightnessMenu) => (
+    map.copyWith(menu: OpenMenu.brightness),
+    null,
+  ),
+  (final MapMode map, Action.closeMenu) => (
+    map.copyWith(menu: OpenMenu.none),
     null,
   ),
   (final MapMode map, Action.centeringEnded) => (
@@ -726,3 +740,13 @@ typedef RouteRow = ({String label, KeyDisplay display, int position});
 /// A tap on the waypoint at [index] in DEL format: [route] without it.
 (Mode, List<int>) leaveRouteAt(Mode mode, List<int> route, int index) =>
     (mode, leaveRoute(route, index));
+
+/// The dimmest the map may be drawn, as the brightness of its white.
+const minBrightness = 0.2;
+
+/// The brightness the map is first drawn at.
+const initialBrightness = 0.7;
+
+/// [brightness] changed by [delta], kept between [minBrightness] and full.
+double adjustBrightness(double brightness, double delta) =>
+    (brightness + delta).clamp(minBrightness, 1);

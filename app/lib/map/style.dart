@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../modes/mode.dart' show initialBrightness;
+
 /// A MapLibre style that draws one raster archive, the `maastokartta` as
 /// the pipeline packed it, from the file at [archivePath] (ARCHITECTURE.md,
 /// decisions 3 and 4: the app reads a local store and nothing else).
@@ -15,11 +17,14 @@ String maastokarttaStyle({required String archivePath}) => jsonEncode({
   },
   'layers': [
     {
-      'id': 'maastokartta',
+      'id': mapLayer,
       'type': 'raster',
       'source': 'maastokartta',
-      // Dimmed, so the chrome's green reads over the map's white.
-      'paint': {'raster-brightness-max': 0.7},
+      // See setBrightness for changes after the style loads.
+      'paint': {'raster-brightness-max': initialBrightness},
     },
   ],
 });
+
+/// The id of the map's raster layer.
+const mapLayer = 'maastokartta';

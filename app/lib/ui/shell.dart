@@ -23,6 +23,8 @@ class Shell extends StatelessWidget {
     this.status,
     this.onFreeText,
     this.onZoom,
+    this.brightness = initialBrightness,
+    this.onBrightness,
     this.onConfirmDelete,
     this.routeWindow,
     this.onRouteSlot,
@@ -37,6 +39,12 @@ class Shell extends StatelessWidget {
 
   /// Zoom levels to zoom in by; negative zooms out.
   final void Function(double levels)? onZoom;
+
+  /// The map's brightness, shown in the brightness menu.
+  final double brightness;
+
+  /// How much brighter to draw the map; negative is darker.
+  final void Function(double delta)? onBrightness;
   final VoidCallback? onConfirmDelete;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
@@ -52,6 +60,27 @@ class Shell extends StatelessWidget {
 
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
+
+  /// How far a drag in the brightness menu goes from black to full.
+  static const double dragPerBrightness = columnSlots * SoftKey.minHeight;
+
+  /// A drag menu over the whole right column, titled [title], its face
+  /// [scale], sending each vertical drag, up positive, to [onDrag].
+  Widget _dragMenu({
+    required String title,
+    required _Scale scale,
+    required void Function(double up) onDrag,
+  }) => _onSlots(
+    _Edge.right,
+    first: 0,
+    count: columnSlots,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (details) => onDrag(-details.delta.dy),
+      onTap: () => onKey(Action.closeMenu),
+      child: _SelectionMenu(edge: _Edge.right, title: title, child: scale),
+    ),
+  );
 
   /// [child] over [count] slots of the column at [edge], from slot [first]
   /// (0 at the top).
@@ -137,23 +166,28 @@ class Shell extends StatelessWidget {
               ),
             ),
           ),
-        if (mode case MapMode(zoomMenu: ZoomMenu.open))
-          _onSlots(
-            _Edge.right,
-            first: 0,
-            count: columnSlots,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragUpdate: (details) =>
-                  onZoom?.call(-details.delta.dy / dragPerZoomLevel),
-              onTap: () => onKey(Action.closeMenu),
-              child: const _SelectionMenu(
-                edge: _Edge.right,
+        if (mode case MapMode(:final menu))
+          ...switch (menu) {
+            OpenMenu.none => [],
+            OpenMenu.zoom => [
+              _dragMenu(
                 title: 'ZOOM',
-                child: _ZoomScale(),
+                scale: const _Scale(top: 'IN', bottom: 'OUT'),
+                onDrag: (up) => onZoom?.call(up / dragPerZoomLevel),
               ),
-            ),
-          ),
+            ],
+            OpenMenu.brightness => [
+              _dragMenu(
+                title: 'BRT',
+                scale: _Scale(
+                  top: 'HI',
+                  middle: '${(brightness * 100).round()}%',
+                  bottom: 'LO',
+                ),
+                onDrag: (up) => onBrightness?.call(up / dragPerBrightness),
+              ),
+            ],
+          },
         // YES and NO in place of L3 and L4, as on the TSD.
         if (mode case MapMode(subPage: PointDelete()))
           _onSlots(
@@ -319,9 +353,14 @@ class _SelectionMenu extends StatelessWidget {
   }
 }
 
-/// The zoom menu's face: which way a drag zooms.
-class _ZoomScale extends StatelessWidget {
-  const _ZoomScale();
+/// A drag menu's face: what a drag up gives at [top], down at [bottom],
+/// and the value now, if shown, at [middle].
+class _Scale extends StatelessWidget {
+  const _Scale({required this.top, required this.bottom, this.middle});
+
+  final String top;
+  final String bottom;
+  final String? middle;
 
   @override
   Widget build(BuildContext context) {
@@ -331,10 +370,10 @@ class _ZoomScale extends StatelessWidget {
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text('IN', style: style),
-          Text('OUT', style: style),
+          Text(top, style: style),
+          if (middle case final middle?) Text(middle, style: style),
+          Text(bottom, style: style),
         ],
       ),
     );

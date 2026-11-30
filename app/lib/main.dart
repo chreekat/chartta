@@ -50,6 +50,9 @@ class _MapPageState extends State<MapPage> {
   /// The route, as waypoint indexes in order.
   List<int> _route = const [];
 
+  /// How bright the map is drawn; see setBrightness.
+  double _brightness = initialBrightness;
+
   /// The phone's last known position.
   Geographic? _here;
 
@@ -163,6 +166,13 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
             ),
             onKey: _send,
+            brightness: _brightness,
+            onBrightness: (delta) {
+              setState(
+                () => _brightness = adjustBrightness(_brightness, delta),
+              );
+              if (_map case final map?) setBrightness(map, _brightness);
+            },
             onConfirmDelete: () {
               final (mode, waypoints, route) = confirmDelete(
                 _mode,

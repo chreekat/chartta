@@ -550,23 +550,48 @@ void main() {
 
     test('pressing ZOOM opens it in place of the right column', () {
       final (opened, _) = step(const MapMode(), Action.openZoomMenu);
-      expect(opened, const MapMode(zoomMenu: ZoomMenu.open));
+      expect(opened, const MapMode(menu: OpenMenu.zoom));
       expect(softKeys(opened).right, isEmpty);
     });
 
     test('a tap in it closes it', () {
-      expect(step(const MapMode(zoomMenu: ZoomMenu.open), Action.closeMenu), (
+      expect(step(const MapMode(menu: OpenMenu.zoom), Action.closeMenu), (
         const MapMode(),
         null,
       ));
     });
 
     test('stays open across sub-pages', () {
-      expect(step(const MapMode(zoomMenu: ZoomMenu.open), Action.togglePoint), (
-        const MapMode(zoomMenu: ZoomMenu.open, subPage: PointSubPage()),
+      expect(step(const MapMode(menu: OpenMenu.zoom), Action.togglePoint), (
+        const MapMode(menu: OpenMenu.zoom, subPage: PointSubPage()),
         null,
       ));
     });
+  });
+
+  group('the brightness menu', () {
+    test('BRT sits below ZOOM', () {
+      expect(softKeys(const MapMode()).right[3], (
+        label: 'BRT',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.openBrightnessMenu,
+      ));
+    });
+
+    test('pressing BRT opens it in place of the right column, and a tap in '
+        'it closes it', () {
+      final (opened, _) = step(const MapMode(), Action.openBrightnessMenu);
+      expect(opened, const MapMode(menu: OpenMenu.brightness));
+      expect(softKeys(opened).right, isEmpty);
+      expect(step(opened, Action.closeMenu), (const MapMode(), null));
+    });
+  });
+
+  test('brightness stays between its dimmest and full', () {
+    expect(adjustBrightness(0.7, 0.1), closeTo(0.8, 1e-9));
+    expect(adjustBrightness(0.95, 0.1), 1);
+    expect(adjustBrightness(minBrightness + 0.05, -0.1), minBrightness);
   });
 
   test('facing north has no follow-up', () {

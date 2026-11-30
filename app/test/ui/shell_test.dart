@@ -85,6 +85,7 @@ void main() {
       'N-UP',
       'CTR',
       'ZOOM',
+      'BRT',
       'RTE',
       'POINT',
     ]);
@@ -116,7 +117,7 @@ void main() {
     await tester.pumpWidget(
       host(
         Shell(
-          mode: const MapMode(zoomMenu: ZoomMenu.open),
+          mode: const MapMode(menu: OpenMenu.zoom),
           map: const ColoredBox(color: Colors.green),
           onKey: keys.add,
           onZoom: zooms.add,
@@ -207,5 +208,27 @@ void main() {
       const Offset(0, -(SoftKey.minHeight + kTouchSlop + 10)),
     );
     expect(keys, [Action.scrollRouteBack]);
+  });
+
+  testWidgets('the brightness menu shows the brightness, and a drag up its '
+      'whole height brightens by full', (tester) async {
+    final deltas = <double>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(menu: OpenMenu.brightness),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          brightness: 0.7,
+          onBrightness: deltas.add,
+        ),
+      ),
+    );
+    expect(find.text('70%'), findsOneWidget);
+    await tester.dragFrom(
+      tester.getCenter(find.text('70%')),
+      const Offset(0, -Shell.dragPerBrightness / 2 - kTouchSlop),
+    );
+    expect(deltas.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
   });
 }
