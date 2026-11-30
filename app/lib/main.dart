@@ -43,7 +43,19 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  Mode _mode = const MapMode();
+  Mode _current = const MapMode();
+  Mode get _mode => _current;
+
+  /// Starting a review asks for a fresh fix, for its bearing and distance.
+  set _mode(Mode mode) {
+    final starts = switch (reviewed(mode)) {
+      final index? => index != reviewed(_current),
+      null => false,
+    };
+    _current = mode;
+    if (starts) _locate();
+  }
+
   MapController? _map;
   List<Waypoint> _waypoints = const [];
 
@@ -97,7 +109,6 @@ class _MapPageState extends State<MapPage> {
       case MapTap.reviewWaypoint:
         final index = _waypointAt(screen);
         setState(() => _mode = review(_mode, index));
-        if (index != null) _locate();
       case MapTap.leaveRoute:
         if (_waypointAt(screen) case final index?) {
           _edit(leaveRouteAt(_mode, _route, index));
@@ -106,10 +117,11 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  /// Updates [_here] from a fresh fix.
-  Future<void> _locate() async {
+  /// A fresh fix, kept in [_here].
+  Future<Geographic?> _locate() async {
     final position = await phonePosition();
     if (position != null && mounted) setState(() => _here = position);
+    return position;
   }
 
   /// Steps the mode by [action] and performs the effect it asks for.
@@ -124,7 +136,7 @@ class _MapPageState extends State<MapPage> {
   Future<void> _run(Effect effect) async {
     final map = _map;
     try {
-      if (map != null) await perform(map, effect);
+      if (map != null) await perform(map, effect, locate: _locate);
     } catch (exception, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: exception, stack: stack),

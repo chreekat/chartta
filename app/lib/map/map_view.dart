@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
-import '../location/gps.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
 import '../ui/waypoint_mark.dart';
@@ -110,14 +109,18 @@ class MapView extends StatelessWidget {
   );
 }
 
-/// Performs [effect] on the map. The camera jumps: nothing on the display
-/// slides.
-Future<void> perform(MapController map, modes.Effect effect) async {
+/// Performs [effect] on the map, getting the phone's position from
+/// [locate]. The camera jumps: nothing on the display slides.
+Future<void> perform(
+  MapController map,
+  modes.Effect effect, {
+  required Future<Geographic?> Function() locate,
+}) async {
   switch (effect) {
     case modes.Effect.faceNorth:
       await map.moveCamera(const CameraUpdate.position(bearing: 0));
     case modes.Effect.centerOnPosition:
-      final position = await phonePosition();
+      final position = await locate();
       if (position == null) return;
       await map.moveCamera(CameraUpdate.position(center: position));
   }
