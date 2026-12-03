@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
+import '../advisories/advisories.dart';
 import '../geo/geo.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
@@ -28,6 +29,7 @@ class MapView extends StatefulWidget {
     required this.archivePath,
     required this.brightness,
     required this.here,
+    required this.hereFreshness,
     required this.orientation,
     required this.waypoints,
     required this.route,
@@ -45,6 +47,9 @@ class MapView extends StatefulWidget {
 
   /// The phone's position, if known.
   final Place? here;
+
+  /// Whether [here] is current.
+  final Freshness hereFreshness;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
 
@@ -169,7 +174,7 @@ class _MapViewState extends State<MapView> {
             Marker(
               point: here.geographic,
               size: const Size.square(OwnshipSymbol.size),
-              child: const OwnshipSymbol(),
+              child: OwnshipSymbol(freshness: widget.hereFreshness),
             ),
           for (final waypoint in widget.waypoints) ...[
             Marker(

@@ -34,6 +34,8 @@ class Shell extends StatelessWidget {
     this.commandHeading,
     this.metersPerPixel,
     this.presentPosition,
+    this.advisories = const [],
+    this.onClearAdvisories,
     super.key,
   });
 
@@ -63,6 +65,12 @@ class Shell extends StatelessWidget {
 
   /// The present position window's lines, while it shows.
   final List<String>? presentPosition;
+
+  /// The advisories to show, in the EUFD strip at the top.
+  final List<String> advisories;
+
+  /// CLR in the EUFD strip.
+  final VoidCallback? onClearAdvisories;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -381,9 +389,59 @@ class Shell extends StatelessWidget {
                 ],
               ),
             ),
+            if (advisories.isNotEmpty)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _Eufd(
+                  lines: advisories,
+                  onClear: onClearAdvisories ?? () {},
+                ),
+              ),
           ],
         );
       },
+    );
+  }
+}
+
+/// The EUFD's strip across the top of the display: [lines] of advisories
+/// on black, with CLR at its right end to clear them.
+class _Eufd extends StatelessWidget {
+  const _Eufd({required this.lines, required this.onClear});
+
+  final List<String> lines;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    return ColoredBox(
+      color: scheme.surface,
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(SoftKey.edgeMargin),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final line in lines) Text(line, style: style)],
+              ),
+            ),
+          ),
+          SizedBox(
+            width: Shell.keyWidth,
+            child: SoftKey(
+              label: 'CLR',
+              display: KeyDisplay.plain,
+              alignment: Alignment.centerRight,
+              onPressed: onClear,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

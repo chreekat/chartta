@@ -6,6 +6,7 @@ import 'package:maplibre/maplibre.dart' show MapController;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'advisories/advisories.dart';
 import 'geo/geo.dart';
 import 'location/gps.dart';
 import 'map/brightness.dart';
@@ -67,26 +68,78 @@ class _MapPageState extends State<MapPage> {
   /// The phone's last known position.
   Place? _here;
 
+  /// When [_here] was fixed.
+  DateTime? _lastFix;
+
+  /// When tracking last began, before any fix since.
+  DateTime? _trackingSince;
+
+  /// Why the phone's position cannot be read, if it cannot.
+  LocationTrouble? _trouble;
+
+  /// The advisories the user cleared, while they stay in force.
+  Set<Advisory> _cleared = const {};
+
+  /// The app coming back to the foreground.
+  final _resumed = StreamController<void>.broadcast();
+  late final AppLifecycleListener _lifecycle;
+
   /// Keeps [_here] current.
-  late final StreamSubscription<Place> _positions;
+  late final StreamSubscription<LocationEvent> _location;
+
+  /// Ages [_here] and the advisories with the clock.
+  late final Timer _clock;
 
   @override
   void initState() {
     super.initState();
-    _positions = phonePositions().listen(
-      (position) => setState(() {
-        _navigation = arrive(_navigation, _route, _waypoints, _here, position);
-        _here = position;
+    _lifecycle = AppLifecycleListener(onResume: () => _resumed.add(null));
+    _location = phoneLocation(resumed: _resumed.stream).listen(
+      (event) => setState(() {
+        final now = DateTime.now();
+        switch (event) {
+          case Tracking():
+            _trouble = null;
+            _trackingSince = now;
+          case Fix(:final place):
+            _trouble = null;
+            _navigation = arrive(_navigation, _route, _waypoints, _here, place);
+            _here = place;
+            _lastFix = now;
+          case Unavailable(:final trouble):
+            _trouble = trouble;
+        }
+        _cleared = stillCleared(_cleared, _advisories(now));
       }),
-      onError: (Object _) {},
+    );
+    _clock = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => setState(
+        () => _cleared = stillCleared(_cleared, _advisories(DateTime.now())),
+      ),
     );
   }
 
   @override
   void dispose() {
-    _positions.cancel();
+    _clock.cancel();
+    _location.cancel();
+    _lifecycle.dispose();
+    _resumed.close();
     super.dispose();
   }
+
+  /// The advisories to show now.
+  List<Advisory> get _shownAdvisories =>
+      shownAdvisories(_advisories(DateTime.now()), _cleared);
+
+  /// The advisories in force at [now].
+  Set<Advisory> _advisories(DateTime now) => activeAdvisories(
+    trouble: _trouble,
+    lastFix: _lastFix,
+    trackingSince: _trackingSince,
+    now: now,
+  );
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -202,6 +255,7 @@ class _MapPageState extends State<MapPage> {
               archivePath: path,
               brightness: _brightness,
               here: _here,
+              hereFreshness: freshness(_lastFix, DateTime.now()),
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },
@@ -244,6 +298,11 @@ class _MapPageState extends State<MapPage> {
             routeWindow: routeWindow(_mode, _route, _navigation),
             metersPerPixel: _metersPerPixel,
             presentPosition: presentPositionLines(_mode, _here),
+            advisories: [
+              for (final advisory in _shownAdvisories) advisoryText(advisory),
+            ],
+            onClearAdvisories: () =>
+                setState(() => _cleared = {..._cleared, ..._shownAdvisories}),
             commandHeading: commandHeading(
               _navigation,
               _route,

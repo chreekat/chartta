@@ -253,4 +253,26 @@ void main() {
       lessThan(tester.getRect(find.text('W01')).top),
     );
   });
+
+  testWidgets('advisories show in a strip across the top, and CLR clears '
+      'them', (tester) async {
+    var cleared = 0;
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          advisories: const ['LOCATION OFF', 'NO GPS FIX'],
+          onClearAdvisories: () => cleared++,
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Shell));
+    final off = tester.getRect(find.text('LOCATION OFF'));
+    expect(off.top, lessThan(screen.top + SoftKey.minHeight));
+    expect(find.text('NO GPS FIX'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SoftKey, 'CLR'));
+    expect(cleared, 1);
+  });
 }

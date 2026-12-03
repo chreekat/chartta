@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../advisories/advisories.dart';
+
 /// The phone's position on the map, ownpos: a bold ring around black with
 /// a dot at its exact center, and small antlers on top, in the TSD's
-/// ownship blue.
+/// ownship blue; hollow and faded when the position is [Freshness.stale].
 class OwnshipSymbol extends StatelessWidget {
-  const OwnshipSymbol({super.key});
+  const OwnshipSymbol({this.freshness = Freshness.live, super.key});
+
+  final Freshness freshness;
 
   /// The TSD's ownship blue, sampled from the DCS AH-64D's display.
   static const Color blue = Color(0xFF2CF0EC);
@@ -15,11 +19,13 @@ class OwnshipSymbol extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const CustomPaint(painter: _OwnposPainter());
+      CustomPaint(painter: _OwnposPainter(freshness));
 }
 
 class _OwnposPainter extends CustomPainter {
-  const _OwnposPainter();
+  const _OwnposPainter(this.freshness);
+
+  final Freshness freshness;
 
   /// The ring's radius.
   static const double _ring = 7.5;
@@ -27,16 +33,28 @@ class _OwnposPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
+    final ink = switch (freshness) {
+      Freshness.live => OwnshipSymbol.blue,
+      Freshness.stale => OwnshipSymbol.blue.withValues(alpha: 0.5),
+    };
     final stroke = Paint()
-      ..color = OwnshipSymbol.blue
+      ..color = ink
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas
-      ..drawCircle(c, _ring, Paint()..color = const Color(0xFF000000))
+      ..drawCircle(
+        c,
+        _ring,
+        Paint()
+          ..color = switch (freshness) {
+            Freshness.live => const Color(0xFF000000),
+            Freshness.stale => const Color(0x00000000),
+          },
+      )
       ..drawCircle(c, _ring, stroke)
-      ..drawCircle(c, 1.75, Paint()..color = OwnshipSymbol.blue);
+      ..drawCircle(c, 1.75, Paint()..color = ink);
     // One antler, for the left; the right mirrors it.
     for (final side in [-1.0, 1.0]) {
       Offset at(double x, double y) => c + Offset(side * x, y - 1.5);
@@ -62,5 +80,5 @@ class _OwnposPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_OwnposPainter old) => false;
+  bool shouldRepaint(_OwnposPainter old) => old.freshness != freshness;
 }

@@ -84,12 +84,15 @@ enforceable.
    that owns it: `MapPage` holds the mode, the waypoints, the route (as
    waypoint indexes), the map's brightness and the last position fix,
    and applies the pure functions of decision 5 to them. The position
-   source is one function, `phonePosition`, called only from `MapPage`;
-   code that needs a fix, like `perform`, is handed one as an argument.
+   source is `location/`: a stream of location events, which tracks again
+   by itself when location returns, and a one-off fix for CTR, both used
+   only from `MapPage`; code that needs a fix, like `perform`, is handed
+   one as an argument.
    No dependency-injection or state-management framework until plain
    Dart hurts.
 
-   The domain code, `geo/`, `points/`, `routes/` and `modes/`, imports
+   The domain code, `geo/`, `points/`, `routes/`, `modes/` and
+   `advisories/`, imports
    neither Flutter nor MapLibre, so it can grow (navigation, routing,
    elevation) without the engine. Places are `Place`, our own type, which names no coordinate format;
    `map/` converts to MapLibre's at the edge, and `location/` builds them
@@ -115,6 +118,7 @@ enforceable.
 
     app/                 the Flutter app
       lib/map/           the engine behind the map widget: style, brightness, picking a tapped waypoint
+      lib/advisories/    the EUFD's advisories, and whether a fix is current
       lib/geo/           places on the Earth, the geometry between them, magnetic declination
       lib/location/      where the phone is
       lib/modes/         Mode sum type, soft-key layout, transitions

@@ -39,6 +39,9 @@ TSD's top row, T1 to T4, sits just above L1 and R1 rather than at the
 top of the display, in reach of a thumb on a phone held in one hand. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
+Advisories show as the EUFD's do, in a black strip across the top of
+the display, one line each, with `CLR` at the strip's right end; see
+Advisories.
 
 ## Soft keys
 
@@ -172,6 +175,19 @@ nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
 turns it back north. No long press, no double tap, no two-finger
 tilt. A gesture that is not in the table does nothing.
 
+## Advisories
+
+The EUFD strip shows what the display does not otherwise say:
+
+- `LOCATION OFF`: the phone's location is off.
+- `LOCATION REFUSED`: chartta may not read it.
+- `NO GPS FIX`: no fix for 30 s while tracking.
+
+`CLR` clears those showing. A cleared advisory stays cleared while it is
+in force, and shows again if it clears up and later returns. Tracking
+starts again by itself once location comes back on, or when chartta
+returns to the foreground with the permission granted.
+
 ## Bearings
 
 Bearings are magnetic, as on the TSD: what a compass in hand reads. The
@@ -201,8 +217,9 @@ use the phone's own compass or heading, which are not trusted.
   the soft keys.
 - The phone's position, ownpos, is a bold ring around black with a dot
   at its exact center, and small antlers on top, in the TSD's ownship
-  blue, following the
-  phone while the app is open; the one piece of chrome not in green.
+  blue, following the phone while the app is open; the one piece of
+  chrome not in green. Without a fix for 30 s it is drawn hollow and
+  faded at the last one.
 - The status window casts a soft drop shadow, lifting it off the map;
   the command heading and grid status do not.
 - A grid fixed to the display, not the map, divides it into squares,
