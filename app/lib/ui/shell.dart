@@ -251,29 +251,34 @@ class Shell extends StatelessWidget {
                   child: _SelectionMenu(
                     edge: _Edge.right,
                     title: title,
-                    child: Column(
-                      children: [
-                        for (final row in rows)
-                          SizedBox(
-                            height: SoftKey.minHeight,
-                            child: switch (row) {
-                              (
-                                :final label,
-                                :final display,
-                                :final underline,
-                                :final position,
-                              ) =>
-                                SoftKey(
-                                  label: label,
-                                  display: display,
-                                  underline: underline,
-                                  alignment: Alignment.center,
-                                  onPressed: () => onRouteSlot?.call(position),
-                                ),
-                              null => null,
-                            },
-                          ),
-                      ],
+                    child: _RouteSlide(
+                      // The route position at R5, the window's bottom.
+                      scroll: rows.last?.position,
+                      child: Column(
+                        children: [
+                          for (final row in rows)
+                            SizedBox(
+                              height: SoftKey.minHeight,
+                              child: switch (row) {
+                                (
+                                  :final label,
+                                  :final display,
+                                  :final underline,
+                                  :final position,
+                                ) =>
+                                  SoftKey(
+                                    label: label,
+                                    display: display,
+                                    underline: underline,
+                                    alignment: Alignment.center,
+                                    onPressed: () =>
+                                        onRouteSlot?.call(position),
+                                  ),
+                                null => null,
+                              },
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -562,6 +567,59 @@ class _RouteSwipeState extends State<_RouteSwipe> {
     onVerticalDragStart: (_) => _travel = 0,
     onVerticalDragUpdate: _swipe,
     child: widget.child,
+  );
+}
+
+/// The route window's rows, [child], sliding fast into place when the
+/// window scrolls from one [scroll] to another, a slot's height per
+/// route position.
+class _RouteSlide extends StatefulWidget {
+  const _RouteSlide({required this.scroll, required this.child});
+
+  final int? scroll;
+  final Widget child;
+
+  @override
+  State<_RouteSlide> createState() => _RouteSlideState();
+}
+
+class _RouteSlideState extends State<_RouteSlide>
+    with SingleTickerProviderStateMixin {
+  late final _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 80),
+  );
+
+  /// Where the rows start their slide from, down positive.
+  double _from = 0;
+
+  double get _offset => _from * (1 - Curves.easeOut.transform(_slide.value));
+
+  @override
+  void didUpdateWidget(_RouteSlide old) {
+    super.didUpdateWidget(old);
+    if ((old.scroll, widget.scroll) case (final was?, final now?)
+        when now != was) {
+      // From where the rows show now, so steps mid-slide run on smoothly.
+      _from = _offset - (now - was) * SoftKey.minHeight;
+      _slide.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) =>
+          Transform.translate(offset: Offset(0, _offset), child: child),
+      child: widget.child,
+    ),
   );
 }
 
