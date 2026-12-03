@@ -83,6 +83,11 @@ class Shell extends StatelessWidget {
   /// The number of key slots in each side column.
   static const int columnSlots = 6;
 
+  /// The width kept in the middle of the top and bottom rows, between
+  /// their second and third slots: the command heading's in the bottom
+  /// row, whether it shows or not.
+  static const double headingGap = 64;
+
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
 
@@ -140,6 +145,34 @@ class Shell extends StatelessWidget {
   );
 
   /// The column of [keys] at [edge], an empty slot for each null.
+  /// A row of four key slots across [width], with [headingGap] kept in
+  /// its middle, between the second and third, holding [middle] if any.
+  Widget _row(
+    List<SoftKeySpec?> keys, {
+    required double width,
+    Widget? middle,
+  }) => Row(
+    children: [
+      for (final (slot, key) in keys.indexed) ...[
+        if (slot == 2)
+          SizedBox(width: headingGap, height: SoftKey.minHeight, child: middle),
+        SizedBox(
+          width: width / 4 - (slot == 1 || slot == 2 ? headingGap / 2 : 0),
+          child: switch (key) {
+            final key? => SoftKey(
+              label: key.label,
+              opens: key.opens,
+              display: key.display,
+              alignment: Alignment.bottomCenter,
+              onPressed: () => onKey(key.action),
+            ),
+            null => const SizedBox(height: SoftKey.minHeight),
+          },
+        ),
+      ],
+    ],
+  );
+
   Widget _column(_Edge edge, List<SoftKeySpec?> keys) => _onSlots(
     edge,
     first: 0,
@@ -302,23 +335,7 @@ class Shell extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: _topRowBottom,
-              child: Row(
-                children: [
-                  for (final key in keys.top)
-                    Expanded(
-                      child: switch (key) {
-                        final key? => SoftKey(
-                          label: key.label,
-                          opens: key.opens,
-                          display: key.display,
-                          alignment: Alignment.bottomCenter,
-                          onPressed: () => onKey(key.action),
-                        ),
-                        null => const SizedBox(height: SoftKey.minHeight),
-                      },
-                    ),
-                ],
-              ),
+              child: _row(keys.top, width: constraints.maxWidth),
             ),
             _column(_Edge.left, keys.left),
             _column(_Edge.right, keys.right),
@@ -326,44 +343,20 @@ class Shell extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              child: Row(
-                children: [
-                  for (final (slot, key) in keys.bottom.indexed)
-                    Expanded(
-                      child: switch (key) {
-                        final key? => SoftKey(
-                          label: key.label,
-                          opens: key.opens,
-                          display: key.display,
-                          // B2's and B3's labels make room for the command heading.
-                          alignment: switch (slot) {
-                            1 => const Alignment(-0.5, 1),
-                            2 => const Alignment(0.5, 1),
-                            _ => Alignment.bottomCenter,
-                          },
-                          onPressed: () => onKey(key.action),
-                        ),
-                        null => const SizedBox(height: SoftKey.minHeight),
-                      },
+              child: _row(
+                keys.bottom,
+                width: constraints.maxWidth,
+                middle: switch (commandHeading) {
+                  final heading? => IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: _Readout(headingText(heading), fontSize: 16),
                     ),
-                ],
+                  ),
+                  null => null,
+                },
               ),
             ),
-            if (commandHeading case final heading?)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                // The heading's box takes taps on it, sparing the keys
-                // beside it; the rest of the row passes them on.
-                child: Center(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: _Readout(headingText(heading), fontSize: 16),
-                  ),
-                ),
-              ),
             Positioned(
               left: SoftKey.edgeMargin,
               right: SoftKey.edgeMargin,

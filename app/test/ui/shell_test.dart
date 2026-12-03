@@ -291,4 +291,40 @@ void main() {
     await tester.tap(find.text('123'));
     expect(keys, isEmpty);
   });
+
+  testWidgets('B2 and B3 end at a fixed gap in the middle of the bottom '
+      'row, kept for the command heading, with or without it', (tester) async {
+    for (final heading in [null, 123.0]) {
+      await tester.pumpWidget(
+        host(
+          Shell(
+            mode: const MapMode(),
+            map: const ColoredBox(color: Colors.green),
+            onKey: (_) {},
+            commandHeading: heading,
+          ),
+        ),
+      );
+      final screen = tester.getRect(find.byType(Shell));
+      final b3 = tester.getRect(find.widgetWithText(SoftKey, 'RTE'));
+      expect(b3.left, screen.center.dx + Shell.headingGap / 2);
+      expect(b3.right, screen.left + screen.width * 3 / 4);
+    }
+  });
+
+  testWidgets('the top row keeps the same gap in its middle', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+        ),
+      ),
+    );
+    final screen = tester.getRect(find.byType(Shell));
+    final t3 = tester.getRect(find.widgetWithText(SoftKey, 'PP'));
+    expect(t3.left, screen.center.dx + Shell.headingGap / 2);
+    expect(t3.right, screen.left + screen.width * 3 / 4);
+  });
 }

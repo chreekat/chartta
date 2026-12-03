@@ -33,10 +33,14 @@ Chartta borrows from it:
 The map fills the whole display. The soft keys are drawn over its edges:
 a column of six slots on each side, filled top down and ending a little
 above a row of four slots across the bottom, B1 to B4, bare text with no
-strip behind them, as on the TSD. B2's and B3's labels sit off their
-slots' centers, outward, leaving the middle to the command heading. The
-TSD's top row, T1 to T4, sits just above L1 and R1 rather than at the
-top of the display, in reach of a thumb on a phone held in one hand. A key
+strip behind them, as on the TSD. The TSD's top row, T1 to T4, sits just
+above L1 and R1 rather than at the top of the display, in reach of a
+thumb on a phone held in one hand. Both rows keep a fixed gap in their
+middle, between the second and third slots, which end at its edges: the
+command heading's place in the bottom row, kept whether it shows or not
+so no key moves; empty in the top row, for symmetry. Each label is
+centered in its slot, so the second and third sit outward, as on the
+TSD. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 Advisories show as the EUFD's do, in a black strip across the top of
@@ -131,12 +135,11 @@ square to the way in on both sides. Where no route point comes before
 it (the first, or a direct route's point), the way in starts at the
 phone's first position after it was set. Editing
 the route keeps navigation on the same point; a point put in its place
-comes next, and if it leaves the route, the one after it does. In the middle
-of the bottom row, between B2 and B3, the command heading shows the
+comes next, and if it leaves the route, the one after it does. In the bottom
+row's middle gap, between B2 and B3, the command heading shows the
 magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
-known. A tap on its box presses nothing, though the box overlaps B3's
-cell.
+known.
 
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled `A`, attached to the right edge, listing the
