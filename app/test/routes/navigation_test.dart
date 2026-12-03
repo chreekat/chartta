@@ -13,7 +13,7 @@ void main() {
       ),
   ];
   Place at(int index) => waypoints[index - 1].position;
-  const nearby = 0.0003; // About 33 m of latitude.
+  const nearby = 0.0002; // About 22 m of latitude.
 
   test('navigation heads to the route\'s next point, or a direct route\'s, '
       'and nowhere past the route\'s end', () {
@@ -24,7 +24,7 @@ void main() {
     expect(destination(const Navigation(), []), isNull);
   });
 
-  test('coming within 50 m of the next route point moves on to the one '
+  test('coming within 30 m of the next route point moves on to the one '
       'after it', () {
     final near = Place(lat: at(1).lat + nearby, lon: 24);
     expect(
@@ -107,15 +107,15 @@ void main() {
     const north = [1, 2, 3, 4];
     const onLeg1 = Navigation(leg: 1);
 
-    test('abeam, within 100 m, moves on', () {
+    test('abeam, within 150 m, moves on', () {
       expect(
-        arrive(onLeg1, north, points, m(80, 990), m(80, 1010)),
+        arrive(onLeg1, north, points, m(130, 990), m(130, 1010)),
         const Navigation(leg: 2),
       );
     });
 
-    test('abeam, further than 100 m, does not', () {
-      expect(arrive(onLeg1, north, points, m(150, 990), m(150, 1010)), onLeg1);
+    test('abeam, further than 150 m, does not', () {
+      expect(arrive(onLeg1, north, points, m(170, 990), m(170, 1010)), onLeg1);
     });
 
     test('back across the threshold does not', () {
