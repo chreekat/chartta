@@ -384,18 +384,18 @@ class _Scale extends StatelessWidget {
 }
 
 /// The TSD's status window: a boxed line of text on the background color,
-/// or a prompt with a field to type into. A point review sits in a heavy
-/// bezel, lifted off the map by a shadow.
+/// or a prompt with a field to type into. A point review's line is a
+/// rounded bevel, lifted off the map by a shadow.
 class _StatusWindow extends StatelessWidget {
   const _StatusWindow({required this.status, required this.onFreeText});
 
   final Status status;
   final void Function(String text) onFreeText;
 
-  /// The width of a point review's bezel, the dark band around its line.
-  static const double bezelWidth = 2 * SoftKey.boxWidth;
+  /// The width of a point review's bevel.
+  static const double bevelWidth = 2 * SoftKey.boxWidth;
 
-  /// The rounding of a point review's line.
+  /// The rounding of a point review's outer edge.
   static const double cornerRadius = 8;
 
   @override
@@ -404,14 +404,16 @@ class _StatusWindow extends StatelessWidget {
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     final window = Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
-        borderRadius: switch (status) {
-          PointReview() => BorderRadius.circular(cornerRadius),
-          StatusLine() || FreeTextPrompt() => null,
-        },
-      ),
+      decoration: switch (status) {
+        PointReview() => BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(cornerRadius - bevelWidth),
+        ),
+        StatusLine() || FreeTextPrompt() => BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+        ),
+      },
       child: switch (status) {
         StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
@@ -442,11 +444,20 @@ class _StatusWindow extends StatelessWidget {
       },
     );
     return switch (status) {
+      // Lit from the top left.
       PointReview() => Container(
-        padding: const EdgeInsets.all(bezelWidth),
+        padding: const EdgeInsets.all(bevelWidth),
         decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(cornerRadius + bezelWidth),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(scheme.onSurface, Colors.white, 0.5)!,
+              scheme.onSurface,
+              Color.lerp(scheme.onSurface, Colors.black, 0.5)!,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(cornerRadius),
           boxShadow: const [
             BoxShadow(
               color: Color(0x99000000),
