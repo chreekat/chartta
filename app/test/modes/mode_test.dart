@@ -1,7 +1,8 @@
+import 'package:chartta/geo/geo.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/points/review.dart';
 import 'package:chartta/points/waypoint.dart';
-import 'package:chartta/geo/geo.dart';
+import 'package:chartta/routes/navigation.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -382,35 +383,74 @@ void main() {
       final window = routeWindow(
         const MapMode(subPage: RouteSubPage(reviewing: 2)),
         [1, 2],
+        const Navigation(),
       )!;
       expect(window.title, 'A');
       expect(window.rows, [
         null,
         null,
-        (label: 'W02', display: KeyDisplay.boxed, position: 1),
-        (label: 'W01', display: KeyDisplay.plain, position: 0),
+        (
+          label: 'W02',
+          display: KeyDisplay.boxed,
+          underline: Underline.none,
+          position: 1,
+        ),
+        (
+          label: 'W01',
+          display: KeyDisplay.plain,
+          underline: Underline.underlined,
+          position: 0,
+        ),
       ]);
-      expect(routeWindow(const MapMode(), [1]), isNull);
+      expect(routeWindow(const MapMode(), [1], const Navigation()), isNull);
+    });
+
+    test('the point navigation heads to is underlined', () {
+      List<Underline?> underlines(Navigation navigation) => [
+        for (final row in routeWindow(rte, [1, 2, 3], navigation)!.rows)
+          row?.underline,
+      ];
+      expect(underlines(const Navigation(leg: 1)), [
+        null,
+        Underline.none,
+        Underline.underlined,
+        Underline.none,
+      ]);
+      expect(underlines(const Navigation(direct: 3)), [
+        null,
+        Underline.underlined,
+        Underline.none,
+        Underline.none,
+      ]);
+      expect(underlines(const Navigation(direct: 4)), [
+        null,
+        Underline.none,
+        Underline.none,
+        Underline.none,
+      ]);
     });
 
     test('in ADD format, END follows the last point', () {
-      expect(routeWindow(add, [])!.rows.last, (
+      expect(routeWindow(add, [], const Navigation())!.rows.last, (
         label: 'END',
         display: KeyDisplay.plain,
+        underline: Underline.none,
         position: 0,
       ));
-      expect(routeWindow(add, [1])!.rows[2]?.label, 'END');
+      expect(routeWindow(add, [1], const Navigation())!.rows[2]?.label, 'END');
     });
 
     test('swipes scroll the window through the route, no further', () {
       const route = [1, 2, 3, 4, 5];
       final (forward, _) = step(rte, Action.scrollRouteForward, route: route);
-      expect(routeWindow(forward, route)!.rows.map((r) => r?.label), [
-        'W05',
-        'W04',
-        'W03',
-        'W02',
-      ]);
+      expect(
+        routeWindow(
+          forward,
+          route,
+          const Navigation(),
+        )!.rows.map((r) => r?.label),
+        ['W05', 'W04', 'W03', 'W02'],
+      );
       expect(
         step(forward, Action.scrollRouteForward, route: route).$1,
         forward,
@@ -422,7 +462,10 @@ void main() {
         Action.scrollRouteForward,
         route: route,
       );
-      expect(routeWindow(withEnd, route)!.rows.first?.label, 'END');
+      expect(
+        routeWindow(withEnd, route, const Navigation())!.rows.first?.label,
+        'END',
+      );
     });
 
     test('a tap on a waypoint reviews it, shown in the status window', () {

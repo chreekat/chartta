@@ -98,10 +98,16 @@ walked, drawn on the map as a straight green line from each to the next,
 on every sub-page. (Paths, which follow trails and streets, are another
 thing, not built.) Deleting a waypoint takes it out of the route too.
 
+Navigation heads to the route's next point, starting at its first.
+Arriving within 50 m of it moves on to the point after. Left of the
+bottom row's keys, the command heading shows the true bearing from the
+phone to that point in three digits, in a rounded box, whenever both
+are known.
+
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled `A`, attached to the right edge, listing the
 route's points by ident from the bottom up, the first at R5. The
-reviewed point is boxed. A swipe in the window scrolls it a slot per
+reviewed point is boxed, and the point navigation heads to underlined. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
 ends. R1 and R6 are empty.
 

@@ -1,0 +1,63 @@
+import 'package:chartta/geo/geo.dart';
+import 'package:chartta/points/waypoint.dart';
+import 'package:chartta/routes/navigation.dart';
+import 'package:test/test.dart';
+
+void main() {
+  const route = [1, 2, 3];
+  final waypoints = [
+    for (final (i, lat) in [68.0, 68.1, 68.2, 68.3].indexed)
+      Waypoint(
+        index: i + 1,
+        position: Place(lat: lat, lon: 24),
+      ),
+  ];
+  Place at(int index) => waypoints[index - 1].position;
+  const nearby = 0.0003; // About 33 m of latitude.
+
+  test('navigation heads to the route\'s next point, or a direct route\'s, '
+      'and nowhere past the route\'s end', () {
+    expect(destination(const Navigation(), route), 1);
+    expect(destination(const Navigation(leg: 2), route), 3);
+    expect(destination(const Navigation(leg: 3), route), isNull);
+    expect(destination(const Navigation(leg: 1, direct: 4), route), 4);
+    expect(destination(const Navigation(), []), isNull);
+  });
+
+  test('arriving near the next route point moves on to the one after it', () {
+    final near = Place(lat: at(1).lat + nearby, lon: 24);
+    expect(
+      arrive(const Navigation(), route, waypoints, near),
+      const Navigation(leg: 1),
+    );
+    expect(
+      arrive(const Navigation(), route, waypoints, at(2)),
+      const Navigation(),
+    );
+  });
+
+  test('arriving at a direct route\'s point ends the direct route; at a '
+      'route point, the route goes on after it', () {
+    expect(
+      arrive(const Navigation(direct: 2), route, waypoints, at(2)),
+      const Navigation(leg: 2),
+    );
+    expect(
+      arrive(const Navigation(leg: 1, direct: 4), route, waypoints, at(4)),
+      const Navigation(leg: 1),
+    );
+  });
+
+  test('the command heading is the true bearing to the destination, '
+      'unknown without a position or a destination', () {
+    expect(
+      commandHeading(const Navigation(), route, waypoints, at(4)),
+      closeTo(180, 1e-9),
+    );
+    expect(commandHeading(const Navigation(), route, waypoints, null), isNull);
+    expect(
+      commandHeading(const Navigation(leg: 3), route, waypoints, at(4)),
+      isNull,
+    );
+  });
+}

@@ -13,7 +13,7 @@ const int _width = 38;
 List<String> reviewLines(Waypoint waypoint, {required Place? here}) {
   final (bearing, distance) = switch (here) {
     final here? => (
-      '${(bearingDegrees(here, waypoint.position).round() % 360).toString().padLeft(3, '0')}°',
+      '${headingText(bearingDegrees(here, waypoint.position))}°',
       '${distanceKm(here, waypoint.position).toStringAsFixed(1)} KM',
     ),
     null => ('', ''),

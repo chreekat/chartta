@@ -8,6 +8,7 @@ import '../geo/geo.dart';
 
 import '../points/review.dart';
 import '../points/waypoint.dart';
+import '../routes/navigation.dart';
 import '../routes/route.dart';
 
 /// How the map is turned.
@@ -250,6 +251,10 @@ enum KeyDisplay {
   /// The key's action is running.
   inverse,
 }
+
+/// Whether a label is underlined: the route window's mark for the point
+/// navigation heads to.
+enum Underline { none, underlined }
 
 /// What pressing a key shows.
 enum Opens {
@@ -703,15 +708,21 @@ int _scrollOf(RouteSubPage page, List<int> route) =>
 
 /// A route window row: what it shows, how, and the route position its
 /// slot stands for.
-typedef RouteRow = ({String label, KeyDisplay display, int position});
+typedef RouteRow = ({
+  String label,
+  KeyDisplay display,
+  Underline underline,
+  int position,
+});
 
 /// The route window on the RTE sub-page, over slots R2 to R5: the route's
 /// name, and its rows top down, the route running from the bottom up, null
-/// where a slot is empty. The reviewed point is boxed. Null off the RTE
-/// sub-page.
+/// where a slot is empty. The reviewed point is boxed, and the point
+/// [navigation] heads to underlined. Null off the RTE sub-page.
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
+  Navigation navigation,
 ) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) => (
     title: routeName,
@@ -723,11 +734,19 @@ typedef RouteRow = ({String label, KeyDisplay display, int position});
             display: route[position] == page.reviewing
                 ? KeyDisplay.boxed
                 : KeyDisplay.plain,
+            underline:
+                switch (navigation.direct) {
+                  final direct? => route[position] == direct,
+                  null => position == navigation.leg,
+                }
+                ? Underline.underlined
+                : Underline.none,
             position: position,
           ),
           final position when position < _entries(page, route) => (
             label: 'END',
             display: KeyDisplay.plain,
+            underline: Underline.none,
             position: position,
           ),
           _ => null,

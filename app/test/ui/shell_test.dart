@@ -1,5 +1,6 @@
 import 'package:chartta/map/brightness.dart';
 import 'package:chartta/modes/mode.dart';
+import 'package:chartta/routes/navigation.dart';
 import 'package:chartta/ui/shell.dart';
 import 'package:chartta/ui/soft_key.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
@@ -183,7 +184,7 @@ void main() {
           mode: mode,
           map: const ColoredBox(color: Colors.green),
           onKey: keys.add,
-          routeWindow: routeWindow(mode, [1, 2]),
+          routeWindow: routeWindow(mode, [1, 2], const Navigation()),
           onRouteSlot: pressed.add,
         ),
       ),

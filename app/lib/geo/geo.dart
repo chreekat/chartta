@@ -49,3 +49,7 @@ double bearingDegrees(Place a, Place b) {
       sin(_rad(a.lat)) * cos(_rad(b.lat)) * cos(dLon);
   return (atan2(y, x) * 180 / pi) % 360;
 }
+
+/// [degrees] as the TSD writes a heading: whole degrees, three digits.
+String headingText(double degrees) =>
+    (degrees.round() % 360).toString().padLeft(3, '0');

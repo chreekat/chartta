@@ -13,6 +13,7 @@ import 'map/map_view.dart';
 import 'map/pick.dart';
 import 'modes/mode.dart';
 import 'points/waypoint.dart';
+import 'routes/navigation.dart';
 import 'ui/shell.dart';
 
 /// The AH-64D's MPD symbology green (DESIGN.md, Visual).
@@ -54,6 +55,9 @@ class _MapPageState extends State<MapPage> {
   /// The route, as waypoint indexes in order.
   List<int> _route = const [];
 
+  /// Where navigation stands along [_route].
+  Navigation _navigation = const Navigation();
+
   /// How bright the map is drawn.
   double _brightness = initialBrightness;
 
@@ -67,7 +71,10 @@ class _MapPageState extends State<MapPage> {
   void initState() {
     super.initState();
     _positions = phonePositions().listen(
-      (position) => setState(() => _here = position),
+      (position) => setState(() {
+        _here = position;
+        _navigation = arrive(_navigation, _route, _waypoints, position);
+      }),
       onError: (Object _) {},
     );
   }
@@ -207,7 +214,13 @@ class _MapPageState extends State<MapPage> {
                 _route = route;
               });
             },
-            routeWindow: routeWindow(_mode, _route),
+            routeWindow: routeWindow(_mode, _route, _navigation),
+            commandHeading: commandHeading(
+              _navigation,
+              _route,
+              _waypoints,
+              _here,
+            ),
             onRouteSlot: (position) =>
                 _edit(pressRouteSlot(_mode, _route, position)),
             onZoom: (levels) {

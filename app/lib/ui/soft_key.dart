@@ -14,6 +14,7 @@ class SoftKey extends StatefulWidget {
     required this.alignment,
     required this.onPressed,
     this.opens = Opens.nothing,
+    this.underline = Underline.none,
     super.key,
   });
 
@@ -22,6 +23,7 @@ class SoftKey extends StatefulWidget {
   /// A key that opens a sub-page carries a [PageArrow] above its label.
   final Opens opens;
   final KeyDisplay display;
+  final Underline underline;
 
   /// Where the label sits in the key's cell: against its screen edge.
   final Alignment alignment;
@@ -56,7 +58,14 @@ class _SoftKeyState extends State<SoftKey> {
         : (scheme.onSurface, scheme.surface);
     final label = Text(
       widget.label.toUpperCase(),
-      style: labelText(ink: ink, paper: paper),
+      style: labelText(ink: ink, paper: paper).copyWith(
+        decoration: switch (widget.underline) {
+          Underline.none => null,
+          Underline.underlined => TextDecoration.underline,
+        },
+        decorationColor: ink,
+        decorationThickness: 2,
+      ),
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

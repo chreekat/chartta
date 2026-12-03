@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
 
+import '../geo/geo.dart';
 import '../map/brightness.dart';
 import '../modes/mode.dart';
 import '../points/waypoint.dart' show freeTextLimit;
@@ -29,6 +30,7 @@ class Shell extends StatelessWidget {
     this.onConfirmDelete,
     this.routeWindow,
     this.onRouteSlot,
+    this.commandHeading,
     super.key,
   });
 
@@ -49,6 +51,9 @@ class Shell extends StatelessWidget {
   final VoidCallback? onConfirmDelete;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
+
+  /// The true bearing to the point navigation heads to, if known.
+  final double? commandHeading;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -152,10 +157,16 @@ class Shell extends StatelessWidget {
                       SizedBox(
                         height: SoftKey.minHeight,
                         child: switch (row) {
-                          (:final label, :final display, :final position) =>
+                          (
+                            :final label,
+                            :final display,
+                            :final underline,
+                            :final position,
+                          ) =>
                             SoftKey(
                               label: label,
                               display: display,
+                              underline: underline,
                               alignment: Alignment.center,
                               onPressed: () => onRouteSlot?.call(position),
                             ),
@@ -226,6 +237,15 @@ class Shell extends StatelessWidget {
           bottom: 0,
           child: Row(
             children: [
+              if (commandHeading case final heading?)
+                SizedBox(
+                  width: keyWidth,
+                  height: SoftKey.minHeight,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _CommandHeading(degrees: heading),
+                  ),
+                ),
               for (final key in keys.bottom)
                 SizedBox(
                   width: keyWidth,
@@ -251,6 +271,33 @@ class Shell extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The command heading, in a rounded box, as the TSD draws it left of
+/// the bottom row's keys.
+class _CommandHeading extends StatelessWidget {
+  const _CommandHeading({required this.degrees});
+
+  final double degrees;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      // Level with the keys' labels.
+      margin: const EdgeInsets.all(SoftKey.edgeMargin),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+        borderRadius: BorderRadius.circular(SoftKey.minHeight),
+      ),
+      child: Text(
+        headingText(degrees),
+        style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+      ),
     );
   }
 }
