@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// The phone's position on the map, ownpos: a ring with a dot at its
-/// exact center and small antlers on top, in the TSD's ownship blue.
+/// The phone's position on the map, ownpos: a bold ring around black with
+/// a dot at its exact center, and small antlers on top, in the TSD's
+/// ownship blue.
 class OwnshipSymbol extends StatelessWidget {
   const OwnshipSymbol({super.key});
 
@@ -21,7 +22,7 @@ class _OwnposPainter extends CustomPainter {
   const _OwnposPainter();
 
   /// The ring's radius.
-  static const double _ring = 6;
+  static const double _ring = 7.5;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -29,15 +30,16 @@ class _OwnposPainter extends CustomPainter {
     final stroke = Paint()
       ..color = OwnshipSymbol.blue
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     canvas
+      ..drawCircle(c, _ring, Paint()..color = const Color(0xFF000000))
       ..drawCircle(c, _ring, stroke)
       ..drawCircle(c, 1.75, Paint()..color = OwnshipSymbol.blue);
     // One antler, for the left; the right mirrors it.
     for (final side in [-1.0, 1.0]) {
-      Offset at(double x, double y) => c + Offset(side * x, y);
+      Offset at(double x, double y) => c + Offset(side * x, y - 1.5);
       canvas.drawPath(
         Path()
           // The beam, from the ring up and out.

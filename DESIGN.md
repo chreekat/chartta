@@ -188,8 +188,9 @@ use the phone's own compass or heading, which are not trusted.
 - A waypoint is a green ring at its position with its free text beside
   it, or its ident when it has none, each on the background color like
   the soft keys.
-- The phone's position, ownpos, is a ring with a dot at its exact center
-  and small antlers on top, in the TSD's ownship blue, following the
+- The phone's position, ownpos, is a bold ring around black with a dot
+  at its exact center, and small antlers on top, in the TSD's ownship
+  blue, following the
   phone while the app is open; the one piece of chrome not in green.
 - The status window casts a soft drop shadow, lifting it off the map;
   the command heading and grid status do not.
