@@ -863,6 +863,8 @@ class _RouteSwipeState extends State<_RouteSwipe> {
   /// How far the swipe has gone since its last scroll, forward positive.
   double _travel = 0;
 
+  final _ledger = _SwipeLedger();
+
   void _swipe(DragUpdateDetails details) {
     _travel += switch (widget.axis) {
       Axis.vertical => details.delta.dy,
@@ -870,30 +872,50 @@ class _RouteSwipeState extends State<_RouteSwipe> {
     };
     while (_travel.abs() >= widget.step) {
       final forward = _travel > 0;
+      _ledger.sent++;
       widget.onScroll(forward ? widget.forward : widget.back);
       _travel -= forward ? widget.step : -widget.step;
     }
   }
 
   @override
-  Widget build(BuildContext context) => switch (widget.axis) {
-    Axis.vertical => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragStart: (_) => _travel = 0,
-      onVerticalDragUpdate: _swipe,
-      child: widget.child,
-    ),
-    Axis.horizontal => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) => _travel = 0,
-      onHorizontalDragUpdate: _swipe,
-      child: widget.child,
-    ),
-  };
+  Widget build(BuildContext context) => _Swiping(
+    ledger: _ledger,
+    child: switch (widget.axis) {
+      Axis.vertical => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => _travel = 0,
+        onVerticalDragUpdate: _swipe,
+        child: widget.child,
+      ),
+      Axis.horizontal => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) => _travel = 0,
+        onHorizontalDragUpdate: _swipe,
+        child: widget.child,
+      ),
+    },
+  );
 }
 
-/// [child], a scrolled list, sliding fast along [axis] into place when it
-/// scrolls from one [scroll] to another, starting [shift] away per step.
+/// The scrolls a swipe has sent that its slide has not seen yet.
+class _SwipeLedger {
+  int sent = 0;
+}
+
+/// Hands a swipe's [ledger] down to the slide inside it.
+class _Swiping extends InheritedWidget {
+  const _Swiping({required this.ledger, required super.child});
+
+  final _SwipeLedger ledger;
+
+  @override
+  bool updateShouldNotify(_Swiping old) => old.ledger != ledger;
+}
+
+/// [child], a scrolled list, sliding fast along [axis] into place when a
+/// swipe around it scrolls it from one [scroll] to another, starting
+/// [shift] away per step; any other scroll jumps.
 class _RouteSlide extends StatefulWidget {
   const _RouteSlide({
     required this.axis,
@@ -926,11 +948,19 @@ class _RouteSlideState extends State<_RouteSlide>
   @override
   void didUpdateWidget(_RouteSlide old) {
     super.didUpdateWidget(old);
+    final ledger = context.getInheritedWidgetOfExactType<_Swiping>()?.ledger;
+    final swiped = (ledger?.sent ?? 0) > 0;
+    ledger?.sent = 0;
     if ((old.scroll, widget.scroll) case (final was?, final now?)
         when now != was) {
-      // From where the rows show now, so steps mid-slide run on smoothly.
-      _from = _offset + (now - was) * widget.shift;
-      _slide.forward(from: 0);
+      if (swiped) {
+        // From where the rows show now, so steps mid-slide run on smoothly.
+        _from = _offset + (now - was) * widget.shift;
+        _slide.forward(from: 0);
+      } else {
+        _from = 0;
+        _slide.value = 1;
+      }
     }
   }
 

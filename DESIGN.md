@@ -321,5 +321,6 @@ use the phone's own compass or heading, which are not trusted.
   kilometer), in a rounded box, its text a little smaller than the
   labels and its line level with their baseline, as on the TSD.
 - No animation but one: the route window's points, and the route
-  menu's routes, slide fast, in 80 ms, into their places when they
-  scroll. Nothing else slides, fades, or bounces; the map jumps to where a key sends it.
+  menu's routes, slide fast, in 80 ms, into their places when a swipe
+  scrolls them; a key or a tap that scrolls them jumps. Nothing else
+  slides, fades, or bounces; the map jumps to where a key sends it.
