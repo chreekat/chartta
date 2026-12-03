@@ -67,9 +67,11 @@ the one that honors more of these wins.
    "advanced mode".
 3. **Muscle memory.** Controls stay where they are. The same action is in
    the same place with the same label every time. See [DESIGN.md](DESIGN.md).
-4. **Gestures mean one thing.** A pinch zooms. It never also rotates. Every
-   gesture maps to exactly one effect, and every effect has a visible
-   control too.
+4. **Gestures mean one thing.** A pinch zooms. It never also rotates. In
+   each mode, every gesture maps to exactly one effect, and the mode
+   shows on a key: while the map follows the position (`CTR` boxed), a
+   swipe turns it rather than pans it. Every effect has a visible control
+   too.
 5. **The map is the product.** UI chrome is monochrome and stays out of the
    way; the map carries the color and the information.
 6. **Finland's official map.** The National Land Survey's topographic map
