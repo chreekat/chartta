@@ -149,8 +149,9 @@ larger than the keys' labels, in a rounded box, whenever both are
 known.
 
 With no sub-page open, the waypoint status window sits just right of the
-left column's labels, above the bottom row, in a rounded box like the
-review window's:
+left column's labels, above the bottom row, or, while PP's window
+shows, above that, its lower edge tucked behind it, as on the TSD; in a
+rounded box like the review window's:
 the ident of the point navigation heads to, then its distance from the
 phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
 The distance shows once the phone's position is known; the TSD's ETE is

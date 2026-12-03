@@ -117,6 +117,10 @@ class Shell extends StatelessWidget {
   static const double _topRowBottom =
       SoftKey.minHeight + columnGap + columnSlots * SoftKey.minHeight;
 
+  /// How far the waypoint status window drops behind PP's: its gap, and
+  /// its lower border and margin.
+  static const double _waypointTuck = 2 * SoftKey.edgeMargin;
+
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
@@ -464,6 +468,28 @@ class Shell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Above PP, as on the TSD, its lower edge tucked behind
+                  // PP's window, which is drawn over it.
+                  if (waypointStatus case (:final ident, :final distance))
+                    Transform.translate(
+                      offset: Offset(
+                        0,
+                        presentPosition == null ? 0 : _waypointTuck,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        // Clear of the left column's labels.
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            left: keyWidth - SoftKey.edgeMargin,
+                          ),
+                          child: _WaypointStatus(
+                            ident: ident,
+                            distance: distance,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (presentPosition case final lines?)
                     Center(
                       heightFactor: 1,
@@ -486,20 +512,6 @@ class Shell extends StatelessWidget {
                             },
                             paper: Theme.of(context).colorScheme.surface,
                           ),
-                        ),
-                      ),
-                    ),
-                  if (waypointStatus case (:final ident, :final distance))
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      // Clear of the left column's labels.
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          left: keyWidth - SoftKey.edgeMargin,
-                        ),
-                        child: _WaypointStatus(
-                          ident: ident,
-                          distance: distance,
                         ),
                       ),
                     ),
