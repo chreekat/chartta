@@ -127,6 +127,14 @@ class _MapPageState extends State<MapPage> {
         if (_waypointAt(screen) case final index?) {
           _edit(leaveRouteAt(_mode, _route, index));
         }
+      case MapTap.directTo:
+        if (_waypointAt(screen) case final index?) {
+          final (mode, navigation) = directTo(_mode, _navigation, index);
+          setState(() {
+            _mode = mode;
+            _navigation = navigation;
+          });
+        }
       case null:
     }
   }
@@ -190,6 +198,9 @@ class _MapPageState extends State<MapPage> {
                 for (final index in _route)
                   ?_waypoints.where((w) => w.index == index).firstOrNull,
               ],
+              direct: _waypoints
+                  .where((w) => w.index == _navigation.direct)
+                  .firstOrNull,
               reviewed: reviewed(_mode),
               tap: mapTap(_mode),
               onTap: _tap,
@@ -221,8 +232,19 @@ class _MapPageState extends State<MapPage> {
               _waypoints,
               _here,
             ),
-            onRouteSlot: (position) =>
-                _edit(pressRouteSlot(_mode, _route, position)),
+            onRouteSlot: (position) {
+              final (mode, route, navigation) = pressRouteSlot(
+                _mode,
+                _route,
+                _navigation,
+                position,
+              );
+              setState(() {
+                _mode = mode;
+                _route = route;
+                _navigation = navigation;
+              });
+            },
             onZoom: (levels) {
               if (_map case final map?) zoomBy(map, levels);
             },

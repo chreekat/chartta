@@ -17,7 +17,8 @@ const _initialCamera = CameraUpdate.position(
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
-/// as a line, and the phone at [here]. DESIGN.md's gestures only:
+/// as a line, the phone at [here], and a direct route from it to
+/// [direct]. DESIGN.md's gestures only:
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. The waypoint at index [reviewed] has its
@@ -30,6 +31,7 @@ class MapView extends StatefulWidget {
     required this.orientation,
     required this.waypoints,
     required this.route,
+    required this.direct,
     required this.reviewed,
     required this.tap,
     required this.onTap,
@@ -47,6 +49,9 @@ class MapView extends StatefulWidget {
 
   /// The route's waypoints, in order.
   final List<Waypoint> route;
+
+  /// The waypoint a direct route goes to, if one is set.
+  final Waypoint? direct;
   final int? reviewed;
   final modes.MapTap? tap;
 
@@ -114,6 +119,25 @@ class _MapViewState extends State<MapView> {
               geometry: LineString.from([
                 for (final waypoint in widget.route)
                   waypoint.position.geographic,
+              ]),
+            ),
+          ],
+          // Partial intensity while a direct route is drawn.
+          color: .literal(switch (widget.direct) {
+            Waypoint() => Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.5),
+            null => Theme.of(context).colorScheme.onSurface,
+          }),
+          width: const .literal(2.5),
+        ),
+      if ((widget.here, widget.direct) case (final here?, final direct?))
+        PolylineLayer(
+          polylines: [
+            Feature(
+              geometry: LineString.from([
+                here.geographic,
+                direct.position.geographic,
               ]),
             ),
           ],

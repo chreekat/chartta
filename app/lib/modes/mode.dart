@@ -116,6 +116,9 @@ enum RouteFormat {
 
   /// DEL: taking points out of the route.
   delete,
+
+  /// DIR: setting a direct route to a point.
+  direct,
 }
 
 /// The RTE sub-page: the route.
@@ -217,6 +220,9 @@ enum Action {
   /// DEL on the RTE sub-page.
   toggleRouteDelete,
 
+  /// DIR on the RTE sub-page.
+  toggleRouteDirect,
+
   /// A swipe down the route window: toward the route's end.
   scrollRouteForward,
 
@@ -305,6 +311,14 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
                 ? KeyDisplay.boxed
                 : KeyDisplay.plain,
             action: Action.toggleRouteDelete,
+          ),
+          (
+            label: 'DIR',
+            opens: Opens.nothing,
+            display: format == RouteFormat.direct
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleRouteDirect,
           ),
         ],
         PointSubPage() => [
@@ -459,6 +473,20 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     ),
   (
     MapMode(subPage: final RouteSubPage page) && final map,
+    Action.toggleRouteDirect,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.direct
+              ? RouteFormat.plain
+              : RouteFormat.direct,
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
     Action.scrollRouteForward || Action.scrollRouteBack,
   ) =>
     (
@@ -604,6 +632,9 @@ enum MapTap {
 
   /// Takes the waypoint it touched out of the route.
   leaveRoute,
+
+  /// Sets a direct route to the waypoint it touched.
+  directTo,
 }
 
 /// What a tap on the map does in [mode], if anything.
@@ -613,6 +644,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: PointSubPage() || PointDelete()) => MapTap.reviewWaypoint,
   MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) =>
     MapTap.leaveRoute,
+  MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
   MapMode(subPage: NoSubPage()) => null,
 };
@@ -758,25 +790,50 @@ typedef RouteRow = ({
 
 /// A press on the route window slot for [position] in [route]: in ADD
 /// format, the reviewed waypoint goes there, ending the review; in DEL
-/// format, the point there leaves the route; either edit ends the format.
-/// Otherwise its point is reviewed.
-(Mode, List<int>) pressRouteSlot(Mode mode, List<int> route, int position) =>
-    switch (mode) {
-      MapMode(
-        subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
-      ) =>
-        (
-          _unformatted(review(mode, index)),
-          insertIntoRoute(route, position, index),
-        ),
-      MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => (mode, route),
-      MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
-        _unformatted(mode),
-        [...route.take(position), ...route.skip(position + 1)],
-      ),
-      _ when position < route.length => (review(mode, route[position]), route),
-      _ => (mode, route),
-    };
+/// format, the point there leaves the route; in DIR format, [navigation]
+/// takes a direct route to it; each ends the format. Otherwise its point
+/// is reviewed.
+(Mode, List<int>, Navigation) pressRouteSlot(
+  Mode mode,
+  List<int> route,
+  Navigation navigation,
+  int position,
+) => switch (mode) {
+  MapMode(
+    subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
+  ) =>
+    (
+      _unformatted(review(mode, index)),
+      insertIntoRoute(route, position, index),
+      navigation,
+    ),
+  MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => (
+    mode,
+    route,
+    navigation,
+  ),
+  MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
+    _unformatted(mode),
+    [...route.take(position), ...route.skip(position + 1)],
+    navigation,
+  ),
+  MapMode(subPage: RouteSubPage(format: RouteFormat.direct))
+      when position < route.length =>
+    switch (directTo(mode, navigation, route[position])) {
+      (final mode, final navigation) => (mode, route, navigation),
+    },
+  _ when position < route.length => (
+    review(mode, route[position]),
+    route,
+    navigation,
+  ),
+  _ => (mode, route, navigation),
+};
+
+/// DIR format's choice of the waypoint at [index]: [navigation] with a
+/// direct route to it, and [mode] out of DIR format.
+(Mode, Navigation) directTo(Mode mode, Navigation navigation, int index) =>
+    (_unformatted(mode), Navigation(leg: navigation.leg, direct: index));
 
 /// A tap on the waypoint at [index] in DEL format: [route] without it, out
 /// of DEL format if it was on the route.
@@ -785,7 +842,7 @@ typedef RouteRow = ({
     ? (_unformatted(mode), leaveRoute(route, index))
     : (mode, route);
 
-/// [mode] out of the RTE sub-page's ADD or DEL format.
+/// [mode] out of the RTE sub-page's format.
 Mode _unformatted(Mode mode) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
     subPage: page.copyWith(format: RouteFormat.plain),

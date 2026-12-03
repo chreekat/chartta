@@ -98,7 +98,8 @@ walked, drawn on the map as a straight green line from each to the next,
 on every sub-page. (Paths, which follow trails and streets, are another
 thing, not built.) Deleting a waypoint takes it out of the route too.
 
-Navigation heads to the route's next point, starting at its first.
+Navigation heads to the route's next point, starting at its first, or
+to a direct route's point (see `DIR`).
 Arriving within 50 m of it moves on to the point after. Left of the
 bottom row's keys, the command heading shows the true bearing from the
 phone to that point in three digits, in a rounded box, whenever both
@@ -122,6 +123,12 @@ The RTE sub-page's left column:
   route. A press on a window slot takes its point out; a tap on a
   waypoint on the map takes every visit to it out. Either ends DEL
   format.
+- `DIR` at L5, maintained: the DIR format, for a direct route. A tap on
+  any waypoint, or a press on a window slot, sets a direct route to its
+  point and ends DIR format. Navigation then heads straight there: a
+  full-intensity line from the phone to the point, the route line at
+  partial intensity. Arriving ends the direct route; if the route
+  visits the point, it goes on from the point after.
 
 Outside a format, a press on a window slot reviews its point, and a tap
 on a waypoint reviews it, as on the POINT sub-page.
@@ -135,7 +142,7 @@ Exactly these:
 | one-finger drag | pan |
 | pinch | zoom, about the pinch center, scale only |
 | two-finger twist | turn the map, only while `N-UP` is off |
-| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL format, review the waypoint it touched; in the RTE sub-page's DEL format, take the waypoint it touched out of the route |
+| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL and DIR formats, review the waypoint it touched; in the RTE sub-page's DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`

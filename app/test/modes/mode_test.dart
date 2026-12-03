@@ -312,6 +312,10 @@ void main() {
     const rte = MapMode(subPage: RouteSubPage());
     const add = MapMode(subPage: RouteSubPage(format: RouteFormat.add));
     const del = MapMode(subPage: RouteSubPage(format: RouteFormat.delete));
+    const dir = MapMode(subPage: RouteSubPage(format: RouteFormat.direct));
+
+    (Mode, List<int>) edit((Mode, List<int>, Navigation) result) =>
+        (result.$1, result.$2);
 
     void expectEdit((Mode, List<int>) result, Mode mode, List<int> route) {
       expect(result.$1, mode);
@@ -348,7 +352,7 @@ void main() {
       ));
     });
 
-    test('ADD at L2 and DEL at L4, each boxed in its format', () {
+    test('ADD at L2, DEL at L4 and DIR at L5, each boxed in its format', () {
       SoftKeySpec key(String label, KeyDisplay display, Action action) => (
         label: label,
         opens: Opens.nothing,
@@ -360,6 +364,7 @@ void main() {
         key('ADD', KeyDisplay.plain, Action.toggleAdd),
         null,
         key('DEL', KeyDisplay.plain, Action.toggleRouteDelete),
+        key('DIR', KeyDisplay.plain, Action.toggleRouteDirect),
       ]);
       expect(softKeys(add).left[1]!.display, KeyDisplay.boxed);
       expect(softKeys(del).left[3]!.display, KeyDisplay.boxed);
@@ -482,20 +487,59 @@ void main() {
     test('in ADD format, a route slot takes the reviewed waypoint, the '
         'point there moving one later, and leaves ADD format', () {
       final reviewing = review(add, 3);
-      expectEdit(pressRouteSlot(reviewing, [1, 2], 2), rte, [1, 2, 3]);
-      expectEdit(pressRouteSlot(reviewing, [1, 2], 0), rte, [3, 1, 2]);
-      expectEdit(pressRouteSlot(add, [1, 2], 2), add, [1, 2]);
+      expectEdit(
+        edit(pressRouteSlot(reviewing, [1, 2], const Navigation(), 2)),
+        rte,
+        [1, 2, 3],
+      );
+      expectEdit(
+        edit(pressRouteSlot(reviewing, [1, 2], const Navigation(), 0)),
+        rte,
+        [3, 1, 2],
+      );
+      expectEdit(
+        edit(pressRouteSlot(add, [1, 2], const Navigation(), 2)),
+        add,
+        [1, 2],
+      );
     });
 
     test('outside a format, a route slot reviews its point', () {
-      expect(pressRouteSlot(rte, [1, 2], 1).$1, review(rte, 2));
+      expect(
+        pressRouteSlot(rte, [1, 2], const Navigation(), 1).$1,
+        review(rte, 2),
+      );
     });
 
     test('in DEL format, a route slot or a tap on a route point takes the '
         'point out of the route and leaves DEL format', () {
-      expectEdit(pressRouteSlot(del, [1, 2, 1], 2), rte, [1, 2]);
+      expectEdit(
+        edit(pressRouteSlot(del, [1, 2, 1], const Navigation(), 2)),
+        rte,
+        [1, 2],
+      );
       expect(mapTap(del), MapTap.leaveRoute);
       expectEdit(leaveRouteAt(del, [1, 2, 1], 1), rte, [2]);
+    });
+
+    test('DIR toggles the DIR format', () {
+      expect(softKeys(dir).left[4]?.display, KeyDisplay.boxed);
+      expect(step(rte, Action.toggleRouteDirect), (dir, null));
+      expect(step(dir, Action.toggleRouteDirect), (rte, null));
+    });
+
+    test('in DIR format, a tap on any waypoint, or a route slot, sets a '
+        'direct route to its point and leaves DIR format', () {
+      const navigation = Navigation(leg: 1);
+      expect(mapTap(dir), MapTap.directTo);
+      expect(directTo(dir, navigation, 4), (
+        rte,
+        const Navigation(leg: 1, direct: 4),
+      ));
+      final (mode, route, next) = pressRouteSlot(dir, [1, 2], navigation, 0);
+      expect(mode, rte);
+      expect(route, [1, 2]);
+      expect(next, const Navigation(leg: 1, direct: 1));
     });
 
     test('in DEL format, a tap on a point off the route stays in DEL '
