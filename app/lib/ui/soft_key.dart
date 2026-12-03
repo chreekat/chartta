@@ -15,6 +15,7 @@ class SoftKey extends StatefulWidget {
     required this.onPressed,
     this.opens = Opens.nothing,
     this.underline = Underline.none,
+    this.marker = KeyMarker.none,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class SoftKey extends StatefulWidget {
   final Opens opens;
   final KeyDisplay display;
   final Underline underline;
+  final KeyMarker marker;
 
   /// Where the label sits in the key's cell: against its screen edge.
   final Alignment alignment;
@@ -92,7 +94,17 @@ class _SoftKeyState extends State<SoftKey> {
             ),
           ),
           child: switch (widget.opens) {
-            Opens.nothing => label,
+            Opens.nothing => switch (widget.marker) {
+              KeyMarker.none => label,
+              KeyMarker.press => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _PressChevron(ink: ink),
+                  const SizedBox(width: SoftKey.boxMargin),
+                  label,
+                ],
+              ),
+            },
             Opens.subPage => IntrinsicWidth(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -126,6 +138,53 @@ class _SoftKeyState extends State<SoftKey> {
       ),
     );
   }
+}
+
+/// A mark beside a key's label.
+enum KeyMarker {
+  none,
+
+  /// A thin chevron before the label, pointing at the key: a key that is
+  /// not at a display edge, where nothing else says it can be pressed.
+  press,
+}
+
+/// The thin left-pointing chevron of [KeyMarker.press], in [ink], as tall
+/// as a label.
+class _PressChevron extends StatelessWidget {
+  const _PressChevron({required this.ink});
+
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 6,
+    height: 14,
+    child: CustomPaint(painter: _ChevronPainter(ink)),
+  );
+}
+
+class _ChevronPainter extends CustomPainter {
+  const _ChevronPainter(this.ink);
+
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(0, size.height / 2)
+      ..lineTo(size.width, size.height),
+    Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+
+  @override
+  bool shouldRepaint(_ChevronPainter old) => old.ink != ink;
 }
 
 /// The right-facing arrow above a sub-page key's label, as wide as the

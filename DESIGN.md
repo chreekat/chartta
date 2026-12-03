@@ -40,7 +40,8 @@ top of the display, in reach of a thumb on a phone held in one hand. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 Advisories show as the EUFD's do, in a black strip across the top of
-the display, one line each, with `CLR` at the strip's right end; see
+the display, one line each, with `CLR` at the strip's right end, a thin
+`<` before it marking it as a key, since no display edge does; see
 Advisories.
 
 ## Soft keys

@@ -436,6 +436,7 @@ class _Eufd extends StatelessWidget {
             child: SoftKey(
               label: 'CLR',
               display: KeyDisplay.plain,
+              marker: KeyMarker.press,
               alignment: Alignment.centerRight,
               onPressed: onClear,
             ),
