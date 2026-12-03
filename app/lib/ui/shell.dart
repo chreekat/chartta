@@ -117,8 +117,8 @@ class Shell extends StatelessWidget {
   static const double _topRowBottom =
       SoftKey.minHeight + columnGap + columnSlots * SoftKey.minHeight;
 
-  /// How far the waypoint status window drops behind PP's: its gap, and
-  /// its lower border and margin.
+  /// How far the waypoint status window drops behind PP's place: its gap,
+  /// and its lower border and margin.
   static const double _waypointTuck = 2 * SoftKey.edgeMargin;
 
   /// How far a drag in the zoom menu goes for one zoom level.
@@ -472,10 +472,7 @@ class Shell extends StatelessWidget {
                   // PP's window, which is drawn over it.
                   if (waypointStatus case (:final ident, :final distance))
                     Transform.translate(
-                      offset: Offset(
-                        0,
-                        presentPosition == null ? 0 : _waypointTuck,
-                      ),
+                      offset: const Offset(0, _waypointTuck),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         // Clear of the left column's labels.
@@ -490,27 +487,36 @@ class Shell extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (presentPosition case final lines?)
-                    Center(
-                      heightFactor: 1,
-                      child: Container(
-                        margin: const EdgeInsets.only(
-                          bottom: SoftKey.edgeMargin,
-                        ),
-                        padding: const EdgeInsets.all(SoftKey.edgeMargin),
-                        decoration: _infoWindow(Theme.of(context).colorScheme),
-                        child: Text(
-                          lines.join('\n'),
-                          style: labelText(
-                            ink: switch (presentPositionFreshness) {
-                              Freshness.live => Theme.of(
-                                context,
-                              ).colorScheme.onSurface,
-                              Freshness.stale => Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.5),
-                            },
-                            paper: Theme.of(context).colorScheme.surface,
+                  // While the waypoint status shows, PP's window keeps its
+                  // place closed too, so the waypoint status never moves.
+                  if (presentPosition ??
+                          (waypointStatus == null ? null : const ['', ''])
+                      case final lines?)
+                    Opacity(
+                      opacity: presentPosition == null ? 0 : 1,
+                      child: Center(
+                        heightFactor: 1,
+                        child: Container(
+                          margin: const EdgeInsets.only(
+                            bottom: SoftKey.edgeMargin,
+                          ),
+                          padding: const EdgeInsets.all(SoftKey.edgeMargin),
+                          decoration: _infoWindow(
+                            Theme.of(context).colorScheme,
+                          ),
+                          child: Text(
+                            lines.join('\n'),
+                            style: labelText(
+                              ink: switch (presentPositionFreshness) {
+                                Freshness.live => Theme.of(
+                                  context,
+                                ).colorScheme.onSurface,
+                                Freshness.stale => Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.5),
+                              },
+                              paper: Theme.of(context).colorScheme.surface,
+                            ),
                           ),
                         ),
                       ),
