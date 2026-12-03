@@ -312,6 +312,11 @@ class Shell extends StatelessWidget {
   }
 }
 
+/// The shadow that lifts every window off the map.
+const _windowShadow = [
+  BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
+];
+
 /// A readout in a rounded box, as the TSD draws the command heading and
 /// the grid status: [text] at [fontSize].
 class _Readout extends StatelessWidget {
@@ -331,6 +336,7 @@ class _Readout extends StatelessWidget {
         color: scheme.surface,
         border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
         borderRadius: BorderRadius.circular(SoftKey.minHeight),
+        boxShadow: _windowShadow,
       ),
       child: Text(
         text,
@@ -498,7 +504,7 @@ class _Scale extends StatelessWidget {
 
 /// The TSD's status window: a boxed line of text on the background color,
 /// or a prompt with a field to type into. A point review's box fits its
-/// text, centered, with rounded corners, lifted off the map by a shadow.
+/// text, centered, with rounded corners.
 class _StatusWindow extends StatelessWidget {
   const _StatusWindow({required this.status, required this.onFreeText});
 
@@ -519,17 +525,12 @@ class _StatusWindow extends StatelessWidget {
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
           borderRadius: BorderRadius.circular(cornerRadius),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x99000000),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
+          boxShadow: _windowShadow,
         ),
         StatusLine() || FreeTextPrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+          boxShadow: _windowShadow,
         ),
       },
       child: switch (status) {

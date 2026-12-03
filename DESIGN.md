@@ -94,7 +94,7 @@ minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
 be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page. The review sits above the map, not on it: its box fits
-its text, centered, with rounded corners and a soft drop shadow.
+its text, centered, with rounded corners.
 
 There is one route, `A`: waypoints in the order they are to be
 walked, drawn on the map as a straight green line from each to the next,
@@ -172,6 +172,8 @@ tilt. A gesture that is not in the table does nothing.
   the soft keys.
 - The phone's position is a dot in the TSD's ownship blue, following the
   phone while the app is open; the one piece of chrome not in green.
+- Every window (the status window, the command heading, the grid
+  status) casts a soft drop shadow, lifting it off the map.
 - A grid fixed to the display, not the map, divides it into squares,
   three across its narrow side, with lines crossing at its center: thin,
   translucent dark lines, as on the TSD. The grid status at the top right
