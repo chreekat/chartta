@@ -159,6 +159,13 @@ The RTE sub-page's left column:
   selects it for review, then a press on a window slot puts it there,
   the point in that place and those after it moving one later, and ends
   the review and ADD format.
+- `DRAW` at L3, maintained: the DRAW format, for drawing the route out
+  point by point. Its status window shows the ident the next waypoint
+  gets, as in the POINT sub-page's ADD format. A tap on a waypoint puts
+  it on the route's end; a tap clear of every waypoint drops a new one
+  there, without free text, and puts that on the end. The route window
+  keeps the end in view. DRAW format lasts until DRAW is pressed again
+  or another format is entered. Entering it ends the review.
 - `DEL` at L4, maintained: the DEL format, for taking points out of the
   route. A press on a window slot takes its point out; a tap on a
   waypoint on the map takes every visit to it out. Either ends DEL
@@ -182,7 +189,7 @@ Exactly these:
 | one-finger drag | pan; under `CTR`, turn the map about the position while `N-UP` is off, nothing while it is on |
 | pinch | zoom, about the pinch center, scale only; under `CTR`, about the position |
 | two-finger twist | turn the map, only while `N-UP` is off; nothing under `CTR` |
-| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL and DIR formats, review the waypoint it touched; in the RTE sub-page's DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
+| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL, DIR and DRAW formats, review the waypoint it touched; in the RTE sub-page's DRAW format, put the waypoint it touched, or else a new one where it touched, on the route's end; in its DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`

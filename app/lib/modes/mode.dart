@@ -116,6 +116,9 @@ enum RouteFormat {
   /// ADD: putting waypoints into the route.
   add,
 
+  /// DRAW: putting points on the route's end, one per tap.
+  draw,
+
   /// DEL: taking points out of the route.
   delete,
 
@@ -237,6 +240,9 @@ enum Action {
   /// DEL on the RTE sub-page.
   toggleRouteDelete,
 
+  /// DRAW on the RTE sub-page.
+  toggleRouteDraw,
+
   /// DIR on the RTE sub-page.
   toggleRouteDirect,
 
@@ -339,7 +345,14 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
                 : KeyDisplay.plain,
             action: Action.toggleAdd,
           ),
-          null,
+          (
+            label: 'DRAW',
+            opens: Opens.nothing,
+            display: format == RouteFormat.draw
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleRouteDraw,
+          ),
           (
             label: 'DEL',
             opens: Opens.nothing,
@@ -519,6 +532,19 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       ),
       null,
     ),
+  // Taps in DRAW format never review, so none is kept.
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.toggleRouteDraw,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.format == RouteFormat.draw
+            ? page.copyWith(format: RouteFormat.plain)
+            : RouteSubPage(format: RouteFormat.draw, scroll: page.scroll),
+      ),
+      null,
+    ),
   (
     MapMode(subPage: final RouteSubPage page) && final map,
     Action.toggleRouteDirect,
@@ -659,9 +685,10 @@ Status? status(
     MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
       ident: identOf(index),
     ),
-    MapMode(subPage: PointAdd(naming: null)) => StatusLine(
-      nextIdent(waypoints),
-    ),
+    MapMode(subPage: PointAdd(naming: null)) ||
+    MapMode(
+      subPage: RouteSubPage(format: RouteFormat.draw),
+    ) => StatusLine(nextIdent(waypoints)),
     _ => null,
   };
 }
@@ -722,6 +749,10 @@ enum MapTap {
 
   /// Sets a direct route to the waypoint it touched.
   directTo,
+
+  /// Puts the waypoint it touched, or else a new one where it touched, on
+  /// the route's end.
+  drawPoint,
 }
 
 /// What a tap on the map does in [mode], if anything.
@@ -732,6 +763,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) =>
     MapTap.leaveRoute,
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
+  MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
   MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
   MapMode(subPage: NoSubPage()) => null,
 };
@@ -948,6 +980,33 @@ typedef RouteRow = ({
         afterRemoval(navigation, _visits(route, index)),
       )
     : (mode, route, navigation);
+
+/// A tap in DRAW format: [route] with the waypoint at [touched] on its
+/// end, or, touching none, [waypoints] with a new one at [position] and
+/// that on its end; [mode] scrolled to keep the end in view.
+(Mode, List<Waypoint>, List<int>) drawPoint(
+  Mode mode,
+  List<Waypoint> waypoints,
+  List<int> route,
+  Place position,
+  int? touched,
+) {
+  final (points, index) = switch (touched) {
+    final index? => (waypoints, index),
+    null => (addWaypoint(waypoints, position), nextIndex(waypoints)),
+  };
+  final drawn = [...route, index];
+  return (
+    switch (mode) {
+      MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
+        subPage: page.copyWith(scroll: _maxScroll(page, drawn)),
+      ),
+      _ => mode,
+    },
+    points,
+    drawn,
+  );
+}
 
 /// [mode] out of the RTE sub-page's format.
 Mode _unformatted(Mode mode) => switch (mode) {

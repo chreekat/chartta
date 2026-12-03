@@ -312,6 +312,7 @@ void main() {
     const add = MapMode(subPage: RouteSubPage(format: RouteFormat.add));
     const del = MapMode(subPage: RouteSubPage(format: RouteFormat.delete));
     const dir = MapMode(subPage: RouteSubPage(format: RouteFormat.direct));
+    const draw = MapMode(subPage: RouteSubPage(format: RouteFormat.draw));
 
     (Mode, List<int>) edit((Mode, List<int>, Navigation) result) =>
         (result.$1, result.$2);
@@ -353,7 +354,8 @@ void main() {
       ));
     });
 
-    test('ADD at L2, DEL at L4 and DIR at L5, each boxed in its format', () {
+    test('ADD at L2, DRAW at L3, DEL at L4 and DIR at L5, each boxed in its '
+        'format', () {
       SoftKeySpec key(String label, KeyDisplay display, Action action) => (
         label: label,
         opens: Opens.nothing,
@@ -363,12 +365,70 @@ void main() {
       expect(softKeys(rte).left, [
         null,
         key('ADD', KeyDisplay.plain, Action.toggleAdd),
-        null,
+        key('DRAW', KeyDisplay.plain, Action.toggleRouteDraw),
         key('DEL', KeyDisplay.plain, Action.toggleRouteDelete),
         key('DIR', KeyDisplay.plain, Action.toggleRouteDirect),
       ]);
       expect(softKeys(add).left[1]!.display, KeyDisplay.boxed);
       expect(softKeys(del).left[3]!.display, KeyDisplay.boxed);
+      expect(softKeys(draw).left[2]!.display, KeyDisplay.boxed);
+    });
+
+    test('DRAW enters its format and leaves it, one format at a time, ending '
+        'the review', () {
+      expect(step(rte, Action.toggleRouteDraw).$1, draw);
+      expect(step(draw, Action.toggleRouteDraw).$1, rte);
+      expect(step(add, Action.toggleRouteDraw).$1, draw);
+      expect(step(draw, Action.toggleAdd).$1, add);
+      expect(step(review(rte, 2), Action.toggleRouteDraw).$1, draw);
+    });
+
+    test('in DRAW format, the status window shows the next ident', () {
+      expect(status(draw, waypoints, date: date), const StatusLine('W07'));
+    });
+
+    test('in DRAW format, a tap clear of every waypoint drops one there at '
+        'the route\'s end, staying in DRAW format', () {
+      const here = Place(lon: 24.5, lat: 68.5);
+      expect(mapTap(draw), MapTap.drawPoint);
+      final (mode, points, route) = drawPoint(
+        draw,
+        waypoints,
+        [1, 2],
+        here,
+        null,
+      );
+      expect(points, addWaypoint(waypoints, here));
+      expect(route, [1, 2, 7]);
+      expect(mode, draw);
+    });
+
+    test('in DRAW format, a tap on a waypoint puts it at the route\'s end, '
+        'adding no waypoint', () {
+      final (mode, points, route) = drawPoint(
+        draw,
+        waypoints,
+        [1, 2],
+        const Place(lon: 24, lat: 68),
+        1,
+      );
+      expect(points, waypoints);
+      expect(route, [1, 2, 1]);
+      expect(mode, draw);
+    });
+
+    test('in DRAW format, the route window keeps the route\'s end in view', () {
+      final (mode, _, route) = drawPoint(
+        draw,
+        waypoints,
+        [1, 2, 3, 4],
+        const Place(lon: 24, lat: 68),
+        5,
+      );
+      expect(
+        routeWindow(mode, route, const Navigation())!.rows.first?.label,
+        'W05',
+      );
     });
 
     test('ADD and DEL each enter their format and leave it, one at a time', () {

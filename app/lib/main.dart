@@ -217,6 +217,19 @@ class _MapPageState extends State<MapPage> {
             _navigation = navigation;
           });
         }
+      case MapTap.drawPoint:
+        final (mode, waypoints, route) = drawPoint(
+          _mode,
+          _waypoints,
+          _route,
+          position,
+          _waypointAt(screen),
+        );
+        setState(() {
+          _mode = mode;
+          _waypoints = waypoints;
+          _route = route;
+        });
       case null:
     }
   }
