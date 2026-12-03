@@ -3,7 +3,7 @@
 library;
 
 /// The route's name, shown down the route window's border.
-const routeName = 'ALPHA';
+const routeName = 'A';
 
 /// [route] with the waypoint [index] at [position], the points from there
 /// on moving one later; [position] may be the route's length, its end.

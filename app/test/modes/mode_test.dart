@@ -383,7 +383,7 @@ void main() {
         const MapMode(subPage: RouteSubPage(reviewing: 2)),
         [1, 2],
       )!;
-      expect(window.title, 'ALPHA');
+      expect(window.title, 'A');
       expect(window.rows, [
         null,
         null,

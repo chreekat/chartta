@@ -93,13 +93,13 @@ ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page. The review sits above the map, not on it: its box fits
 its text, centered, with rounded corners and a soft drop shadow.
 
-There is one route, `ALPHA`: waypoints in the order they are to be
+There is one route, `A`: waypoints in the order they are to be
 walked, drawn on the map as a straight green line from each to the next,
 on every sub-page. (Paths, which follow trails and streets, are another
 thing, not built.) Deleting a waypoint takes it out of the route too.
 
 The RTE sub-page's right column is the route window, over R2 to R5: a
-selection menu titled `ALPHA`, attached to the right edge, listing the
+selection menu titled `A`, attached to the right edge, listing the
 route's points by ident from the bottom up, the first at R5. The
 reviewed point is boxed. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
