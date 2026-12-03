@@ -100,6 +100,18 @@ class _MapViewState extends State<MapView> {
   /// Where each finger on the map last was.
   final _pointers = <int, Offset>{};
 
+  /// The zoom and bearing the fingers have taken the map to, from the
+  /// camera's when they last changed; the camera itself lags behind them.
+  double? _zoom;
+  double? _bearing;
+
+  /// A finger landed or lifted: the fingers start over from the camera.
+  void _fingers(void Function() change) {
+    change();
+    _zoom = null;
+    _bearing = null;
+  }
+
   /// While the map follows the position, moves it about its center only,
   /// so it never leaves the position: a lone finger turns it by the angle
   /// it sweeps around the center, while the orientation is free; two
@@ -125,19 +137,18 @@ class _MapViewState extends State<MapView> {
             (last - center).direction;
         // Unwrapped across the angle's jump at ±π.
         final turn = (swept + 3 * pi) % (2 * pi) - pi;
-        map.moveCamera(
-          CameraUpdate.position(bearing: camera.bearing - turn * 180 / pi),
-        );
+        final bearing = (_bearing ?? camera.bearing) - turn * 180 / pi;
+        _bearing = bearing;
+        map.moveCamera(CameraUpdate.position(bearing: bearing));
       case 2:
         double spread(Map<int, Offset> fingers) =>
             (fingers.values.first - fingers.values.last).distance;
         final from = spread(before);
         if (from == 0) return;
-        map.moveCamera(
-          CameraUpdate.position(
-            zoom: camera.zoom + log(spread(_pointers) / from) / ln2,
-          ),
-        );
+        final zoom =
+            (_zoom ?? camera.zoom) + log(spread(_pointers) / from) / ln2;
+        _zoom = zoom;
+        map.moveCamera(CameraUpdate.position(zoom: zoom));
     }
   }
 
@@ -157,10 +168,11 @@ class _MapViewState extends State<MapView> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (event) => _pointers[event.pointer] = event.localPosition,
+    onPointerDown: (event) =>
+        _fingers(() => _pointers[event.pointer] = event.localPosition),
     onPointerMove: _move,
-    onPointerUp: (event) => _pointers.remove(event.pointer),
-    onPointerCancel: (event) => _pointers.remove(event.pointer),
+    onPointerUp: (event) => _fingers(() => _pointers.remove(event.pointer)),
+    onPointerCancel: (event) => _fingers(() => _pointers.remove(event.pointer)),
     child: MapLibreMap(
       options: MapOptions(
         style: _style,
