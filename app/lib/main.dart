@@ -88,45 +88,69 @@ class _MapPageState extends State<MapPage> {
 
   /// The app coming back to the foreground.
   final _resumed = StreamController<void>.broadcast();
-  late final AppLifecycleListener _lifecycle;
+  late AppLifecycleListener _lifecycle;
 
   /// Keeps [_here] current.
-  late final StreamSubscription<LocationEvent> _location;
+  late StreamSubscription<LocationEvent> _location;
 
   /// Checks, with the clock, whether the fixes have stopped.
-  late final Timer _clock;
+  late Timer _clock;
 
   @override
   void initState() {
     super.initState();
+    _listen();
+  }
+
+  /// A hot reload keeps the listeners made before it, with their old code:
+  /// make them again from the new.
+  @override
+  void reassemble() {
+    super.reassemble();
+    _stopListening();
+    _listen();
+  }
+
+  /// Starts following the phone's location, the clock, and the app's
+  /// coming back to the foreground.
+  void _listen() {
     _lifecycle = AppLifecycleListener(onResume: () => _resumed.add(null));
-    _location = phoneLocation(resumed: _resumed.stream).listen(
-      (event) => setState(() {
-        switch (event) {
-          case Tracking():
-            _trouble = null;
-            _check = FixCheck.idle;
-            _trackingSince = DateTime.now();
-          case final Fix fix:
-            _takeFix(fix);
-          case Unavailable(:final trouble):
-            _trouble = trouble;
-            _check = FixCheck.idle;
-        }
-        _cleared = stillCleared(_cleared, _advisories);
-      }),
-    );
-    _clock = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (fixCheckDue(
-        trouble: _trouble,
-        lastFix: _lastFix,
-        trackingSince: _trackingSince,
-        check: _check,
-        now: DateTime.now(),
-      )) {
-        _checkFix();
-      }
-    });
+    _location = phoneLocation(resumed: _resumed.stream).listen(_onLocation);
+    _clock = Timer.periodic(const Duration(seconds: 5), (_) => _onTick());
+  }
+
+  void _stopListening() {
+    _clock.cancel();
+    _location.cancel();
+    _lifecycle.dispose();
+  }
+
+  void _onLocation(LocationEvent event) => setState(() {
+    switch (event) {
+      case Tracking():
+        _trouble = null;
+        _check = FixCheck.idle;
+        _trackingSince = DateTime.now();
+      case final Fix fix:
+        _takeFix(fix);
+      case Unavailable(:final trouble):
+        _trouble = trouble;
+        _check = FixCheck.idle;
+    }
+    _cleared = stillCleared(_cleared, _advisories);
+  });
+
+  /// Checks for a fix if the regular ones have stopped.
+  void _onTick() {
+    if (fixCheckDue(
+      trouble: _trouble,
+      lastFix: _lastFix,
+      trackingSince: _trackingSince,
+      check: _check,
+      now: DateTime.now(),
+    )) {
+      _checkFix();
+    }
   }
 
   /// [fix] as the phone's position, fixed now. Call within setState.
@@ -157,9 +181,7 @@ class _MapPageState extends State<MapPage> {
 
   @override
   void dispose() {
-    _clock.cancel();
-    _location.cancel();
-    _lifecycle.dispose();
+    _stopListening();
     _resumed.close();
     super.dispose();
   }
