@@ -291,7 +291,7 @@ void main() {
       expect(reviewed(reviewing), 1);
       expect(
         status(reviewing, [lunch]),
-        StatusLine(reviewLines(lunch, here: null).join('\n')),
+        PointReview(reviewLines(lunch, here: null).join('\n')),
       );
       expect(review(reviewing, 1), deleting);
     });
@@ -432,7 +432,7 @@ void main() {
       expect(reviewed(reviewing), 3);
       expect(
         status(reviewing, waypoints),
-        StatusLine(reviewLines(waypoints[2], here: null).join('\n')),
+        PointReview(reviewLines(waypoints[2], here: null).join('\n')),
       );
     });
 
@@ -487,7 +487,7 @@ void main() {
         status(const MapMode(subPage: PointSubPage(reviewing: 1)), [
           lunch,
         ], here: here),
-        StatusLine(reviewLines(lunch, here: here).join('\n')),
+        PointReview(reviewLines(lunch, here: here).join('\n')),
       );
     });
 

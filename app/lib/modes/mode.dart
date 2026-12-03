@@ -534,6 +534,23 @@ final class StatusLine extends Status {
   String toString() => 'StatusLine($text)';
 }
 
+/// A waypoint's review, as [text]: information over the map rather than
+/// on it.
+final class PointReview extends Status {
+  const PointReview(this.text);
+
+  final String text;
+
+  @override
+  bool operator ==(Object other) => other is PointReview && other.text == text;
+
+  @override
+  int get hashCode => text.hashCode;
+
+  @override
+  String toString() => 'PointReview($text)';
+}
+
 /// The prompt for the free text of the waypoint called [ident].
 final class FreeTextPrompt extends Status {
   const FreeTextPrompt({required this.ident});
@@ -559,7 +576,7 @@ Status? status(Mode mode, List<Waypoint> waypoints, {Place? here}) {
     final waypoint = waypoints.where((w) => w.index == index).firstOrNull;
     return waypoint == null
         ? null
-        : StatusLine(reviewLines(waypoint, here: here).join('\n'));
+        : PointReview(reviewLines(waypoint, here: here).join('\n'));
   }
   return switch (mode) {
     MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(

@@ -384,12 +384,16 @@ class _Scale extends StatelessWidget {
 }
 
 /// The TSD's status window: a boxed line of text on the background color,
-/// or a prompt with a field to type into.
+/// or a prompt with a field to type into. A point review sits in a heavy
+/// bezel, lifted off the map by a shadow.
 class _StatusWindow extends StatelessWidget {
   const _StatusWindow({required this.status, required this.onFreeText});
 
   final Status status;
   final void Function(String text) onFreeText;
+
+  /// The width of a point review's bezel.
+  static const double bezelWidth = 3 * SoftKey.boxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -397,12 +401,27 @@ class _StatusWindow extends StatelessWidget {
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     return Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
-      ),
+      decoration: switch (status) {
+        PointReview() => BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.onSurface, width: bezelWidth),
+          borderRadius: BorderRadius.circular(bezelWidth),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0xAA000000),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
+        StatusLine() || FreeTextPrompt() => BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+        ),
+      },
       child: switch (status) {
-        StatusLine(:final text) => Text(text, style: style),
+        StatusLine(:final text) ||
+        PointReview(:final text) => Text(text, style: style),
         FreeTextPrompt(:final ident) => Row(
           children: [
             Text('$ident FREE:', style: style),
