@@ -354,6 +354,13 @@ class _MapPageState extends State<MapPage> {
               now: DateTime.now(),
             ),
             presentPositionFreshness: freshness(_tracking),
+            waypointStatus: waypointStatus(
+              _mode,
+              _navigation,
+              _route,
+              _waypoints,
+              _tracking.here,
+            ),
             advisories: [
               for (final advisory in _shownAdvisories) advisoryText(advisory),
             ],

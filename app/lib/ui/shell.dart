@@ -34,6 +34,7 @@ class Shell extends StatelessWidget {
     this.commandHeading,
     this.metersPerPixel,
     this.presentPosition,
+    this.waypointStatus,
     this.presentPositionFreshness = Freshness.live,
     this.advisories = const [],
     this.onClearAdvisories,
@@ -67,6 +68,9 @@ class Shell extends StatelessWidget {
 
   /// The present position window's lines, while it shows.
   final List<String>? presentPosition;
+
+  /// The waypoint status window's point and distance, while it shows.
+  final ({String ident, double? distance})? waypointStatus;
 
   /// Whether the present position is current; the window fades once not.
   final Freshness presentPositionFreshness;
@@ -393,6 +397,20 @@ class Shell extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (waypointStatus case (:final ident, :final distance))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      // Clear of the left column's labels.
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: keyWidth - SoftKey.edgeMargin,
+                        ),
+                        child: _WaypointStatus(
+                          ident: ident,
+                          distance: distance,
+                        ),
+                      ),
+                    ),
                   if (status case final status?)
                     _StatusWindow(
                       status: status,
@@ -472,6 +490,44 @@ BoxDecoration _infoWindow(ColorScheme scheme) => BoxDecoration(
 const _windowShadow = [
   BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
 ];
+
+/// The waypoint status window, as the TSD's: the point [ident] and its
+/// [distance] in kilometers, the number larger than the rest.
+class _WaypointStatus extends StatelessWidget {
+  const _WaypointStatus({required this.ident, required this.distance});
+
+  final String ident;
+  final double? distance;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    return Container(
+      margin: const EdgeInsets.only(bottom: SoftKey.edgeMargin),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SoftKey.edgeMargin,
+        vertical: 2,
+      ),
+      decoration: _infoWindow(scheme),
+      child: Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: ident),
+            if (distance case final km?) ...[
+              TextSpan(
+                text: '  ${km.toStringAsFixed(1)}',
+                style: style.copyWith(fontSize: 19),
+              ),
+              const TextSpan(text: ' KM'),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// A readout in a rounded box, as the TSD draws the command heading and
 /// the grid status: [text] at [fontSize].

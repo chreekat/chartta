@@ -692,6 +692,26 @@ Status? status(
   };
 }
 
+/// The waypoint status window in [mode]: on the main page alone, the
+/// point [navigation] heads to along [route], and its distance in
+/// kilometers from [here] if known; null without a destination.
+({String ident, double? distance})? waypointStatus(
+  Mode mode,
+  Navigation navigation,
+  List<int> route,
+  List<Waypoint> waypoints,
+  Place? here,
+) => switch ((
+  mode,
+  waypointNumbered(waypoints, destination(navigation, route)),
+)) {
+  (MapMode(subPage: NoSubPage()), final target?) => (
+    ident: target.ident,
+    distance: here == null ? null : distanceKm(here, target.position),
+  ),
+  _ => null,
+};
+
 /// The present position window's width, in characters.
 const int _presentPositionWidth = 31;
 

@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 void main() {
   presentPositionTests();
+  waypointStatusTests();
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
@@ -872,6 +873,64 @@ void presentPositionTests() {
       expect(
         first(freshness: Freshness.stale, age: const Duration(hours: 2)).trim(),
         'LAST 2 H',
+      );
+    });
+  });
+}
+
+void waypointStatusTests() {
+  group('the waypoint status window', () {
+    final waypoints = [
+      Waypoint(index: 1, position: const Place(lon: 24, lat: 68)),
+      Waypoint(index: 2, position: const Place(lon: 24, lat: 68.1)),
+    ];
+    const here = Place(lon: 24, lat: 68.05);
+
+    test('shows the point navigation heads to and its distance', () {
+      expect(
+        waypointStatus(
+          const MapMode(),
+          const Navigation(leg: 1),
+          [1, 2],
+          waypoints,
+          here,
+        ),
+        (ident: 'W02', distance: distanceKm(here, waypoints[1].position)),
+      );
+      expect(
+        waypointStatus(
+          const MapMode(),
+          const Navigation(direct: 1),
+          [2],
+          waypoints,
+          null,
+        ),
+        (ident: 'W01', distance: null),
+      );
+    });
+
+    test('shows only on the main page, and only with a destination', () {
+      for (final subPage in [const PointSubPage(), const RouteSubPage()]) {
+        expect(
+          waypointStatus(
+            MapMode(subPage: subPage),
+            const Navigation(),
+            [1],
+            waypoints,
+            here,
+          ),
+          isNull,
+        );
+      }
+      expect(
+        waypointStatus(
+          const MapMode(),
+          const Navigation(),
+          [],
+          waypoints,
+          here,
+        ),
+        isNull,
       );
     });
   });

@@ -145,6 +145,14 @@ magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
 known.
 
+With no sub-page open, the waypoint status window sits just right of the
+left column's labels, above the bottom row, in a rounded box like the
+review window's:
+the ident of the point navigation heads to, then its distance from the
+phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
+The distance shows once the phone's position is known; the TSD's ETE is
+left out. Without a point to head to, the window does not show.
+
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled `A`, attached to the right edge, listing the
 route's points by ident from the bottom up, the first at R5. The
