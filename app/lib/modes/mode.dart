@@ -738,8 +738,12 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     RouteMenuMode(map: map),
     null,
   ),
-  (RouteMenuMode(:final map), Action.toggleRouteMenu || Action.toggleRoute) => (
+  (RouteMenuMode(:final map), Action.toggleRouteMenu) => (
     map.copyWith(subPage: const RouteSubPage()),
+    null,
+  ),
+  (RouteMenuMode(:final map), Action.toggleRoute) => (
+    map.copyWith(subPage: const NoSubPage()),
     null,
   ),
   (final RouteMenuMode menu, Action.selectNewRoute) => (

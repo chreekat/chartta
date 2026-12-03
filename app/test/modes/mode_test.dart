@@ -1015,9 +1015,13 @@ void routeMenuTests() {
       ]);
     });
 
-    test('RTE or RTM returns to the RTE sub-page, the map as it was', () {
-      expect(step(rtm, Action.toggleRoute), (rte, null));
+    test('RTM returns to the RTE sub-page, and RTE to the main page, the map '
+        'as it was', () {
       expect(step(rtm, Action.toggleRouteMenu), (rte, null));
+      expect(step(rtm, Action.toggleRoute), (
+        const MapMode(orientation: MapOrientation.free),
+        null,
+      ));
     });
 
     test('NEW and DELETE choose what a press on a route does, NEW first', () {

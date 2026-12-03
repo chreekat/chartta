@@ -218,8 +218,9 @@ on a waypoint reviews it, as on the POINT sub-page.
 ## Route menu (RTM)
 
 `RTM` opens the route menu, a page of its own: the map gives way to the
-display's background, and comes back as it was. Pressing `RTM` again, or
-`RTE`, returns to the RTE sub-page. The bottom row keeps `RTE` at B3,
+display's background, and comes back as it was. Pressing `RTM` again
+returns to the RTE sub-page; pressing `RTE` closes both, back to the main
+page. The bottom row keeps `RTE` at B3,
 boxed at partial intensity, and `RTM` boxed at B4; no other key of the
 map shows.
 
