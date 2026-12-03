@@ -67,8 +67,13 @@ The top row:
 - `PP` at T3, maintained: the present position window, centered just
   above the status window in the review window's rounded box. In the
   TSD's layout: datum and MGRS, then latitude and longitude and
-  altitude; only latitude and longitude are shown, the rest blank.
-  It shows once the phone's position is known.
+  altitude; of those, only latitude and longitude are shown. At the end
+  of the first line it gives the fix's accuracy, the radius the phone is
+  likely within (`±12M`), and once the position is no longer current,
+  how old the last fix is instead (`LAST 4 MIN`), the window faded like
+  ownpos. While PP is on and the position current, a faint blue disc of
+  that radius surrounds ownpos on the map. The window shows once the
+  phone's position is known.
 
 The bottom row selects a sub-page, as the TSD's does:
 

@@ -71,6 +71,9 @@ class _MapPageState extends State<MapPage> {
   /// When [_here] was fixed.
   DateTime? _lastFix;
 
+  /// The radius, in meters, the phone is likely within of [_here].
+  double? _accuracyM;
+
   /// When tracking last began, before any fix since.
   DateTime? _trackingSince;
 
@@ -104,8 +107,8 @@ class _MapPageState extends State<MapPage> {
             _trouble = null;
             _check = FixCheck.idle;
             _trackingSince = DateTime.now();
-          case Fix(:final place):
-            _takeFix(place);
+          case final Fix fix:
+            _takeFix(fix);
           case Unavailable(:final trouble):
             _trouble = trouble;
             _check = FixCheck.idle;
@@ -126,12 +129,13 @@ class _MapPageState extends State<MapPage> {
     });
   }
 
-  /// [place] as the phone's position, fixed now. Call within setState.
-  void _takeFix(Place place) {
+  /// [fix] as the phone's position, fixed now. Call within setState.
+  void _takeFix(Fix fix) {
     _trouble = null;
     _check = FixCheck.idle;
-    _navigation = arrive(_navigation, _route, _waypoints, _here, place);
-    _here = place;
+    _navigation = arrive(_navigation, _route, _waypoints, _here, fix.place);
+    _here = fix.place;
+    _accuracyM = fix.accuracyM;
     _lastFix = DateTime.now();
   }
 
@@ -139,11 +143,11 @@ class _MapPageState extends State<MapPage> {
   /// the fix is lost if none comes.
   Future<void> _checkFix() async {
     setState(() => _check = FixCheck.checking);
-    final place = await phonePosition();
+    final fix = await phonePosition();
     if (!mounted || _check != FixCheck.checking) return;
     setState(() {
-      if (place != null) {
-        _takeFix(place);
+      if (fix != null) {
+        _takeFix(fix);
       } else {
         _check = FixCheck.failed;
       }
@@ -162,6 +166,9 @@ class _MapPageState extends State<MapPage> {
 
   /// The advisories to show now.
   List<Advisory> get _shownAdvisories => shownAdvisories(_advisories, _cleared);
+
+  /// Whether [_here] is current.
+  Freshness get _freshness => freshness(trouble: _trouble, check: _check);
 
   /// The advisories in force.
   Set<Advisory> get _advisories =>
@@ -229,9 +236,9 @@ class _MapPageState extends State<MapPage> {
   /// [_here].
   Future<Place?> _locate() async {
     if (_here case final here?) return here;
-    final position = await phonePosition();
-    if (position != null && mounted) setState(() => _takeFix(position));
-    return position;
+    final fix = await phonePosition();
+    if (fix != null && mounted) setState(() => _takeFix(fix));
+    return fix?.place;
   }
 
   /// Steps the mode by [action] and performs the effect it asks for.
@@ -281,7 +288,15 @@ class _MapPageState extends State<MapPage> {
               archivePath: path,
               brightness: _brightness,
               here: _here,
-              hereFreshness: freshness(trouble: _trouble, check: _check),
+              hereFreshness: _freshness,
+              accuracyM: switch ((_mode, _freshness)) {
+                (
+                  MapMode(presentPosition: PresentPosition.shown),
+                  Freshness.live,
+                ) =>
+                  _accuracyM,
+                _ => null,
+              },
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },
@@ -323,7 +338,15 @@ class _MapPageState extends State<MapPage> {
             },
             routeWindow: routeWindow(_mode, _route, _navigation),
             metersPerPixel: _metersPerPixel,
-            presentPosition: presentPositionLines(_mode, _here),
+            presentPosition: presentPositionLines(
+              _mode,
+              _here,
+              accuracyM: _accuracyM,
+              freshness: _freshness,
+              lastFix: _lastFix,
+              now: DateTime.now(),
+            ),
+            presentPositionFreshness: _freshness,
             advisories: [
               for (final advisory in _shownAdvisories) advisoryText(advisory),
             ],

@@ -25,4 +25,13 @@ void main() {
       closeTo(180, 1e-9),
     );
   });
+
+  test('a circle around a place keeps its radius all round, and closes', () {
+    const center = Place(lat: 68.0, lon: 24.1);
+    final ring = circleAround(center, 0.05);
+    for (final p in ring) {
+      expect(distanceKm(center, p), closeTo(0.05, 0.0005));
+    }
+    expect(ring.first, ring.last);
+  });
 }

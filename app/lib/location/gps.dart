@@ -26,9 +26,9 @@ Future<LocationTrouble?> _trouble({required bool ask}) async {
   };
 }
 
-/// The phone's position. Null when it may not be read or no fix arrives in
-/// time.
-Future<Place?> phonePosition() async {
+/// A fix of the phone's position. Null when it may not be read or no fix
+/// arrives in time.
+Future<Fix?> phonePosition() async {
   if (await _trouble(ask: true) != null) return null;
   try {
     final fix = await Geolocator.getCurrentPosition(
@@ -37,7 +37,7 @@ Future<Place?> phonePosition() async {
         timeLimit: _fixLimit,
       ),
     );
-    return Place(lat: fix.latitude, lon: fix.longitude);
+    return Fix.of(fix);
   } on TimeoutException {
     return null;
   } on LocationServiceDisabledException {
@@ -57,9 +57,18 @@ final class Tracking extends LocationEvent {
 
 /// A fix.
 final class Fix extends LocationEvent {
-  const Fix(this.place);
+  const Fix(this.place, {required this.accuracyM});
+
+  Fix.of(Position fix)
+    : this(
+        Place(lat: fix.latitude, lon: fix.longitude),
+        accuracyM: fix.accuracy,
+      );
 
   final Place place;
+
+  /// The radius, in meters, the true position is likely within.
+  final double accuracyM;
 }
 
 /// The position cannot be read, for [trouble].
@@ -99,7 +108,7 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
         ).listen(
           (fix) {
             if (!fixes.isClosed) {
-              fixes.add(Fix(Place(lat: fix.latitude, lon: fix.longitude)));
+              fixes.add(Fix.of(fix));
             }
           },
           onError: (Object _) {

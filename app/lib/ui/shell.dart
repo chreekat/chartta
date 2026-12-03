@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
 
+import '../advisories/advisories.dart';
 import '../geo/geo.dart';
 import '../map/brightness.dart';
 import '../map/grid.dart';
@@ -34,6 +35,7 @@ class Shell extends StatelessWidget {
     this.commandHeading,
     this.metersPerPixel,
     this.presentPosition,
+    this.presentPositionFreshness = Freshness.live,
     this.advisories = const [],
     this.onClearAdvisories,
     super.key,
@@ -65,6 +67,9 @@ class Shell extends StatelessWidget {
 
   /// The present position window's lines, while it shows.
   final List<String>? presentPosition;
+
+  /// Whether the present position is current; the window fades once not.
+  final Freshness presentPositionFreshness;
 
   /// The advisories to show, in the EUFD strip at the top.
   final List<String> advisories;
@@ -375,7 +380,14 @@ class Shell extends StatelessWidget {
                         child: Text(
                           lines.join('\n'),
                           style: labelText(
-                            ink: Theme.of(context).colorScheme.onSurface,
+                            ink: switch (presentPositionFreshness) {
+                              Freshness.live => Theme.of(
+                                context,
+                              ).colorScheme.onSurface,
+                              Freshness.stale => Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.5),
+                            },
                             paper: Theme.of(context).colorScheme.surface,
                           ),
                         ),

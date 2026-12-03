@@ -1,3 +1,4 @@
+import 'package:chartta/advisories/advisories.dart';
 import 'package:chartta/geo/geo.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/points/review.dart';
@@ -750,12 +751,66 @@ void presentPositionTests() {
     test('the present position window shows ownpos in the TSD\'s layout '
         'while PP is on and a fix is known, blank where data is not kept', () {
       const here = Place(lat: 68.17315, lon: 24.0921);
-      expect(presentPositionLines(shown, here), [
+      final now = DateTime.utc(2026, 12, 3, 12);
+      List<String>? lines(
+        Mode mode,
+        Place? here, {
+        double? accuracy,
+        Freshness freshness = Freshness.live,
+        DateTime? lastFix,
+      }) => presentPositionLines(
+        mode,
+        here,
+        accuracyM: accuracy,
+        freshness: freshness,
+        lastFix: lastFix,
+        now: now,
+      );
+      expect(lines(shown, here), [
         '                               ',
         'N68 10.39 E024 5.53            ',
       ]);
-      expect(presentPositionLines(shown, null), isNull);
-      expect(presentPositionLines(const MapMode(), here), isNull);
+      expect(lines(shown, null), isNull);
+      expect(lines(const MapMode(), here), isNull);
+    });
+
+    test('the present position window gives the fix\'s accuracy while it '
+        'is current, and its age once it is not', () {
+      const here = Place(lat: 68.17315, lon: 24.0921);
+      final now = DateTime.utc(2026, 12, 3, 12);
+      String first({
+        double? accuracy,
+        Freshness freshness = Freshness.live,
+        Duration? age,
+      }) => presentPositionLines(
+        shown,
+        here,
+        accuracyM: accuracy,
+        freshness: freshness,
+        lastFix: age == null ? null : now.subtract(age),
+        now: now,
+      )!.first;
+      expect(first(accuracy: 12.4), '${''.padLeft(27)}±12M');
+      expect(first(accuracy: 1234), '${''.padLeft(25)}±1.2KM');
+      expect(
+        first(
+          accuracy: 12,
+          freshness: Freshness.stale,
+          age: const Duration(seconds: 45),
+        ).trim(),
+        'LAST 45 S',
+      );
+      expect(
+        first(
+          freshness: Freshness.stale,
+          age: const Duration(minutes: 4),
+        ).trim(),
+        'LAST 4 MIN',
+      );
+      expect(
+        first(freshness: Freshness.stale, age: const Duration(hours: 2)).trim(),
+        'LAST 2 H',
+      );
     });
   });
 }

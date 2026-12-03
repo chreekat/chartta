@@ -4,6 +4,7 @@ library;
 
 import 'dart:math' show max;
 
+import '../advisories/advisories.dart';
 import '../geo/geo.dart';
 
 import '../points/review.dart';
@@ -679,17 +680,43 @@ const int _presentPositionWidth = 31;
 
 /// The present position window's two lines for the phone at [here], laid
 /// out in the TSD's columns, while [mode] has PP on; null otherwise or
-/// without a fix. Columns for data not kept yet stay blank.
-List<String>? presentPositionLines(Mode mode, Place? here) =>
-    switch ((mode, here)) {
-      (MapMode(presentPosition: PresentPosition.shown), final here?) => [
-        // Datum and MGRS.
-        ''.padRight(_presentPositionWidth),
-        // Latitude and longitude; altitude.
-        latLonText(here).padRight(_presentPositionWidth),
-      ],
-      _ => null,
-    };
+/// without a fix. While the position is [Freshness.live], it gives the
+/// fix's accuracy, [accuracyM], the radius in meters it is likely within;
+/// once stale, how long ago at [now] the [lastFix] was. Columns for data
+/// not kept yet stay blank.
+List<String>? presentPositionLines(
+  Mode mode,
+  Place? here, {
+  required double? accuracyM,
+  required Freshness freshness,
+  required DateTime? lastFix,
+  required DateTime now,
+}) => switch ((mode, here)) {
+  (MapMode(presentPosition: PresentPosition.shown), final here?) => [
+    // Datum and MGRS; the fix's accuracy, or its age.
+    switch ((freshness, accuracyM, lastFix)) {
+      (Freshness.live, final meters?, _) => _accuracyText(meters),
+      (Freshness.stale, _, final at?) => 'LAST ${_ageText(now.difference(at))}',
+      _ => '',
+    }.padLeft(_presentPositionWidth),
+    // Latitude and longitude; altitude.
+    latLonText(here).padRight(_presentPositionWidth),
+  ],
+  _ => null,
+};
+
+/// [meters] of accuracy, as ±, in meters or, from a kilometer, in tenths of
+/// one.
+String _accuracyText(double meters) => meters < 999.5
+    ? '±${meters.round()}M'
+    : '±${(meters / 1000).toStringAsFixed(1)}KM';
+
+/// [age] in its largest whole unit: seconds, minutes or hours.
+String _ageText(Duration age) => switch (age) {
+  Duration(inHours: final hours) when hours > 0 => '$hours H',
+  Duration(inMinutes: final minutes) when minutes > 0 => '$minutes MIN',
+  Duration(:final inSeconds) => '$inSeconds S',
+};
 
 /// What a tap on the map does.
 enum MapTap {

@@ -67,3 +67,18 @@ String _angle(double degrees, String positive, String negative, int digits) {
   final minutes = (hundredths % 6000 / 100).toStringAsFixed(2);
   return '${degrees < 0 ? negative : positive}$whole $minutes';
 }
+
+/// A closed ring of [points] places around [center], [km] from it, for
+/// drawing a circle of that radius on the map.
+List<Place> circleAround(Place center, double km, {int points = 48}) {
+  final kmPerLat = _earthRadiusKm * pi / 180;
+  final kmPerLon = kmPerLat * cos(_rad(center.lat));
+  final ring = [
+    for (var i = 0; i < points; i++)
+      Place(
+        lat: center.lat + km * cos(2 * pi * i / points) / kmPerLat,
+        lon: center.lon + km * sin(2 * pi * i / points) / kmPerLon,
+      ),
+  ];
+  return [...ring, ring.first];
+}

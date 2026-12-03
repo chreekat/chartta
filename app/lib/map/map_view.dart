@@ -30,6 +30,7 @@ class MapView extends StatefulWidget {
     required this.brightness,
     required this.here,
     required this.hereFreshness,
+    required this.accuracyM,
     required this.orientation,
     required this.waypoints,
     required this.route,
@@ -50,6 +51,10 @@ class MapView extends StatefulWidget {
 
   /// Whether [here] is current.
   final Freshness hereFreshness;
+
+  /// The radius, in meters, the phone is likely within of [here], drawn
+  /// as a ring around it; none when null.
+  final double? accuracyM;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
 
@@ -134,6 +139,22 @@ class _MapViewState extends State<MapView> {
       null => null,
     },
     layers: [
+      if ((widget.here, widget.accuracyM) case (final here?, final meters?))
+        PolygonLayer(
+          polygons: [
+            Feature(
+              geometry: Polygon.from([
+                [
+                  for (final p in circleAround(here, meters / 1000))
+                    p.geographic,
+                ],
+              ]),
+            ),
+          ],
+          color: const .literal(OwnshipSymbol.blue),
+          opacity: const .literal(0.15),
+          outlineColor: .literal(OwnshipSymbol.blue.withValues(alpha: 0.6)),
+        ),
       if (widget.route.length > 1)
         PolylineLayer(
           polylines: [
