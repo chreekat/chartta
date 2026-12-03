@@ -17,10 +17,12 @@ void main() {
 
 void routesTests() {
   group('the routes', () {
-    test('are ten, named A to J, all empty, the first current', () {
+    test('are twelve, named A to L, all empty, the first current', () {
       final routes = Routes();
-      expect(routeNames, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
-      expect(routes.sequences, List.filled(10, <int>[]));
+      expect(routeNames, [
+        'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', //
+      ]);
+      expect(routes.sequences, List.filled(12, <int>[]));
       expect(routes.current, 0);
       expect(routes.route, isEmpty);
       expect(routes.name, 'A');

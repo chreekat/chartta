@@ -178,12 +178,13 @@ class Shell extends StatelessWidget {
 
   /// The [edge] row of four key slots across the display's [width], each
   /// centered on its line, with [middle], if any, centered over the second
-  /// and third.
+  /// and third, and [leftMiddle] over the first and second.
   Widget _row(
     _RowEdge edge,
     List<SoftKeySpec?> keys, {
     required double width,
     Widget? middle,
+    Widget? leftMiddle,
   }) => Padding(
     padding: EdgeInsets.symmetric(horizontal: rowInset(width)),
     child: Stack(
@@ -204,7 +205,7 @@ class Shell extends StatelessWidget {
                       _RowEdge.top => Alignment.topCenter,
                       _RowEdge.bottom => Alignment.bottomCenter,
                     },
-                    anchor: _rowLabelAnchor(edge, slot),
+                    anchor: _rowLabelAnchor(mode, edge, slot),
                     margin: switch ((edge, key.opens)) {
                       // Room for the arrow a page key has, so every
                       // label's text sits at one height.
@@ -224,6 +225,14 @@ class Shell extends StatelessWidget {
           ],
         ),
         ?middle,
+        if (leftMiddle != null)
+          Positioned(
+            left: 0,
+            width: 2 * rowSlotWidth(width),
+            top: 0,
+            bottom: 0,
+            child: Align(alignment: Alignment.bottomCenter, child: leftMiddle),
+          ),
       ],
     ),
   );
@@ -236,14 +245,15 @@ class Shell extends StatelessWidget {
   static double rowInset(double width) =>
       (_columnsInset - 0.5) * rowSlotWidth(width);
 
-  /// Where the [edge] row's [slot] puts its label: centered on its
-  /// button's line, but in the bottom row the middle two beside theirs, on
-  /// the outer side, clear of the command heading between them: the TSD's
-  /// exception, kept on every page so no key moves.
-  static LabelAnchor _rowLabelAnchor(_RowEdge edge, int slot) =>
-      switch ((edge, slot)) {
-        (_RowEdge.bottom, 1) => LabelAnchor.endsAtCenter,
-        (_RowEdge.bottom, 2) => LabelAnchor.startsAtCenter,
+  /// Where the [edge] row's [slot] puts its label on [page]: centered on
+  /// its button's line, but in the bottom row the middle two beside
+  /// theirs, on the outer side, clear of the command heading between them:
+  /// the TSD's exception. B3 keeps it on every page so RTE never moves; B2
+  /// holds a key only on RTM, whose page indicator wants it centered.
+  static LabelAnchor _rowLabelAnchor(Mode page, _RowEdge edge, int slot) =>
+      switch ((page, edge, slot)) {
+        (MapMode(), _RowEdge.bottom, 1) => LabelAnchor.endsAtCenter,
+        (_, _RowEdge.bottom, 2) => LabelAnchor.startsAtCenter,
         _ => LabelAnchor.aligned,
       };
 
@@ -510,6 +520,12 @@ class Shell extends StatelessWidget {
                 _RowEdge.bottom,
                 keys.bottom,
                 width: constraints.maxWidth,
+                leftMiddle: switch (routeMenuPage(mode)) {
+                  (:final page, :final pages) => IgnorePointer(
+                    child: _PageIndicator(page: page, pages: pages),
+                  ),
+                  null => null,
+                },
                 middle: switch (mode is RouteMenuMode ? null : commandHeading) {
                   // Over B2 and B3, it takes the taps that land on it.
                   final heading? => GestureDetector(
@@ -1049,6 +1065,31 @@ class _RouteMenuBand extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The route menu's page indicator, `PAGE` over [page] of [pages], in
+/// text smaller than the labels, as on the TSD.
+class _PageIndicator extends StatelessWidget {
+  const _PageIndicator({required this.page, required this.pages});
+
+  final int page;
+  final int pages;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SoftKey.edgeMargin),
+      child: Text(
+        'PAGE\n$page/$pages',
+        textAlign: TextAlign.center,
+        style: labelText(
+          ink: scheme.onSurface,
+          paper: scheme.surface,
+        ).copyWith(fontSize: 11.5),
       ),
     );
   }

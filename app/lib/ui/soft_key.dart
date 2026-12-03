@@ -59,10 +59,32 @@ class SoftKey extends StatefulWidget {
 class _SoftKeyState extends State<SoftKey> {
   bool _pressed = false;
 
+  /// The label as text, in [ink] on [paper].
+  Text _text(Color ink, Color paper) => Text(
+    widget.label.toUpperCase(),
+    // A label of several lines has them against the edge.
+    textAlign: switch (widget.alignment.x) {
+      > 0 => TextAlign.right,
+      < 0 => TextAlign.left,
+      _ => TextAlign.center,
+    },
+    style: labelText(ink: ink, paper: paper).copyWith(
+      decoration: switch (widget.underline) {
+        Underline.none => null,
+        Underline.underlined => TextDecoration.underline,
+      },
+      decorationColor: ink,
+      decorationThickness: 2,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final boxed = widget.display == KeyDisplay.boxed;
+    final boxed = switch (widget.display) {
+      KeyDisplay.boxed || KeyDisplay.partial => true,
+      KeyDisplay.plain || KeyDisplay.inverse => false,
+    };
     final inverse = _pressed || widget.display == KeyDisplay.inverse;
     final (ink, paper) = switch ((inverse, widget.display)) {
       (true, _) => (scheme.surface, scheme.onSurface),
@@ -72,23 +94,19 @@ class _SoftKeyState extends State<SoftKey> {
       ),
       (false, _) => (scheme.onSurface, scheme.surface),
     };
-    final label = Text(
-      widget.label.toUpperCase(),
-      // A label of several lines has them against the edge.
-      textAlign: switch (widget.alignment.x) {
-        > 0 => TextAlign.right,
-        < 0 => TextAlign.left,
-        _ => TextAlign.center,
-      },
-      style: labelText(ink: ink, paper: paper).copyWith(
-        decoration: switch (widget.underline) {
-          Underline.none => null,
-          Underline.underlined => TextDecoration.underline,
-        },
-        decorationColor: ink,
-        decorationThickness: 2,
+    final label = switch (widget.label) {
+      pagingBack => PagingArrow(
+        direction: AxisDirection.left,
+        ink: ink,
+        paper: paper,
       ),
-    );
+      pagingForward => PagingArrow(
+        direction: AxisDirection.right,
+        ink: ink,
+        paper: paper,
+      ),
+      _ => _text(ink, paper),
+    };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
@@ -231,6 +249,78 @@ class _ChevronPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChevronPainter old) => old.ink != ink;
+}
+
+/// A paging key's label, drawn as the MPD's hollow arrow; see
+/// [PagingArrow].
+const pagingBack = '⇦', pagingForward = '⇨';
+
+/// The MPD's paging arrow: a hollow arrow pointing [direction], about as
+/// tall as a label's capitals, its outline in [ink] around [paper].
+class PagingArrow extends StatelessWidget {
+  const PagingArrow({
+    required this.direction,
+    required this.ink,
+    required this.paper,
+    super.key,
+  });
+
+  final AxisDirection direction;
+  final Color ink;
+  final Color paper;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(26, 14),
+    painter: _PagingArrowPainter(direction: direction, ink: ink, paper: paper),
+  );
+}
+
+class _PagingArrowPainter extends CustomPainter {
+  _PagingArrowPainter({
+    required this.direction,
+    required this.ink,
+    required this.paper,
+  });
+
+  final AxisDirection direction;
+  final Color ink;
+  final Color paper;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (w, h) = (size.width, size.height);
+    final neck = w - h * 0.75;
+    // Pointing right; mirrored to point left.
+    final path = Path()
+      ..moveTo(0, h * 0.3)
+      ..lineTo(neck, h * 0.3)
+      ..lineTo(neck, 0)
+      ..lineTo(w, h / 2)
+      ..lineTo(neck, h)
+      ..lineTo(neck, h * 0.7)
+      ..lineTo(0, h * 0.7)
+      ..close();
+    if (direction == AxisDirection.left) {
+      canvas
+        ..translate(w, 0)
+        ..scale(-1, 1);
+    }
+    canvas
+      ..drawPath(path, Paint()..color = paper)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = ink
+          ..strokeWidth = 1.5
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.miter,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_PagingArrowPainter old) =>
+      old.direction != direction || old.ink != ink || old.paper != paper;
 }
 
 /// The right-facing arrow above a sub-page key's label, as wide as the

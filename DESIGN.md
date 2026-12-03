@@ -27,7 +27,7 @@ Chartta borrows from it:
    right-facing arrow above its label, exactly as wide as the label: a
    thin shaft with a small head. Its box, while the sub-page is
    open, encloses arrow and label. While a page of its own is open over
-   that sub-page, the key is drawn at partial intensity.
+   that sub-page, the key stays boxed, drawn at partial intensity.
 
 ## Screen layout (phone, portrait)
 
@@ -145,7 +145,7 @@ ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page. The review sits above the map, not on it: its box fits
 its text, centered, with rounded corners.
 
-There are ten routes, `A` to `J`, each waypoints in the order they are
+There are twelve routes, `A` to `L`, each waypoints in the order they are
 to be walked; one at a time is current, `A` at first. The current route
 is the one navigation follows and the RTE sub-page edits, drawn on the
 map as a straight green line from each point to the next, on every
@@ -219,15 +219,23 @@ on a waypoint reviews it, as on the POINT sub-page.
 
 `RTM` opens the route menu, a page of its own: the map gives way to the
 display's background, and comes back as it was. Pressing `RTM` again, or
-`RTE`, returns to the RTE sub-page. The bottom row keeps `RTE` at B3, at
-partial intensity, and `RTM` boxed at B4; no other key of the map shows.
+`RTE`, returns to the RTE sub-page. The bottom row keeps `RTE` at B3,
+boxed at partial intensity, and `RTM` boxed at B4; no other key of the
+map shows.
 
 The top row's keys, T1 to T4, are four routes' names at a time; the
 current route has `CURRENT` under its name in smaller text, and its name
 is boxed unless DELETE has chosen another. Below each name, in a tall
 rounded box in that slot's column, are the idents of the route's first
 six points in order. A swipe across the routes scrolls them a slot per
-slot's width swiped, left toward `J`, no further than the ends.
+slot's width swiped, left toward `L`, no further than the ends.
+
+The routes come in pages of four, starting at `A`, `E` and `I`. The
+MPD's paging arrows, hollow, sit at B1 (back) and B2 (forward), with
+`PAGE` over the page and the count (`1/3`) between them in smaller
+text: the page that starts at or before the first route shown. An arrow
+goes to the previous or next page's start from wherever a swipe left
+the routes, and does nothing past the first or last page.
 
 - `NEW` and `DELETE`, a selection menu titled `RTE` over L4 and L5,
   attached to the left edge, one of them boxed, `NEW` at first: what a

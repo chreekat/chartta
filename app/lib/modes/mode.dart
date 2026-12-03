@@ -2,7 +2,7 @@
 /// which soft keys that mode shows, and what a key press does. Pure Dart.
 library;
 
-import 'dart:math' show max;
+import 'dart:math' as math;
 
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
@@ -380,6 +380,12 @@ enum Action {
 
   /// A swipe right across the route menu: toward the first route.
   scrollRoutesBack,
+
+  /// The route menu's forward arrow: to the next page.
+  pageRoutesForward,
+
+  /// The route menu's back arrow: to the previous page.
+  pageRoutesBack,
   openZoomMenu,
   openBrightnessMenu,
 
@@ -406,8 +412,8 @@ enum KeyDisplay {
   /// The key's action is running.
   inverse,
 
-  /// At partial intensity: the page the key opens has a page of its own
-  /// open over it.
+  /// Boxed at partial intensity: the page the key opens has a page of its
+  /// own open over it.
   partial,
 }
 
@@ -645,8 +651,18 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       ),
     ],
     bottom: [
-      null,
-      null,
+      (
+        label: '⇦', // See PagingArrow.
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.pageRoutesBack,
+      ),
+      (
+        label: '⇨', // See PagingArrow.
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.pageRoutesForward,
+      ),
       (
         label: 'RTE',
         opens: Opens.subPage,
@@ -731,6 +747,24 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     null,
   ),
   (final RouteMenuMode menu, Action.abortRouteDelete) => (menu._renewed, null),
+  (final RouteMenuMode menu, Action.pageRoutesForward) => (
+    menu.copyWith(
+      scroll: math.min(
+        (menu.scroll ~/ routeMenuColumns + 1) * routeMenuColumns,
+        routeNames.length - routeMenuColumns,
+      ),
+    ),
+    null,
+  ),
+  (final RouteMenuMode menu, Action.pageRoutesBack) => (
+    menu.copyWith(
+      scroll: math.max(
+        0,
+        ((menu.scroll - 1) ~/ routeMenuColumns) * routeMenuColumns,
+      ),
+    ),
+    null,
+  ),
   (final RouteMenuMode menu, Action.selectDeleteRoute) => (
     menu.copyWith(select: RouteSelect.delete),
     null,
@@ -1173,7 +1207,7 @@ int _entries(RouteSubPage page, List<int> route) =>
     route.length + (page.format == RouteFormat.add ? 1 : 0);
 
 int _maxScroll(RouteSubPage page, List<int> route) =>
-    max(0, _entries(page, route) - _windowSlots);
+    math.max(0, _entries(page, route) - _windowSlots);
 
 /// [adding] scrolled to show its END if [page] showed the route's last
 /// point.
@@ -1344,6 +1378,17 @@ Mode _unformatted(Mode mode) => switch (mode) {
 
 /// How many routes the route menu shows at a time.
 const routeMenuColumns = 4;
+
+/// The route menu's page, counted from 1, that starts at or before the
+/// first route it shows, and how many pages there are; null off the route
+/// menu.
+({int page, int pages})? routeMenuPage(Mode mode) => switch (mode) {
+  RouteMenuMode(:final scroll) => (
+    page: scroll ~/ routeMenuColumns + 1,
+    pages: (routeNames.length / routeMenuColumns).ceil(),
+  ),
+  MapMode() => null,
+};
 
 /// How many of a route's points the route menu lists.
 const _menuPoints = 6;

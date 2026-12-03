@@ -975,9 +975,23 @@ void routeMenuTests() {
       expect(step(rte, Action.toggleRouteMenu), (rtm, null));
     });
 
-    test('its keys: RTE at partial intensity, RTM boxed, REVERSE ROUTE at '
-        'R5, no others', () {
+    test('its keys: the page arrows at B1 and B2, RTE boxed at partial '
+        'intensity, RTM boxed, REVERSE ROUTE at R5, no others', () {
       final keys = softKeys(rtm);
+      expect(keys.bottom.take(2), [
+        (
+          label: '⇦',
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.pageRoutesBack,
+        ),
+        (
+          label: '⇨',
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.pageRoutesForward,
+        ),
+      ]);
       expect(keys.bottom[2], (
         label: 'RTE',
         opens: Opens.subPage,
@@ -1017,7 +1031,7 @@ void routeMenuTests() {
     });
 
     test('lists four routes at a time, the current boxed, each with its first '
-        'six points; swipes scroll through all ten, no further', () {
+        'six points; swipes scroll through all twelve, no further', () {
       final routes = Routes()
           .withSequence(1, [1, 2, 3, 4, 5, 6, 7])
           .withCurrent(1);
@@ -1028,12 +1042,38 @@ void routeMenuTests() {
       expect(columns[1].points, ['W01', 'W02', 'W03', 'W04', 'W05', 'W06']);
       expect(columns[0].display, KeyDisplay.plain);
       var mode = rtm as Mode;
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 10; i++) {
         mode = step(mode, Action.scrollRoutesForward).$1;
       }
-      expect(routeMenu(mode, routes)!.map((c) => c.name), ['G', 'H', 'I', 'J']);
+      expect(routeMenu(mode, routes)!.map((c) => c.name), ['I', 'J', 'K', 'L']);
       expect(step(rtm, Action.scrollRoutesBack).$1, rtm);
       expect(routeMenu(rte, routes), isNull);
+    });
+
+    test('the page arrows go to the next or previous page start, A, E or I, '
+        'from wherever a swipe left it, and stop at the ends; PAGE counts '
+        'the page started at or before the first route shown', () {
+      List<String> names(Mode mode) => [
+        for (final c in routeMenu(mode, Routes())!) c.name,
+      ];
+      Mode press(Mode mode, Action action) => step(mode, action).$1;
+      expect(routeMenuPage(rtm), (page: 1, pages: 3));
+      final second = press(rtm, Action.pageRoutesForward);
+      expect(names(second), ['E', 'F', 'G', 'H']);
+      expect(routeMenuPage(second), (page: 2, pages: 3));
+      final swiped = press(rtm, Action.scrollRoutesForward);
+      expect(routeMenuPage(swiped), (page: 1, pages: 3));
+      expect(names(press(swiped, Action.pageRoutesForward)), [
+        'E',
+        'F',
+        'G',
+        'H',
+      ]);
+      expect(names(press(swiped, Action.pageRoutesBack)), ['A', 'B', 'C', 'D']);
+      final last = press(second, Action.pageRoutesForward);
+      expect(names(last), ['I', 'J', 'K', 'L']);
+      expect(press(last, Action.pageRoutesForward), last);
+      expect(press(rtm, Action.pageRoutesBack), rtm);
     });
 
     test('in NEW, a press on a route makes it current, navigation starting '

@@ -3,7 +3,9 @@
 library;
 
 /// The routes' names, in the order the route menu lists them.
-const routeNames = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+const routeNames = [
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', //
+];
 
 /// Every route, as its [sequences] by its place in [routeNames], and the
 /// one navigation follows, [current].
