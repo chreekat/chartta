@@ -275,4 +275,20 @@ void main() {
     await tester.tap(find.widgetWithText(SoftKey, 'CLR'));
     expect(cleared, 1);
   });
+
+  testWidgets('a tap on the command heading presses no key', (tester) async {
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+          commandHeading: 123,
+        ),
+      ),
+    );
+    await tester.tap(find.text('123'));
+    expect(keys, isEmpty);
+  });
 }

@@ -354,8 +354,12 @@ class Shell extends StatelessWidget {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: IgnorePointer(
-                  child: Center(
+                // The heading's box takes taps on it, sparing the keys
+                // beside it; the rest of the row passes them on.
+                child: Center(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
                     child: _Readout(headingText(heading), fontSize: 16),
                   ),
                 ),

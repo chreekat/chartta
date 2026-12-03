@@ -135,7 +135,8 @@ comes next, and if it leaves the route, the one after it does. In the middle
 of the bottom row, between B2 and B3, the command heading shows the
 magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
-known.
+known. A tap on its box presses nothing, though the box overlaps B3's
+cell.
 
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled `A`, attached to the right edge, listing the
