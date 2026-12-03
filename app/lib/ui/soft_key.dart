@@ -6,9 +6,9 @@ import 'label_text.dart';
 
 /// A TSD-style soft key: an uppercase fixed-width label at the screen edge
 /// on a backdrop exactly the size of its glyphs, drawn as [display] says:
-/// boxed with a hair of margin, or in inverse video. A key under the finger
-/// is inverse too. The hit area is the whole cell.
-class SoftKey extends StatefulWidget {
+/// boxed with a hair of margin, or in inverse video. The hit area is the
+/// whole cell.
+class SoftKey extends StatelessWidget {
   const SoftKey({
     required this.label,
     required this.display,
@@ -52,24 +52,17 @@ class SoftKey extends StatefulWidget {
   /// The space between the key's box and the screen edge.
   static const double edgeMargin = 8;
 
-  @override
-  State<SoftKey> createState() => _SoftKeyState();
-}
-
-class _SoftKeyState extends State<SoftKey> {
-  bool _pressed = false;
-
   /// The label as text, in [ink] on [paper].
   Text _text(Color ink, Color paper) => Text(
-    widget.label.toUpperCase(),
+    label.toUpperCase(),
     // A label of several lines has them against the edge.
-    textAlign: switch (widget.alignment.x) {
+    textAlign: switch (alignment.x) {
       > 0 => TextAlign.right,
       < 0 => TextAlign.left,
       _ => TextAlign.center,
     },
     style: labelText(ink: ink, paper: paper).copyWith(
-      decoration: switch (widget.underline) {
+      decoration: switch (underline) {
         Underline.none => null,
         Underline.underlined => TextDecoration.underline,
       },
@@ -81,12 +74,12 @@ class _SoftKeyState extends State<SoftKey> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final boxed = switch (widget.display) {
+    final boxed = switch (display) {
       KeyDisplay.boxed || KeyDisplay.partial => true,
       KeyDisplay.plain || KeyDisplay.inverse => false,
     };
-    final inverse = _pressed || widget.display == KeyDisplay.inverse;
-    final (ink, paper) = switch ((inverse, widget.display)) {
+    final inverse = display == KeyDisplay.inverse;
+    final (ink, paper) = switch ((inverse, display)) {
       (true, _) => (scheme.surface, scheme.onSurface),
       (false, KeyDisplay.partial) => (
         scheme.onSurface.withValues(alpha: 0.6),
@@ -94,7 +87,7 @@ class _SoftKeyState extends State<SoftKey> {
       ),
       (false, _) => (scheme.onSurface, scheme.surface),
     };
-    final label = switch (widget.label) {
+    final face = switch (label) {
       pagingBack => PagingArrow(
         direction: AxisDirection.left,
         ink: ink,
@@ -109,28 +102,25 @@ class _SoftKeyState extends State<SoftKey> {
     };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onPressed,
+      onTap: onPressed,
       child: Container(
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
-        padding: widget.margin,
-        alignment: widget.alignment,
+        padding: margin,
+        alignment: alignment,
         // Painted past the cell's edge if it must; the cell keeps the touch.
         // A label runs past its cell rather than breaking.
         child: OverflowBox(
           fit: OverflowBoxFit.deferToChild,
           maxWidth: double.infinity,
-          alignment: widget.alignment,
+          alignment: alignment,
           child: FractionalTranslation(
-            translation: switch (widget.anchor) {
+            translation: switch (anchor) {
               LabelAnchor.aligned => Offset.zero,
               LabelAnchor.endsAtCenter => const Offset(-0.5, 0),
               LabelAnchor.startsAtCenter => const Offset(0.5, 0),
             },
             child: Container(
-              padding: switch (widget.opens) {
+              padding: switch (opens) {
                 Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
                 Opens.subPage => EdgeInsets.zero,
               },
@@ -143,15 +133,15 @@ class _SoftKeyState extends State<SoftKey> {
                   width: SoftKey.boxWidth,
                 ),
               ),
-              child: switch (widget.opens) {
-                Opens.nothing => switch (widget.marker) {
-                  KeyMarker.none => label,
+              child: switch (opens) {
+                Opens.nothing => switch (marker) {
+                  KeyMarker.none => face,
                   KeyMarker.press => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _PressChevron(ink: ink),
                       const SizedBox(width: SoftKey.boxMargin),
-                      label,
+                      face,
                     ],
                   ),
                 },
@@ -178,7 +168,7 @@ class _SoftKeyState extends State<SoftKey> {
                           SoftKey.boxMargin,
                           SoftKey.boxMargin,
                         ),
-                        child: label,
+                        child: face,
                       ),
                     ],
                   ),

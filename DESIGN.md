@@ -21,7 +21,7 @@ Chartta borrows from it:
    draws a box around its label while the option is on.
 3. **Inverse video means in progress.** A momentary key, one that
    commands an action, draws its label in inverse video for as long as
-   the action runs. A key under the finger is inverse too.
+   the action runs.
 4. **Fixed positions.** A key never moves.
 5. **An arrow means a sub-page.** A key that opens a sub-page carries a
    right-facing arrow above its label, exactly as wide as the label: a
