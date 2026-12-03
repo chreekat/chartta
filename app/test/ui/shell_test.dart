@@ -60,8 +60,8 @@ void main() {
     );
   });
 
-  testWidgets('the bottom row ends at the bottom, where the right column '
-      'begins', (tester) async {
+  testWidgets('the bottom row ends at the bottom, as far in from the right '
+      'as it starts from the left', (tester) async {
     await tester.pumpWidget(
       host(
         Shell(
@@ -74,10 +74,10 @@ void main() {
     final screen = tester.getRect(find.byType(Shell));
     const mode = MapMode();
     final b4 = tester.getRect(slot(mode, (k) => k.bottom, 3));
-    expect(
-      b4.bottomRight,
-      screen.bottomRight - const Offset(Shell.keyWidth, 0),
-    );
+    final b3 = tester.getRect(slot(mode, (k) => k.bottom, 2));
+    final b1Left = b3.left - 2 * b3.width;
+    expect(b4.bottom, screen.bottom);
+    expect(screen.right - b4.right, closeTo(b1Left - screen.left, 1e-9));
     final lowest = softKeys(mode).right.lastIndexWhere((k) => k != null);
     expect(
       tester.getRect(slot(mode, (k) => k.right, lowest)).bottom,
@@ -170,8 +170,8 @@ void main() {
     await tester.pumpWidget(shell(const PointDelete()));
     final yes = tester.getRect(find.widgetWithText(SoftKey, 'YES'));
     final no = tester.getRect(find.widgetWithText(SoftKey, 'NO'));
-    expect(no.top, l4.top);
-    expect(yes.bottom, no.top);
+    expect(no.top, closeTo(l4.top, 1e-9));
+    expect(yes.bottom, closeTo(no.top, 1e-9));
     expect(find.widgetWithText(SoftKey, 'DEL'), findsNothing);
     await tester.tap(find.text('YES'));
     expect(confirmed, 1);
@@ -199,11 +199,11 @@ void main() {
     );
     final w01 = tester.getRect(find.widgetWithText(SoftKey, 'W01'));
     final w02 = tester.getRect(find.widgetWithText(SoftKey, 'W02'));
-    expect(w02.bottom, w01.top);
+    expect(w02.bottom, closeTo(w01.top, 1e-9));
     final screen = tester.getRect(find.byType(Shell));
     expect(
       w01.bottom,
-      screen.bottom - SoftKey.minHeight - Shell.columnGap - SoftKey.minHeight,
+      closeTo(screen.bottom - Shell.columnBottom - SoftKey.minHeight, 1e-9),
     );
     await tester.tap(find.text('W02'));
     expect(pressed, [1]);
@@ -259,7 +259,7 @@ void main() {
     const mode = MapMode();
     final t3 = tester.getRect(slot(mode, (k) => k.top, 2));
     final r1 = tester.getRect(slot(mode, (k) => k.right, 0));
-    expect(t3.bottom, lessThanOrEqualTo(r1.top));
+    expect(t3.bottom, lessThanOrEqualTo(r1.top + 1e-9));
     expect(r1.top - t3.bottom, lessThan(SoftKey.minHeight));
     await tester.tap(slot(mode, (k) => k.top, 2));
     expect(keys, [softKeys(mode).top[2]!.action]);
@@ -308,9 +308,8 @@ void main() {
   });
 
   testWidgets('the top and bottom rows are four equal slots, touching, '
-      'between the side columns, with or without the command heading', (
-    tester,
-  ) async {
+      'their lines as far apart as the MPD\'s, with or without the command '
+      'heading', (tester) async {
     for (final heading in [null, 123.0]) {
       await tester.pumpWidget(
         host(
@@ -323,14 +322,15 @@ void main() {
         ),
       );
       final screen = tester.getRect(find.byType(Shell));
-      final width = (screen.width - 2 * Shell.keyWidth) / 4;
+      // Four lines, with 1.4 of their pitches beside the first and last.
+      final width = screen.width / (2 * 1.4 + 3);
       for (final row in <List<SoftKeySpec?> Function(SoftKeyLayout)>[
         (k) => k.top,
         (k) => k.bottom,
       ]) {
         final third = tester.getRect(slot(const MapMode(), row, 2));
-        expect(third.left, screen.center.dx);
-        expect(third.width, width);
+        expect(third.left, closeTo(screen.center.dx, 1e-9));
+        expect(third.width, closeTo(width, 1e-9));
       }
     }
   });

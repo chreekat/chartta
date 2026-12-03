@@ -17,6 +17,7 @@ class SoftKey extends StatefulWidget {
     this.underline = Underline.none,
     this.marker = KeyMarker.none,
     this.margin = const EdgeInsets.all(SoftKey.edgeMargin),
+    this.anchor = LabelAnchor.aligned,
     super.key,
   });
 
@@ -33,6 +34,9 @@ class SoftKey extends StatefulWidget {
 
   /// The space between the label's box and the cell's edges.
   final EdgeInsets margin;
+
+  /// Where the label sits against the cell's center, its button's line.
+  final LabelAnchor anchor;
   final VoidCallback onPressed;
 
   /// The minimum height a gloved thumb can hit without looking (DESIGN.md).
@@ -94,65 +98,85 @@ class _SoftKeyState extends State<SoftKey> {
         constraints: const BoxConstraints(minHeight: SoftKey.minHeight),
         padding: widget.margin,
         alignment: widget.alignment,
-        child: Container(
-          padding: switch (widget.opens) {
-            Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
-            Opens.subPage => EdgeInsets.zero,
+        // Painted past the cell's edge if it must; the cell keeps the touch.
+        child: FractionalTranslation(
+          translation: switch (widget.anchor) {
+            LabelAnchor.aligned => Offset.zero,
+            LabelAnchor.endsAtCenter => const Offset(-0.5, 0),
+            LabelAnchor.startsAtCenter => const Offset(0.5, 0),
           },
-          decoration: BoxDecoration(
-            // A box leaves the map showing around the label's own backdrop.
-            color: inverse ? paper : Colors.transparent,
-            // Present but invisible when unboxed, so a box never moves the label.
-            border: Border.all(
-              color: boxed ? ink : Colors.transparent,
-              width: SoftKey.boxWidth,
+          child: Container(
+            padding: switch (widget.opens) {
+              Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
+              Opens.subPage => EdgeInsets.zero,
+            },
+            decoration: BoxDecoration(
+              // A box leaves the map showing around the label's own backdrop.
+              color: inverse ? paper : Colors.transparent,
+              // Present but invisible when unboxed, so a box never moves the label.
+              border: Border.all(
+                color: boxed ? ink : Colors.transparent,
+                width: SoftKey.boxWidth,
+              ),
             ),
-          ),
-          child: switch (widget.opens) {
-            Opens.nothing => switch (widget.marker) {
-              KeyMarker.none => label,
-              KeyMarker.press => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _PressChevron(ink: ink),
-                  const SizedBox(width: SoftKey.boxMargin),
-                  label,
-                ],
+            child: switch (widget.opens) {
+              Opens.nothing => switch (widget.marker) {
+                KeyMarker.none => label,
+                KeyMarker.press => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PressChevron(ink: ink),
+                    const SizedBox(width: SoftKey.boxMargin),
+                    label,
+                  ],
+                ),
+              },
+              Opens.subPage => IntrinsicWidth(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        SoftKey.boxMargin,
+                        SoftKey.boxMargin,
+                        SoftKey.boxMargin,
+                        0,
+                      ),
+                      child: PageArrow(ink: ink),
+                    ),
+                    // The map shows between arrow and label.
+                    const SizedBox(height: SoftKey.boxMargin),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        SoftKey.boxMargin,
+                        0,
+                        SoftKey.boxMargin,
+                        SoftKey.boxMargin,
+                      ),
+                      child: label,
+                    ),
+                  ],
+                ),
               ),
             },
-            Opens.subPage => IntrinsicWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SoftKey.boxMargin,
-                      SoftKey.boxMargin,
-                      SoftKey.boxMargin,
-                      0,
-                    ),
-                    child: PageArrow(ink: ink),
-                  ),
-                  // The map shows between arrow and label.
-                  const SizedBox(height: SoftKey.boxMargin),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SoftKey.boxMargin,
-                      0,
-                      SoftKey.boxMargin,
-                      SoftKey.boxMargin,
-                    ),
-                    child: label,
-                  ),
-                ],
-              ),
-            ),
-          },
+          ),
         ),
       ),
     );
   }
+}
+
+/// Where a key's label sits against its cell's center.
+enum LabelAnchor {
+  /// Where the key's alignment puts it.
+  aligned,
+
+  /// Left of the center, its right edge on it.
+  endsAtCenter,
+
+  /// Right of the center, its left edge on it.
+  startsAtCenter,
 }
 
 /// A mark beside a key's label.

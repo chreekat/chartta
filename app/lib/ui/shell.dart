@@ -100,8 +100,16 @@ class Shell extends StatelessWidget {
   /// The number of key slots in each side column.
   static const int columnSlots = 6;
 
-  /// The space between a side column's last slot and the bottom row.
-  static const double columnGap = 32;
+  /// The key lattice, after the MPD's (measured on the manual's p.185):
+  /// the side columns' lines a key's height apart, with this many of those
+  /// pitches below the last, room for the bottom row and its windows.
+  static const double _rowsBelow = 1.89;
+
+  /// The rows' lines, as many pitches in from each side as on the MPD.
+  static const double _columnsInset = 1.4;
+
+  /// The bottom of the side columns' last slot above the display's bottom.
+  static const double columnBottom = (_rowsBelow - 0.5) * SoftKey.minHeight;
 
   /// The height of a row's label baseline above the row's bottom: the
   /// key's margins and box, and the label's descent.
@@ -111,7 +119,7 @@ class Shell extends StatelessWidget {
   /// The top row's height above the display's bottom: just above L1 and
   /// R1.
   static const double _topRowBottom =
-      SoftKey.minHeight + columnGap + columnSlots * SoftKey.minHeight;
+      columnBottom + columnSlots * SoftKey.minHeight;
 
   /// How far the waypoint status window drops behind PP's place: its gap,
   /// and its lower border and margin.
@@ -151,24 +159,21 @@ class Shell extends StatelessWidget {
   }) => Positioned(
     left: edge == _Edge.left ? 0 : null,
     right: edge == _Edge.right ? 0 : null,
-    bottom:
-        SoftKey.minHeight +
-        columnGap +
-        (columnSlots - first - count) * SoftKey.minHeight,
+    bottom: columnBottom + (columnSlots - first - count) * SoftKey.minHeight,
     width: keyWidth,
     height: count * SoftKey.minHeight,
     child: child,
   );
 
-  /// A row of four key slots across the display's [width], between the
-  /// side columns, with [middle], if any, centered over its second and
+  /// A row of four key slots across the display's [width], each centered
+  /// on its line, with [middle], if any, centered over the second and
   /// third.
   Widget _row(
     List<SoftKeySpec?> keys, {
     required double width,
     Widget? middle,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: keyWidth),
+    padding: EdgeInsets.symmetric(horizontal: rowInset(width)),
     child: Stack(
       alignment: Alignment.bottomCenter,
       children: [
@@ -182,7 +187,8 @@ class Shell extends StatelessWidget {
                     label: key.label,
                     opens: key.opens,
                     display: key.display,
-                    alignment: rowLabelAlignment(mode, slot),
+                    alignment: Alignment.bottomCenter,
+                    anchor: rowLabelAnchor(mode, slot),
                     margin: rowKeyMargin,
                     onPressed: () => onKey(key.action),
                   ),
@@ -196,18 +202,23 @@ class Shell extends StatelessWidget {
     ),
   );
 
-  /// The width of each of a row's four slots, across the display's
-  /// [width] between the side columns.
-  static double rowSlotWidth(double width) => (width - 2 * keyWidth) / 4;
+  /// The width of each of a row's four slots across the display's
+  /// [width]: the pitch of their lines.
+  static double rowSlotWidth(double width) => width / (2 * _columnsInset + 3);
 
-  /// Where a row's [slot] puts its label on [page]: centered, but on the
-  /// map, the middle two against their outer edges, clear of the command
-  /// heading between them, the TSD's exception.
-  static Alignment rowLabelAlignment(Mode page, int slot) =>
+  /// The space before a row's first slot and after its last.
+  static double rowInset(double width) =>
+      (_columnsInset - 0.5) * rowSlotWidth(width);
+
+  /// Where a row's [slot] puts its label on [page]: centered on its
+  /// button's line, but on the map, the middle two beside theirs, on the
+  /// outer side, clear of the command heading between them: the TSD's
+  /// exception.
+  static LabelAnchor rowLabelAnchor(Mode page, int slot) =>
       switch ((page, slot)) {
-        (MapMode(), 1) => Alignment.bottomLeft,
-        (MapMode(), 2) => Alignment.bottomRight,
-        _ => Alignment.bottomCenter,
+        (MapMode(), 1) => LabelAnchor.endsAtCenter,
+        (MapMode(), 2) => LabelAnchor.startsAtCenter,
+        _ => LabelAnchor.aligned,
       };
 
   /// A row key's margins: slim at the sides, for `POINT` to fit its slot.
@@ -292,8 +303,8 @@ class Shell extends StatelessWidget {
             if (routeMenu case final columns?)
               // The routes' names are the top row's keys, T1 to T4.
               Positioned(
-                left: keyWidth,
-                right: keyWidth,
+                left: rowInset(constraints.maxWidth),
+                right: rowInset(constraints.maxWidth),
                 top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
                 child: _RouteMenuBand(
                   columns: columns,
@@ -861,7 +872,7 @@ class _RouteMenuBand extends StatelessWidget {
   /// The height of a route's box of points: six lines, its margins and
   /// its border.
   static const double _pointsHeight =
-      6 * 16.5 + 2 * SoftKey.edgeMargin + 2 * SoftKey.boxWidth;
+      6 * 18 + 2 * SoftKey.edgeMargin + 2 * SoftKey.boxWidth;
 
   @override
   Widget build(BuildContext context) {

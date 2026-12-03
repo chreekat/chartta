@@ -37,12 +37,17 @@ above a row of four slots across the bottom, B1 to B4, bare text with no
 strip behind them, as on the TSD. The TSD's top row, T1 to T4, sits just
 above L1 and R1 rather than at the top of the display, in reach of a
 thumb on a phone held in one hand. Like the MPD's buttons, every slot
-sits in the same place on every page: the side columns as wide as their
-widest label, and each row four equal slots side by side between them.
-Each label is centered in its slot, except on the map page, where the
-second and third of each row sit against their outer edges, clear of
-the command heading centered between them in the bottom row, as on the
-TSD; the heading takes the taps that land on it. A key
+sits in the same place on every page, on a lattice of lines after the
+MPD's: the side columns' six a key's height apart, with a pitch and a
+half below the last for the bottom row; the rows' four spread across the
+display's width, as many pitches in from each side as on the MPD, so
+their pitch follows the phone's width. Each slot is a pitch wide and
+centered on its line, and a label sits on its line at its edge, running
+past its slot if it must: overlap is fine where nothing on the page
+competes. On the map page, the second and third labels of each row sit
+beside their lines on the outer side, clear of the command heading
+centered between them in the bottom row, as on the TSD; the heading
+takes the taps that land on it. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 Advisories show as the EUFD's do, in a black strip across the top of
