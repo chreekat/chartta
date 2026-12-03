@@ -12,9 +12,8 @@ cd "$(dirname "$0")"
 app_id=net.chreekat.chartta
 pid_file=$(mktemp -u)
 stamp=$(mktemp)
-# The running app's process id and VM service URL, auth code included, for
-# reattaching; see its use in the loop below.
-service_file=.dart_tool/run-hot-service
+# Where the debug build notes its VM service address; see lib/dev/service_note.dart.
+service_note=/sdcard/Android/data/$app_id/files/vm-service
 # flutter reloads on SIGUSR1 (restart on SIGUSR2); the pid file only exists while it listens.
 watchexec --quiet --postpone --watch lib --exts dart -- \
   "kill -USR1 \"\$(cat '$pid_file' 2>/dev/null)\" 2>/dev/null || true" &
@@ -35,22 +34,13 @@ await_device() {
   export ANDROID_SERIAL=$serial
 }
 
-# Passes flutter's output through. Once flutter is ready: touches the edits
-# saved while it started, which it misses, for the watcher to reload; and
-# after a launch, records where the app's VM service listens.
+# Passes flutter's output through. Flutter misses edits saved while it
+# starts, so once it is ready, touch them for the watcher to reload.
 forward() {
-  local launched=$1
   while IFS= read -r line; do
     printf '%s\n' "$line"
     case $line in
-      *'Flutter run key commands'*)
-        find lib -name '*.dart' -newer "$stamp" -exec touch {} +
-        if [ "$launched" = yes ]; then
-          local url
-          url=$(adb logcat -d | grep -o 'Dart VM service is listening on http://[^ ]*' | tail -1 | sed 's/.* on //')
-          echo "$(adb shell pidof "$app_id") $url" >"$service_file"
-        fi
-        ;;
+      *'Flutter run key commands'*) find lib -name '*.dart' -newer "$stamp" -exec touch {} + ;;
     esac
   done
 }
@@ -58,18 +48,18 @@ forward() {
 while true; do
   await_device
   touch "$stamp"
-  if pid=$(adb shell pidof "$app_id"); then
-    # The phone's log forgets the VM service's URL in time, so attach by the
-    # one recorded at launch, while it is the same process.
-    known= url=
-    read -r known url 2>/dev/null <"$service_file" || true
-    if [ "${known:-}" = "$pid" ] && [ -n "${url:-}" ]; then
-      flutter attach -d "$ANDROID_SERIAL" --app-id "$app_id" --debug-url "$url" --pid-file "$pid_file" "$@" | forward no || true
-    else
-      flutter attach -d "$ANDROID_SERIAL" --app-id "$app_id" --pid-file "$pid_file" "$@" | forward no || true
-    fi
+  # A failed adb command is a lost link, not a stopped app: try again.
+  if ! pid=$(adb shell "pidof $app_id || true"); then
+    sleep 1
+    continue
+  fi
+  if [ -n "$pid" ]; then
+    # Attach by the address the running app noted itself; flutter's own
+    # search reads the phone's log, which forgets it.
+    url=$(adb shell "cat $service_note 2>/dev/null" || true)
+    flutter attach -d "$ANDROID_SERIAL" --app-id "$app_id" ${url:+--debug-url "$url"} --pid-file "$pid_file" "$@" | forward || true
   else
-    flutter run -d "$ANDROID_SERIAL" --pid-file "$pid_file" "$@" | forward yes || true
+    flutter run -d "$ANDROID_SERIAL" --pid-file "$pid_file" "$@" | forward || true
   fi
   echo "run-hot: flutter exited; reconnecting"
   sleep 1

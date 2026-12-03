@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'advisories/advisories.dart';
+import 'dev/service_note.dart';
 import 'tracking/tracking.dart';
 import 'geo/geo.dart';
 import 'location/gps.dart';
@@ -21,7 +22,10 @@ import 'ui/shell.dart';
 /// The AH-64D's MPD symbology green (DESIGN.md, Visual).
 const mpdGreen = Color(0xFF33FF33);
 
-void main() => runApp(const CharttaApp());
+void main() {
+  runApp(const CharttaApp());
+  noteService();
+}
 
 class CharttaApp extends StatelessWidget {
   const CharttaApp({super.key});

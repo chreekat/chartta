@@ -21,7 +21,8 @@ The chartta Flutter app. The root README says how to run it.
   decision 5). `lib/map/`: the MapLibre widget and the style that reads
   the archive. `lib/ui/`: the soft key and the shell. Tests in `test/`.
 - `run-hot.sh`: `flutter run`, hot reloading on save, reattaching to the
-  running app when the link drops. It finds the phone over wireless
+  running app when the link drops, by the VM service address the debug
+  build notes in its files directory (`lib/dev/service_note.dart`). It finds the phone over wireless
   debugging, or over Tailscale at `$CHARTTA_PHONE` (its tailnet name or
   address) once `bin/phone tcpip` has opened adb's port 5555, which lasts
   until the phone reboots. Over mobile data, keep to hot reloads: a fresh
