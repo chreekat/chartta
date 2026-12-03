@@ -26,7 +26,8 @@ Chartta borrows from it:
 5. **An arrow means a sub-page.** A key that opens a sub-page carries a
    right-facing arrow above its label, exactly as wide as the label: a
    thin shaft with a small head. Its box, while the sub-page is
-   open, encloses arrow and label.
+   open, encloses arrow and label. While a page of its own is open over
+   that sub-page, the key is drawn at partial intensity.
 
 ## Screen layout (phone, portrait)
 
@@ -87,7 +88,7 @@ The bottom row selects a sub-page, as the TSD's does:
 
 - `RTE` at B3, maintained: the RTE sub-page, for the route.
 - `POINT` at B4, maintained: the POINT sub-page, for the points on the
-  map.
+  map. On the RTE sub-page, `RTM` takes its place: the route menu.
 
 The POINT sub-page's left column:
 
@@ -123,10 +124,12 @@ ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page. The review sits above the map, not on it: its box fits
 its text, centered, with rounded corners.
 
-There is one route, `A`: waypoints in the order they are to be
-walked, drawn on the map as a straight green line from each to the next,
-on every sub-page. (Paths, which follow trails and streets, are another
-thing, not built.) Deleting a waypoint takes it out of the route too.
+There are ten routes, `A` to `J`, each waypoints in the order they are
+to be walked; one at a time is current, `A` at first. The current route
+is the one navigation follows and the RTE sub-page edits, drawn on the
+map as a straight green line from each point to the next, on every
+sub-page. (Paths, which follow trails and streets, are another thing,
+not built.) Deleting a waypoint takes it out of every route too.
 
 Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
@@ -154,7 +157,8 @@ The distance shows once the phone's position is known; the TSD's ETE is
 left out. Without a point to head to, the window does not show.
 
 The RTE sub-page's right column is the route window, over R2 to R5: a
-selection menu titled `A`, attached to the right edge, listing the
+selection menu titled with the current route's name, attached to the
+right edge, listing the
 route's points by ident from the bottom up, the first at R5. The
 reviewed point is boxed, and the point navigation heads to underlined. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
@@ -188,6 +192,28 @@ The RTE sub-page's left column:
 
 Outside a format, a press on a window slot reviews its point, and a tap
 on a waypoint reviews it, as on the POINT sub-page.
+
+## Route menu (RTM)
+
+`RTM` opens the route menu, a page of its own: the map gives way to the
+display's background, and comes back as it was. Pressing `RTM` again, or
+`RTE`, returns to the RTE sub-page. The bottom row keeps `RTE` at B3, at
+partial intensity, and `RTM` boxed at B4; no other key of the map shows.
+
+Between the side columns, from the top row's height down, the menu
+lists four routes at a time, side by side: each route's name as a key,
+the current one boxed with `CURRENT` under it in smaller text, and
+below, in a tall rounded box, the idents of the route's first six
+points in order. A swipe across the routes scrolls them a route per
+route's width swiped, left toward `J`, no further than the ends.
+
+- `NEW` and `DELETE`, a selection menu titled `RTE` over L4 and L5,
+  attached to the left edge, one of them boxed, `NEW` at first: what a
+  press on a route's name does. Under `NEW` it makes the route current,
+  navigation starting at its first point, a direct route ended. Under
+  `DELETE` it empties the route; its name stays.
+- `REVERSE ROUTE` at R5, momentary: turns the current route around,
+  navigation heading on to the same point.
 
 ## Gestures
 
@@ -261,6 +287,6 @@ use the phone's own compass or heading, which are not trusted.
   right end, as on the TSD, gives a square's side at the current zoom (`3.7KM`, or `850M` under a
   kilometer), in a rounded box, its text a little smaller than the
   labels and its line level with their baseline, as on the TSD.
-- No animation but one: the route window's points slide fast, in 80 ms,
-  into their places when it scrolls. Nothing else slides, fades, or
-  bounces; the map jumps to where a key sends it.
+- No animation but one: the route window's points, and the route
+  menu's routes, slide fast, in 80 ms, into their places when they
+  scroll. Nothing else slides, fades, or bounces; the map jumps to where a key sends it.

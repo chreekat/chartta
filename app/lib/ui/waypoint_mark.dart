@@ -49,7 +49,8 @@ class WaypointLabel extends StatelessWidget {
     final (ink, paper) = switch (display) {
       KeyDisplay.inverse => (scheme.surface, scheme.onSurface),
       KeyDisplay.plain ||
-      KeyDisplay.boxed => (scheme.onSurface, scheme.surface),
+      KeyDisplay.boxed ||
+      KeyDisplay.partial => (scheme.onSurface, scheme.surface),
     };
     return Padding(
       padding: const EdgeInsets.only(left: WaypointMark.symbolSize / 2 + 2),

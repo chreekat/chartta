@@ -30,6 +30,8 @@ class Shell extends StatelessWidget {
     this.onBrightness,
     this.onConfirmDelete,
     this.routeWindow,
+    this.routeMenu,
+    this.onRouteMenu,
     this.onRouteSlot,
     this.commandHeading,
     this.metersPerPixel,
@@ -59,6 +61,12 @@ class Shell extends StatelessWidget {
   final VoidCallback? onConfirmDelete;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
+
+  /// The route menu's columns, while it shows.
+  final List<RouteColumn>? routeMenu;
+
+  /// A press on the route at this place in the route menu.
+  final void Function(int index)? onRouteMenu;
 
   /// The magnetic bearing to the point navigation heads to, if known.
   final double? commandHeading;
@@ -245,17 +253,75 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
+            // RTM is a page of its own; the map stays as it was under it.
+            if (mode is RouteMenuMode)
+              Positioned.fill(
+                child: ColoredBox(color: Theme.of(context).colorScheme.surface),
+              ),
+            if (routeMenu case final columns?)
+              Positioned(
+                left: keyWidth,
+                right: keyWidth,
+                top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
+                child: _RouteMenuBand(
+                  columns: columns,
+                  width: constraints.maxWidth - 2 * keyWidth,
+                  onPress: onRouteMenu ?? (_) {},
+                  onScroll: onKey,
+                ),
+              ),
+            // NEW and DELETE in place of L4 and L5, as on the TSD.
+            if (mode case RouteMenuMode(:final select))
+              _onSlots(
+                _Edge.left,
+                first: 3,
+                count: 2,
+                child: _SelectionMenu(
+                  edge: _Edge.left,
+                  title: 'RTE',
+                  child: Column(
+                    children: [
+                      for (final (label, choice, action) in [
+                        ('NEW', RouteSelect.newRoute, Action.selectNewRoute),
+                        (
+                          'DELETE',
+                          RouteSelect.delete,
+                          Action.selectDeleteRoute,
+                        ),
+                      ])
+                        SizedBox(
+                          height: SoftKey.minHeight,
+                          child: SoftKey(
+                            label: label,
+                            display: choice == select
+                                ? KeyDisplay.boxed
+                                : KeyDisplay.plain,
+                            alignment: Alignment.centerLeft,
+                            onPressed: () => onKey(action),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             if (routeWindow case (:final title, :final rows))
               _onSlots(
                 _Edge.right,
                 first: 1,
                 count: rows.length,
                 child: _RouteSwipe(
+                  axis: Axis.vertical,
+                  step: SoftKey.minHeight,
+                  forward: Action.scrollRouteForward,
+                  back: Action.scrollRouteBack,
                   onScroll: onKey,
                   child: _SelectionMenu(
                     edge: _Edge.right,
                     title: title,
                     child: _RouteSlide(
+                      axis: Axis.vertical,
+                      // The route runs up the window.
+                      shift: -SoftKey.minHeight,
                       // The route position at R5, the window's bottom.
                       scroll: rows.last?.position,
                       child: Column(
@@ -353,7 +419,7 @@ class Shell extends StatelessWidget {
               child: _row(
                 keys.bottom,
                 width: constraints.maxWidth,
-                middle: switch (commandHeading) {
+                middle: switch (mode is RouteMenuMode ? null : commandHeading) {
                   final heading? => IgnorePointer(
                     child: Align(
                       alignment: Alignment.bottomCenter,
@@ -589,12 +655,23 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) => old.square != square;
 }
 
-/// Turns vertical swipes over [child] into route scrolls sent to
-/// [onScroll], one per slot's height swiped: down scrolls toward the
-/// route's end, as the route runs up the window.
+/// Turns swipes along [axis] over [child] into scrolls sent to [onScroll],
+/// one per [step] swiped: down, or left, sends [forward], the other way
+/// [back].
 class _RouteSwipe extends StatefulWidget {
-  const _RouteSwipe({required this.onScroll, required this.child});
+  const _RouteSwipe({
+    required this.axis,
+    required this.step,
+    required this.forward,
+    required this.back,
+    required this.onScroll,
+    required this.child,
+  });
 
+  final Axis axis;
+  final double step;
+  final Action forward;
+  final Action back;
   final void Function(Action action) onScroll;
   final Widget child;
 
@@ -603,35 +680,50 @@ class _RouteSwipe extends StatefulWidget {
 }
 
 class _RouteSwipeState extends State<_RouteSwipe> {
-  /// How far the swipe has gone since its last scroll, down positive.
+  /// How far the swipe has gone since its last scroll, forward positive.
   double _travel = 0;
 
   void _swipe(DragUpdateDetails details) {
-    _travel += details.delta.dy;
-    while (_travel.abs() >= SoftKey.minHeight) {
-      final down = _travel > 0;
-      widget.onScroll(
-        down ? Action.scrollRouteForward : Action.scrollRouteBack,
-      );
-      _travel -= down ? SoftKey.minHeight : -SoftKey.minHeight;
+    _travel += switch (widget.axis) {
+      Axis.vertical => details.delta.dy,
+      Axis.horizontal => -details.delta.dx,
+    };
+    while (_travel.abs() >= widget.step) {
+      final forward = _travel > 0;
+      widget.onScroll(forward ? widget.forward : widget.back);
+      _travel -= forward ? widget.step : -widget.step;
     }
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onVerticalDragStart: (_) => _travel = 0,
-    onVerticalDragUpdate: _swipe,
-    child: widget.child,
-  );
+  Widget build(BuildContext context) => switch (widget.axis) {
+    Axis.vertical => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) => _travel = 0,
+      onVerticalDragUpdate: _swipe,
+      child: widget.child,
+    ),
+    Axis.horizontal => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: (_) => _travel = 0,
+      onHorizontalDragUpdate: _swipe,
+      child: widget.child,
+    ),
+  };
 }
 
-/// The route window's rows, [child], sliding fast into place when the
-/// window scrolls from one [scroll] to another, a slot's height per
-/// route position.
+/// [child], a scrolled list, sliding fast along [axis] into place when it
+/// scrolls from one [scroll] to another, starting [shift] away per step.
 class _RouteSlide extends StatefulWidget {
-  const _RouteSlide({required this.scroll, required this.child});
+  const _RouteSlide({
+    required this.axis,
+    required this.shift,
+    required this.scroll,
+    required this.child,
+  });
 
+  final Axis axis;
+  final double shift;
   final int? scroll;
   final Widget child;
 
@@ -646,7 +738,7 @@ class _RouteSlideState extends State<_RouteSlide>
     duration: const Duration(milliseconds: 80),
   );
 
-  /// Where the rows start their slide from, down positive.
+  /// Where the list starts its slide from, along the axis.
   double _from = 0;
 
   double get _offset => _from * (1 - Curves.easeOut.transform(_slide.value));
@@ -657,7 +749,7 @@ class _RouteSlideState extends State<_RouteSlide>
     if ((old.scroll, widget.scroll) case (final was?, final now?)
         when now != was) {
       // From where the rows show now, so steps mid-slide run on smoothly.
-      _from = _offset - (now - was) * SoftKey.minHeight;
+      _from = _offset + (now - was) * widget.shift;
       _slide.forward(from: 0);
     }
   }
@@ -672,11 +764,113 @@ class _RouteSlideState extends State<_RouteSlide>
   Widget build(BuildContext context) => ClipRect(
     child: AnimatedBuilder(
       animation: _slide,
-      builder: (context, child) =>
-          Transform.translate(offset: Offset(0, _offset), child: child),
+      builder: (context, child) => Transform.translate(
+        offset: switch (widget.axis) {
+          Axis.vertical => Offset(0, _offset),
+          Axis.horizontal => Offset(_offset, 0),
+        },
+        child: child,
+      ),
       child: widget.child,
     ),
   );
+}
+
+/// The route menu's routes, [columns] across [width]: each route's name
+/// as a key sending its place to [onPress], `CURRENT` under the current
+/// one, and its first points in a box below. A swipe across scrolls it.
+class _RouteMenuBand extends StatelessWidget {
+  const _RouteMenuBand({
+    required this.columns,
+    required this.width,
+    required this.onPress,
+    required this.onScroll,
+  });
+
+  final List<RouteColumn> columns;
+  final double width;
+  final void Function(int index) onPress;
+  final void Function(Action action) onScroll;
+
+  /// The height of a route's box of points: six lines, its margins and
+  /// its border.
+  static const double _pointsHeight =
+      6 * 16.5 + 2 * SoftKey.edgeMargin + 2 * SoftKey.boxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = scheme.onSurface;
+    final style = labelText(ink: ink, paper: scheme.surface);
+    final columnWidth = width / routeMenuColumns;
+    return _RouteSwipe(
+      axis: Axis.horizontal,
+      step: columnWidth,
+      forward: Action.scrollRoutesForward,
+      back: Action.scrollRoutesBack,
+      onScroll: onScroll,
+      child: ClipRect(
+        child: _RouteSlide(
+          axis: Axis.horizontal,
+          shift: columnWidth,
+          scroll: columns.firstOrNull?.index,
+          child: Row(
+            children: [
+              for (final column in columns)
+                SizedBox(
+                  width: columnWidth,
+                  child: Column(
+                    children: [
+                      SoftKey(
+                        label: column.name,
+                        display: column.display,
+                        alignment: Alignment.bottomCenter,
+                        onPressed: () => onPress(column.index),
+                      ),
+                      // Smaller than the names, as on the TSD.
+                      SizedBox(
+                        height: 14,
+                        child: column.display == KeyDisplay.boxed
+                            ? Text(
+                                'CURRENT',
+                                style: style.copyWith(fontSize: 10),
+                              )
+                            : null,
+                      ),
+                      Container(
+                        width: double.infinity,
+                        height: _pointsHeight,
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: SoftKey.boxMargin,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: SoftKey.edgeMargin,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: ink,
+                            width: SoftKey.boxWidth,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            _StatusWindow.cornerRadius,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            for (final point in column.points)
+                              Text(point, style: style, softWrap: false),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A side of the screen.

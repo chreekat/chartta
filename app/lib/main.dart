@@ -17,6 +17,7 @@ import 'map/pick.dart';
 import 'modes/mode.dart';
 import 'points/waypoint.dart';
 import 'routes/navigation.dart';
+import 'routes/route.dart';
 import 'ui/shell.dart';
 
 /// The AH-64D's MPD symbology green (DESIGN.md, Visual).
@@ -58,8 +59,12 @@ class _MapPageState extends State<MapPage> {
   MapController? _map;
   List<Waypoint> _waypoints = const [];
 
-  /// The route, as waypoint indexes in order.
-  List<int> _route = const [];
+  /// Every route, as waypoint indexes in order, one of them current.
+  Routes _routes = Routes();
+
+  /// The current route.
+  List<int> get _route => _routes.route;
+  set _route(List<int> route) => _routes = _routes.withRoute(route);
 
   /// Where navigation stands along [_route].
   Navigation _navigation = const Navigation();
@@ -141,7 +146,7 @@ class _MapPageState extends State<MapPage> {
         when next.lastFix != _tracking.lastFix) {
       _navigation = arrive(_navigation, _route, _waypoints, from, to);
       // CTR: the map follows the position.
-      if ((_mode, _map) case (
+      if ((mapOf(_mode), _map) case (
         MapMode(centering: Centering.following),
         final map?,
       )) {
@@ -252,6 +257,14 @@ class _MapPageState extends State<MapPage> {
 
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
+    if (action == Action.reverseRoute) {
+      final (routes, navigation) = reverseRoute(_routes, _navigation);
+      setState(() {
+        _routes = routes;
+        _navigation = navigation;
+      });
+      return;
+    }
     final (mode, effect) = step(_mode, action, route: _route);
     setState(() => _mode = mode);
     if (effect != null) _run(effect);
@@ -303,9 +316,7 @@ class _MapPageState extends State<MapPage> {
                   _tracking.accuracyM,
                 _ => null,
               },
-              orientation: switch (_mode) {
-                MapMode(:final orientation) => orientation,
-              },
+              orientation: mapOf(_mode).orientation,
               waypoints: _waypoints,
               route: [
                 for (final index in _route)
@@ -318,9 +329,7 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
               onScale: (metersPerPixel) =>
                   setState(() => _metersPerPixel = metersPerPixel),
-              centering: switch (_mode) {
-                MapMode(:final centering) => centering,
-              },
+              centering: mapOf(_mode).centering,
             ),
             onKey: _send,
             brightness: _brightness,
@@ -330,20 +339,38 @@ class _MapPageState extends State<MapPage> {
               );
             },
             onConfirmDelete: () {
-              final (mode, waypoints, route, navigation) = confirmDelete(
+              final (mode, waypoints, routes, navigation) = confirmDelete(
                 _mode,
                 _waypoints,
-                _route,
+                _routes,
                 _navigation,
               );
               setState(() {
                 _mode = mode;
                 _waypoints = waypoints;
-                _route = route;
+                _routes = routes;
                 _navigation = navigation;
               });
             },
-            routeWindow: routeWindow(_mode, _route, _navigation),
+            routeWindow: routeWindow(
+              _mode,
+              _route,
+              _navigation,
+              name: _routes.name,
+            ),
+            routeMenu: routeMenu(_mode, _routes),
+            onRouteMenu: (index) {
+              final (routes, navigation) = pressRouteMenu(
+                _mode,
+                _routes,
+                _navigation,
+                index,
+              );
+              setState(() {
+                _routes = routes;
+                _navigation = navigation;
+              });
+            },
             metersPerPixel: _metersPerPixel,
             presentPosition: presentPositionLines(
               _mode,

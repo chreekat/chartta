@@ -217,6 +217,55 @@ final class MapMode extends Mode {
       'MapMode($orientation, $centering, $subPage, $menu, $presentPosition)';
 }
 
+/// What a press on a route does in the route menu.
+enum RouteSelect {
+  /// NEW: makes it the current route.
+  newRoute,
+
+  /// DELETE: empties it.
+  delete,
+}
+
+/// RTM: the route menu, a page of its own over the [map] it returns to.
+final class RouteMenuMode extends Mode {
+  const RouteMenuMode({
+    required this.map,
+    this.select = RouteSelect.newRoute,
+    this.scroll = 0,
+  });
+
+  final MapMode map;
+  final RouteSelect select;
+
+  /// How many routes the menu is scrolled past; see [routeMenu].
+  final int scroll;
+
+  RouteMenuMode copyWith({RouteSelect? select, int? scroll}) => RouteMenuMode(
+    map: map,
+    select: select ?? this.select,
+    scroll: scroll ?? this.scroll,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RouteMenuMode &&
+      other.map == map &&
+      other.select == select &&
+      other.scroll == scroll;
+
+  @override
+  int get hashCode => Object.hash(map, select, scroll);
+
+  @override
+  String toString() => 'RouteMenuMode($map, $select, scroll: $scroll)';
+}
+
+/// The map [mode] shows, or returns to.
+MapMode mapOf(Mode mode) => switch (mode) {
+  final MapMode map => map,
+  RouteMenuMode(:final map) => map,
+};
+
 /// Whether the present position window shows (PP).
 enum PresentPosition { hidden, shown }
 
@@ -251,6 +300,24 @@ enum Action {
 
   /// A swipe up the route window: toward the route's start.
   scrollRouteBack,
+
+  /// RTM on the RTE sub-page, and on the route menu.
+  toggleRouteMenu,
+
+  /// NEW in the route menu.
+  selectNewRoute,
+
+  /// DELETE in the route menu.
+  selectDeleteRoute,
+
+  /// REVERSE ROUTE in the route menu.
+  reverseRoute,
+
+  /// A swipe left across the route menu: toward the last route.
+  scrollRoutesForward,
+
+  /// A swipe right across the route menu: toward the first route.
+  scrollRoutesBack,
   openZoomMenu,
   openBrightnessMenu,
 
@@ -276,6 +343,10 @@ enum KeyDisplay {
 
   /// The key's action is running.
   inverse,
+
+  /// At partial intensity: the page the key opens has a page of its own
+  /// open over it.
+  partial,
 }
 
 /// Whether a label is underlined: the route window's mark for the point
@@ -444,17 +515,58 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           },
           action: Action.toggleRoute,
         ),
-        (
-          label: 'POINT',
-          opens: Opens.subPage,
-          display: switch (subPage) {
-            PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
-          },
-          action: Action.togglePoint,
-        ),
+        switch (subPage) {
+          RouteSubPage() => (
+            label: 'RTM',
+            opens: Opens.subPage,
+            display: KeyDisplay.plain,
+            action: Action.toggleRouteMenu,
+          ),
+          _ => (
+            label: 'POINT',
+            opens: Opens.subPage,
+            display: switch (subPage) {
+              PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
+              _ => KeyDisplay.plain,
+            },
+            action: Action.togglePoint,
+          ),
+        },
       ],
     ),
+  // NEW and DELETE are a selection menu, not keys; see routeMenu.
+  RouteMenuMode() => (
+    top: [null, null, null, null],
+    left: [],
+    right: [
+      null,
+      null,
+      null,
+      null,
+      (
+        label: 'REVERSE ROUTE',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.reverseRoute,
+      ),
+    ],
+    bottom: [
+      null,
+      null,
+      (
+        label: 'RTE',
+        opens: Opens.subPage,
+        display: KeyDisplay.partial,
+        action: Action.toggleRoute,
+      ),
+      (
+        label: 'RTM',
+        opens: Opens.subPage,
+        display: KeyDisplay.boxed,
+        action: Action.toggleRouteMenu,
+      ),
+    ],
+  ),
 };
 
 /// The mode after [action], given the [route], and what the map must do
@@ -464,6 +576,33 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   Action action, {
   List<int> route = const [],
 }) => switch ((mode, action)) {
+  (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRouteMenu) => (
+    RouteMenuMode(map: map),
+    null,
+  ),
+  (RouteMenuMode(:final map), Action.toggleRouteMenu || Action.toggleRoute) => (
+    map.copyWith(subPage: const RouteSubPage()),
+    null,
+  ),
+  (final RouteMenuMode menu, Action.selectNewRoute) => (
+    menu.copyWith(select: RouteSelect.newRoute),
+    null,
+  ),
+  (final RouteMenuMode menu, Action.selectDeleteRoute) => (
+    menu.copyWith(select: RouteSelect.delete),
+    null,
+  ),
+  (
+    final RouteMenuMode menu,
+    Action.scrollRoutesForward || Action.scrollRoutesBack,
+  ) =>
+    (
+      menu.copyWith(
+        scroll: (menu.scroll + (action == Action.scrollRoutesForward ? 1 : -1))
+            .clamp(0, routeNames.length - routeMenuColumns),
+      ),
+      null,
+    ),
   (final MapMode map, Action.togglePresentPosition) => (
     map.copyWith(
       presentPosition: switch (map.presentPosition) {
@@ -784,7 +923,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
   MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
-  MapMode(subPage: NoSubPage()) => null,
+  MapMode(subPage: NoSubPage()) || RouteMenuMode() => null,
 };
 
 /// [mode] after a tap on the waypoint at [index], or clear of every
@@ -829,6 +968,7 @@ int? reviewed(Mode mode) => switch (mode) {
     map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),
     addWaypoint(waypoints, position),
   ),
+  RouteMenuMode() => (mode, waypoints),
 };
 
 /// [waypoints] with the prompted-for waypoint called [text], and [mode]
@@ -845,25 +985,26 @@ int? reviewed(Mode mode) => switch (mode) {
   _ => (mode, waypoints),
 };
 
-/// YES in the DEL format: [waypoints] and [route] without the reviewed
-/// waypoint, [navigation] following, no longer going direct to it, and
-/// [mode] out of DEL format; nothing changes while none is reviewed.
-(Mode, List<Waypoint>, List<int>, Navigation) confirmDelete(
+/// YES in the DEL format: [waypoints] and every one of [routes] without
+/// the reviewed waypoint, [navigation] following, no longer going direct
+/// to it, and [mode] out of DEL format; nothing changes while none is
+/// reviewed.
+(Mode, List<Waypoint>, Routes, Navigation) confirmDelete(
   Mode mode,
   List<Waypoint> waypoints,
-  List<int> route,
+  Routes routes,
   Navigation navigation,
 ) => switch (mode) {
   MapMode(subPage: PointDelete(reviewing: final index?)) && final map => (
     map.copyWith(subPage: const PointSubPage()),
     deleteWaypoint(waypoints, index),
-    leaveRoute(route, index),
-    switch (afterRemoval(navigation, _visits(route, index))) {
+    routes.leaving(index),
+    switch (afterRemoval(navigation, _visits(routes.route, index))) {
       final next when next.direct == index => Navigation(leg: next.leg),
       final next => next,
     },
   ),
-  _ => (mode, waypoints, route, navigation),
+  _ => (mode, waypoints, routes, navigation),
 };
 
 /// The route positions that visit the waypoint [index].
@@ -913,10 +1054,11 @@ typedef RouteRow = ({
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
-  Navigation navigation,
-) => switch (mode) {
+  Navigation navigation, {
+  required String name,
+}) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) => (
-    title: routeName,
+    title: name,
     rows: [
       for (var slot = _windowSlots - 1; slot >= 0; slot--)
         switch (_scrollOf(page, route) + slot) {
@@ -1048,3 +1190,73 @@ Mode _unformatted(Mode mode) => switch (mode) {
   ),
   _ => mode,
 };
+
+/// How many routes the route menu shows at a time.
+const routeMenuColumns = 4;
+
+/// How many of a route's points the route menu lists.
+const _menuPoints = 6;
+
+/// A route as the route menu lists it: its place in [routeNames], its
+/// name, boxed while current, and its first points' idents.
+typedef RouteColumn = ({
+  int index,
+  String name,
+  KeyDisplay display,
+  List<String> points,
+});
+
+/// The route menu's columns, left to right, from its scroll on; null off
+/// the route menu.
+List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
+  RouteMenuMode(:final scroll) => [
+    for (var i = scroll; i < scroll + routeMenuColumns; i++)
+      (
+        index: i,
+        name: routeNames[i],
+        display: i == routes.current ? KeyDisplay.boxed : KeyDisplay.plain,
+        points: [
+          for (final p in routes.sequences[i].take(_menuPoints)) identOf(p),
+        ],
+      ),
+  ],
+  MapMode() => null,
+};
+
+/// A press on the route at [index] in the route menu: in NEW, [routes]
+/// with it current, navigation starting at its first point; in DELETE,
+/// [routes] with it emptied, [navigation] following.
+(Routes, Navigation) pressRouteMenu(
+  Mode mode,
+  Routes routes,
+  Navigation navigation,
+  int index,
+) => switch (mode) {
+  RouteMenuMode(select: RouteSelect.newRoute) => (
+    routes.withCurrent(index),
+    const Navigation(),
+  ),
+  RouteMenuMode(select: RouteSelect.delete) => (
+    routes.withSequence(index, const []),
+    index == routes.current
+        ? afterRemoval(navigation, [
+            for (var p = 0; p < routes.route.length; p++) p,
+          ])
+        : navigation,
+  ),
+  MapMode() => (routes, navigation),
+};
+
+/// REVERSE ROUTE: [routes] with the current one turned around,
+/// [navigation] heading to the same point along it.
+(Routes, Navigation) reverseRoute(Routes routes, Navigation navigation) => (
+  routes.withRoute(routes.route.reversed.toList()),
+  Navigation(
+    leg: (routes.route.length - 1 - navigation.leg).clamp(
+      0,
+      routes.route.length,
+    ),
+    direct: navigation.direct,
+    origin: navigation.origin,
+  ),
+);

@@ -188,7 +188,7 @@ void main() {
           mode: mode,
           map: const ColoredBox(color: Colors.green),
           onKey: keys.add,
-          routeWindow: routeWindow(mode, [1, 2], const Navigation()),
+          routeWindow: routeWindow(mode, [1, 2], const Navigation(), name: 'A'),
           onRouteSlot: pressed.add,
         ),
       ),

@@ -4,11 +4,13 @@ import 'package:chartta/modes/mode.dart';
 import 'package:chartta/points/review.dart';
 import 'package:chartta/points/waypoint.dart';
 import 'package:chartta/routes/navigation.dart';
+import 'package:chartta/routes/route.dart';
 import 'package:test/test.dart';
 
 void main() {
   presentPositionTests();
   waypointStatusTests();
+  routeMenuTests();
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
@@ -258,30 +260,31 @@ void main() {
       );
     });
 
-    test('YES deletes the reviewed waypoint, from the route too, and leaves '
+    test('YES deletes the reviewed waypoint, from every route too, and leaves '
         'it', () {
-      final (mode, waypoints, route, navigation) = confirmDelete(
+      final (mode, waypoints, routes, navigation) = confirmDelete(
         const MapMode(subPage: PointDelete(reviewing: 1)),
         [lunch, kyla],
-        [2, 1, 2],
+        Routes().withRoute([2, 1, 2]).withSequence(3, [1, 2]),
         const Navigation(leg: 2, direct: 1),
       );
       expect(mode, const MapMode(subPage: PointSubPage()));
       expect(waypoints, [kyla]);
-      expect(route, [2, 2]);
+      expect(routes.route, [2, 2]);
+      expect(routes.sequences[3], [2]);
       expect(navigation, const Navigation(leg: 1));
     });
 
     test('YES does nothing while no waypoint is reviewed', () {
-      final (mode, waypoints, route, _) = confirmDelete(
+      final (mode, waypoints, routes, _) = confirmDelete(
         const MapMode(subPage: PointDelete()),
         [lunch],
-        [1],
+        Routes().withRoute([1]),
         const Navigation(),
       );
       expect(mode, const MapMode(subPage: PointDelete()));
       expect(waypoints, [lunch]);
-      expect(route, [1]);
+      expect(routes.route, [1]);
     });
 
     test('a tap on a waypoint reviews it, shown in the status window', () {
@@ -435,7 +438,12 @@ void main() {
         5,
       );
       expect(
-        routeWindow(mode, route, const Navigation())!.rows.first?.label,
+        routeWindow(
+          mode,
+          route,
+          const Navigation(),
+          name: 'A',
+        )!.rows.first?.label,
         'W05',
       );
     });
@@ -459,8 +467,9 @@ void main() {
         const MapMode(subPage: RouteSubPage(reviewing: 2)),
         [1, 2],
         const Navigation(),
+        name: 'B',
       )!;
-      expect(window.title, 'A');
+      expect(window.title, 'B');
       expect(window.rows, [
         null,
         null,
@@ -477,12 +486,20 @@ void main() {
           position: 0,
         ),
       ]);
-      expect(routeWindow(const MapMode(), [1], const Navigation()), isNull);
+      expect(
+        routeWindow(const MapMode(), [1], const Navigation(), name: 'A'),
+        isNull,
+      );
     });
 
     test('the point navigation heads to is underlined', () {
       List<Underline?> underlines(Navigation navigation) => [
-        for (final row in routeWindow(rte, [1, 2, 3], navigation)!.rows)
+        for (final row in routeWindow(
+          rte,
+          [1, 2, 3],
+          navigation,
+          name: 'A',
+        )!.rows)
           row?.underline,
       ];
       expect(underlines(const Navigation(leg: 1)), [
@@ -506,19 +523,26 @@ void main() {
     });
 
     test('in ADD format, END follows the last point', () {
-      expect(routeWindow(add, [], const Navigation())!.rows.last, (
+      expect(routeWindow(add, [], const Navigation(), name: 'A')!.rows.last, (
         label: 'END',
         display: KeyDisplay.plain,
         underline: Underline.none,
         position: 0,
       ));
-      expect(routeWindow(add, [1], const Navigation())!.rows[2]?.label, 'END');
+      expect(
+        routeWindow(add, [1], const Navigation(), name: 'A')!.rows[2]?.label,
+        'END',
+      );
     });
 
     test('entering ADD format with the last point in view scrolls to END', () {
       const route = [1, 2, 3, 4];
-      String? top(Mode mode) =>
-          routeWindow(mode, route, const Navigation())!.rows.first?.label;
+      String? top(Mode mode) => routeWindow(
+        mode,
+        route,
+        const Navigation(),
+        name: 'A',
+      )!.rows.first?.label;
       expect(top(step(rte, Action.toggleAdd, route: route).$1), 'END');
       const back = MapMode(subPage: RouteSubPage(scroll: 0));
       expect(top(step(back, Action.toggleAdd, route: [...route, 5]).$1), 'W04');
@@ -532,6 +556,7 @@ void main() {
           forward,
           route,
           const Navigation(),
+          name: 'A',
         )!.rows.map((r) => r?.label),
         ['W05', 'W04', 'W03', 'W02'],
       );
@@ -547,7 +572,12 @@ void main() {
         route: route,
       );
       expect(
-        routeWindow(withEnd, route, const Navigation())!.rows.first?.label,
+        routeWindow(
+          withEnd,
+          route,
+          const Navigation(),
+          name: 'A',
+        )!.rows.first?.label,
         'END',
       );
     });
@@ -932,6 +962,134 @@ void waypointStatusTests() {
         ),
         isNull,
       );
+    });
+  });
+}
+
+void routeMenuTests() {
+  group('the route menu (RTM)', () {
+    const rte = MapMode(
+      orientation: MapOrientation.free,
+      subPage: RouteSubPage(),
+    );
+    const rtm = RouteMenuMode(map: rte);
+
+    test('RTM at B4 on the RTE sub-page opens it, a page of its own', () {
+      expect(softKeys(rte).bottom[3], (
+        label: 'RTM',
+        opens: Opens.subPage,
+        display: KeyDisplay.plain,
+        action: Action.toggleRouteMenu,
+      ));
+      expect(softKeys(const MapMode()).bottom[3]?.label, 'POINT');
+      expect(step(rte, Action.toggleRouteMenu), (rtm, null));
+    });
+
+    test('its keys: RTE at partial intensity, RTM boxed, REVERSE ROUTE at '
+        'R5, no others', () {
+      final keys = softKeys(rtm);
+      expect(keys.bottom[2], (
+        label: 'RTE',
+        opens: Opens.subPage,
+        display: KeyDisplay.partial,
+        action: Action.toggleRoute,
+      ));
+      expect(keys.bottom[3]?.display, KeyDisplay.boxed);
+      expect(keys.top.nonNulls, isEmpty);
+      expect(keys.left.nonNulls, isEmpty);
+      expect(keys.right, [
+        null,
+        null,
+        null,
+        null,
+        (
+          label: 'REVERSE ROUTE',
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.reverseRoute,
+        ),
+      ]);
+    });
+
+    test('RTE or RTM returns to the RTE sub-page, the map as it was', () {
+      expect(step(rtm, Action.toggleRoute), (rte, null));
+      expect(step(rtm, Action.toggleRouteMenu), (rte, null));
+    });
+
+    test('NEW and DELETE choose what a press on a route does, NEW first', () {
+      expect(rtm.select, RouteSelect.newRoute);
+      final (deleting, _) = step(rtm, Action.selectDeleteRoute);
+      expect(
+        deleting,
+        const RouteMenuMode(map: rte, select: RouteSelect.delete),
+      );
+      expect(step(deleting, Action.selectNewRoute), (rtm, null));
+    });
+
+    test('lists four routes at a time, the current boxed, each with its first '
+        'six points; swipes scroll through all ten, no further', () {
+      final routes = Routes()
+          .withSequence(1, [1, 2, 3, 4, 5, 6, 7])
+          .withCurrent(1);
+      final columns = routeMenu(rtm, routes)!;
+      expect(columns.map((c) => c.name), ['A', 'B', 'C', 'D']);
+      expect(columns[1].name, 'B');
+      expect(columns[1].display, KeyDisplay.boxed);
+      expect(columns[1].points, ['W01', 'W02', 'W03', 'W04', 'W05', 'W06']);
+      expect(columns[0].display, KeyDisplay.plain);
+      var mode = rtm as Mode;
+      for (var i = 0; i < 8; i++) {
+        mode = step(mode, Action.scrollRoutesForward).$1;
+      }
+      expect(routeMenu(mode, routes)!.map((c) => c.name), ['G', 'H', 'I', 'J']);
+      expect(step(rtm, Action.scrollRoutesBack).$1, rtm);
+      expect(routeMenu(rte, routes), isNull);
+    });
+
+    test('in NEW, a press on a route makes it current, navigation starting '
+        'at its first point, no longer direct', () {
+      final (routes, navigation) = pressRouteMenu(
+        rtm,
+        Routes().withRoute([1, 2]),
+        const Navigation(leg: 1, direct: 2),
+        3,
+      );
+      expect(routes.current, 3);
+      expect(routes.sequences[0], [1, 2]);
+      expect(navigation, const Navigation());
+    });
+
+    test('in DELETE, a press on a route empties it', () {
+      const deleting = RouteMenuMode(map: rte, select: RouteSelect.delete);
+      final (routes, navigation) = pressRouteMenu(
+        deleting,
+        Routes().withRoute([1, 2]).withSequence(2, [3]),
+        const Navigation(leg: 1),
+        0,
+      );
+      expect(routes.route, isEmpty);
+      expect(routes.sequences[2], [3]);
+      expect(navigation, const Navigation());
+      expect(
+        pressRouteMenu(
+          deleting,
+          Routes().withRoute([1, 2]),
+          const Navigation(leg: 1),
+          2,
+        ).$2,
+        const Navigation(leg: 1),
+      );
+    });
+
+    test('REVERSE ROUTE turns the current route around, navigation heading '
+        'to the same point', () {
+      final (routes, navigation) = reverseRoute(
+        Routes().withRoute([1, 2, 3]).withSequence(1, [4, 5]),
+        const Navigation(leg: 2),
+      );
+      expect(routes.route, [3, 2, 1]);
+      expect(routes.sequences[1], [4, 5]);
+      expect(navigation, const Navigation(leg: 0));
     });
   });
 }

@@ -55,11 +55,22 @@ class _SoftKeyState extends State<SoftKey> {
     final scheme = Theme.of(context).colorScheme;
     final boxed = widget.display == KeyDisplay.boxed;
     final inverse = _pressed || widget.display == KeyDisplay.inverse;
-    final (ink, paper) = inverse
-        ? (scheme.surface, scheme.onSurface)
-        : (scheme.onSurface, scheme.surface);
+    final (ink, paper) = switch ((inverse, widget.display)) {
+      (true, _) => (scheme.surface, scheme.onSurface),
+      (false, KeyDisplay.partial) => (
+        scheme.onSurface.withValues(alpha: 0.6),
+        scheme.surface,
+      ),
+      (false, _) => (scheme.onSurface, scheme.surface),
+    };
     final label = Text(
       widget.label.toUpperCase(),
+      // A label too long for its cell breaks, its lines against the edge.
+      textAlign: switch (widget.alignment.x) {
+        > 0 => TextAlign.right,
+        < 0 => TextAlign.left,
+        _ => TextAlign.center,
+      },
       style: labelText(ink: ink, paper: paper).copyWith(
         decoration: switch (widget.underline) {
           Underline.none => null,
