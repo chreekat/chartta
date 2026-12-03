@@ -392,33 +392,26 @@ class _StatusWindow extends StatelessWidget {
   final Status status;
   final void Function(String text) onFreeText;
 
-  /// The width of a point review's bezel.
-  static const double bezelWidth = 3 * SoftKey.boxWidth;
+  /// The width of a point review's bezel, the dark band around its line.
+  static const double bezelWidth = 2 * SoftKey.boxWidth;
+
+  /// The rounding of a point review's line.
+  static const double cornerRadius = 8;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
-    return Container(
+    final window = Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
-      decoration: switch (status) {
-        PointReview() => BoxDecoration(
-          color: scheme.surface,
-          border: Border.all(color: scheme.onSurface, width: bezelWidth),
-          borderRadius: BorderRadius.circular(bezelWidth),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0xAA000000),
-              blurRadius: 8,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        StatusLine() || FreeTextPrompt() => BoxDecoration(
-          color: scheme.surface,
-          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
-        ),
-      },
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+        borderRadius: switch (status) {
+          PointReview() => BorderRadius.circular(cornerRadius),
+          StatusLine() || FreeTextPrompt() => null,
+        },
+      ),
       child: switch (status) {
         StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
@@ -448,5 +441,23 @@ class _StatusWindow extends StatelessWidget {
         ),
       },
     );
+    return switch (status) {
+      PointReview() => Container(
+        padding: const EdgeInsets.all(bezelWidth),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(cornerRadius + bezelWidth),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: window,
+      ),
+      StatusLine() || FreeTextPrompt() => window,
+    };
   }
 }
