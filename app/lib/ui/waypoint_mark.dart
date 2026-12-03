@@ -6,14 +6,15 @@ import 'label_text.dart';
 /// How a waypoint is drawn on the map: a ring at its position and its
 /// label beside it, in the soft keys' ink on their paper.
 abstract final class WaypointMark {
-  /// The side of the square the ring is drawn in.
-  static const double symbolSize = 14;
+  /// The side of the square the ring is drawn in: about half ownpos's
+  /// width, as on the TSD.
+  static const double symbolSize = 10;
 
   /// The box the label is laid out in, its left edge at the waypoint.
   static const Size labelSize = Size(96, 18);
 }
 
-/// A waypoint's symbol: an ink ring.
+/// A waypoint's symbol: a bold ink ring around the background color.
 class WaypointSymbol extends StatelessWidget {
   const WaypointSymbol({super.key});
 
@@ -23,7 +24,8 @@ class WaypointSymbol extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: scheme.onSurface, width: 3),
+        color: scheme.surface,
+        border: Border.all(color: scheme.onSurface, width: 3.25),
       ),
     );
   }

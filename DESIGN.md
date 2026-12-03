@@ -185,7 +185,8 @@ use the phone's own compass or heading, which are not trusted.
   what makes it read over any map color without a strip behind it. A box
   hugs its label with a hair of margin; boxing leaves the backdrop as it
   is, and the map shows between backdrop and box.
-- A waypoint is a green ring at its position with its free text beside
+- A waypoint is a small, bold green ring around black, about half
+  ownpos's width, at its position with its free text beside
   it, or its ident when it has none, each on the background color like
   the soft keys.
 - The phone's position, ownpos, is a bold ring around black with a dot
