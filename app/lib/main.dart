@@ -292,11 +292,9 @@ class _MapPageState extends State<MapPage> {
               waypoints: _waypoints,
               route: [
                 for (final index in _route)
-                  ?_waypoints.where((w) => w.index == index).firstOrNull,
+                  ?waypointNumbered(_waypoints, index),
               ],
-              direct: _waypoints
-                  .where((w) => w.index == _navigation.direct)
-                  .firstOrNull,
+              direct: waypointNumbered(_waypoints, _navigation.direct),
               reviewed: reviewed(_mode),
               tap: mapTap(_mode),
               onTap: _tap,

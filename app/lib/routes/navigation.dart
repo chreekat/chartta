@@ -71,7 +71,7 @@ Navigation arrive(
     null => navigation.leg,
   };
   Place? positionOf(int at) => at >= 0 && at < route.length
-      ? waypoints.where((w) => w.index == route[at]).firstOrNull?.position
+      ? waypointNumbered(waypoints, route[at])?.position
       : null;
   final from =
       switch (navigation.direct) {
@@ -190,10 +190,7 @@ Waypoint? _destinationIn(
   Navigation navigation,
   List<int> route,
   List<Waypoint> waypoints,
-) => switch (destination(navigation, route)) {
-  final index? => waypoints.where((w) => w.index == index).firstOrNull,
-  null => null,
-};
+) => waypointNumbered(waypoints, destination(navigation, route));
 
 /// [navigation] once a point is inserted into the route at [position]:
 /// still heading to the same route point, unless the point went in its

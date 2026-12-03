@@ -659,7 +659,7 @@ Status? status(
 }) {
   final index = reviewed(mode);
   if (index != null) {
-    final waypoint = waypoints.where((w) => w.index == index).firstOrNull;
+    final waypoint = waypointNumbered(waypoints, index);
     return waypoint == null
         ? null
         : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));

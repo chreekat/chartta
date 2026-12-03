@@ -78,3 +78,7 @@ List<Waypoint> nameWaypoint(List<Waypoint> waypoints, int index, String text) {
           : w,
   ];
 }
+
+/// The waypoint in [waypoints] numbered [index], if any.
+Waypoint? waypointNumbered(List<Waypoint> waypoints, int? index) =>
+    waypoints.where((w) => w.index == index).firstOrNull;
