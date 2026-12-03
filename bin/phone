@@ -4,6 +4,7 @@
 #
 #   phone pair [CODE]  the phone shows "Pair device with pairing code"; prompts for the code unless given
 #   phone find         print what the phone advertises, nothing else
+#   phone tcpip        also listen for adb on port 5555, to reach the phone over Tailscale; lasts until it reboots
 set -euo pipefail
 
 # Prints "IP PORT" for the first phone advertising the given adb service type, or nothing.
@@ -62,5 +63,8 @@ case "$cmd" in
     read -r ip port < <(find_service _adb-tls-pairing._tcp) || { echo "phone: no pairing dialog found; open 'Pair device with pairing code' on the phone" >&2; exit 1; }
     adb pair "$ip:$port" ${2:+"$2"}
     ;;
-  *) sed -n '2,6p' "$0"; exit 1 ;;
+  tcpip)
+    adb tcpip 5555
+    ;;
+  *) sed -n '2,7p' "$0"; exit 1 ;;
 esac
