@@ -16,15 +16,22 @@ used only by the pipeline, on the laptop.
 
 ## Running it
 
-Each of `app/` and `pipeline/` is a Nix flake with a dev shell: `direnv
-allow` in the directory, or `nix develop path:.`.
+You need an x86_64 Linux laptop with Nix (flakes enabled) and an Android
+phone, 11 or newer. Each of `app/` and `pipeline/` is a Nix flake with a
+dev shell, which brings everything else, adb and the Android SDK included:
+`direnv allow` in the directory, or `nix develop path:.`. The first
+`app/` shell takes about an hour to build and 6–7 GiB of disk.
 
-Build an archive of the test area (Pallas-Yllästunturi), with the MML API
-key in the git-ignored file `.maanmittauslaitos` at the repository root:
+The app shows a map archive that `pipeline/` builds from MML's API. Either
+get `pallas.pmtiles` from someone who has built it, or build it yourself
+with your own MML API key: register for one, free, at
+[maanmittauslaitos.fi](https://www.maanmittauslaitos.fi/en/rajapinnat/api-avaimen-ohje),
+and put it in the git-ignored file `.maanmittauslaitos` at the repository
+root. Then build the test area (Pallas-Yllästunturi):
 
 ```sh
 cd pipeline
-dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 8-13
+dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
 ```
 
 Put it where the app looks for it, and run the app:
@@ -48,10 +55,14 @@ Wi-Fi: adb finds the phone through its mDNS advertisement, which
 Tailscale does not carry. Away from it, `app/run-hot.sh` reaches the phone
 over Tailscale instead; see `app/README.md`.
 
-Anything that pushes an APK over `adb` needs the laptop set up once
-(`nixos/mods/android-dev.nix` in the dotfiles does all of it) and then
-wireless debugging on the phone (Android 11+): Settings, Developer
-options, Wireless debugging. Pair once: "Pair device with pairing code" on
+The laptop's firewall must let in mDNS replies, UDP port 5353 (on
+NixOS: `networking.firewall.allowedUDPPorts = [ 5353 ];`). Don't install
+adb system-wide: one of another version restarts the dev shell's adb
+server.
+
+On the phone, turn on Developer options (Settings, About phone, tap Build
+number seven times), then Settings, System, Developer options, Wireless
+debugging. Pair once: "Pair device with pairing code" on
 the phone, then `bin/phone pair <code>` from a dev shell. After that adb
 connects by itself whenever wireless debugging is on; the phone turns it
 off while it sleeps, and the port changes each time, so `adb mdns
