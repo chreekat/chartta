@@ -32,6 +32,7 @@ class Shell extends StatelessWidget {
     this.routeWindow,
     this.routeMenu,
     this.onRouteMenu,
+    this.onConfirmRouteDelete,
     this.onRouteSlot,
     this.commandHeading,
     this.metersPerPixel,
@@ -67,6 +68,9 @@ class Shell extends StatelessWidget {
 
   /// A press on the route at this place in the route menu.
   final void Function(int index)? onRouteMenu;
+
+  /// YES in the route menu's DELETE.
+  final VoidCallback? onConfirmRouteDelete;
 
   /// The magnetic bearing to the point navigation heads to, if known.
   final double? commandHeading;
@@ -169,7 +173,7 @@ class Shell extends StatelessWidget {
         if (slot == 2)
           SizedBox(width: headingGap, height: SoftKey.minHeight, child: middle),
         SizedBox(
-          width: width / 4 - (slot == 1 || slot == 2 ? headingGap / 2 : 0),
+          width: _rowSlotWidth(slot, width),
           child: switch (key) {
             final key? => SoftKey(
               label: key.label,
@@ -184,6 +188,11 @@ class Shell extends StatelessWidget {
       ],
     ],
   );
+
+  /// The width of a row's [slot] across [width], [headingGap] kept in its
+  /// middle.
+  static double _rowSlotWidth(int slot, double width) =>
+      width / 4 - (slot == 1 || slot == 2 ? headingGap / 2 : 0);
 
   Widget _column(_Edge edge, List<SoftKeySpec?> keys) => _onSlots(
     edge,
@@ -259,19 +268,21 @@ class Shell extends StatelessWidget {
                 child: ColoredBox(color: Theme.of(context).colorScheme.surface),
               ),
             if (routeMenu case final columns?)
+              // The routes' names are the top row's keys, T1 to T4.
               Positioned(
-                left: keyWidth,
-                right: keyWidth,
+                left: 0,
+                right: 0,
                 top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
                 child: _RouteMenuBand(
                   columns: columns,
-                  width: constraints.maxWidth - 2 * keyWidth,
+                  width: constraints.maxWidth,
                   onPress: onRouteMenu ?? (_) {},
                   onScroll: onKey,
                 ),
               ),
-            // NEW and DELETE in place of L4 and L5, as on the TSD.
-            if (mode case RouteMenuMode(:final select))
+            // NEW and DELETE, or YES and NO once a route is chosen, in
+            // place of L4 and L5, as on the TSD.
+            if (mode case RouteMenuMode(:final select, :final deleting))
               _onSlots(
                 _Edge.left,
                 first: 3,
@@ -281,23 +292,38 @@ class Shell extends StatelessWidget {
                   title: 'RTE',
                   child: Column(
                     children: [
-                      for (final (label, choice, action) in [
-                        ('NEW', RouteSelect.newRoute, Action.selectNewRoute),
-                        (
-                          'DELETE',
-                          RouteSelect.delete,
-                          Action.selectDeleteRoute,
-                        ),
-                      ])
+                      for (final (label, boxed, onPressed)
+                          in switch (deleting) {
+                            null => [
+                              (
+                                'NEW',
+                                select == RouteSelect.newRoute,
+                                () => onKey(Action.selectNewRoute),
+                              ),
+                              (
+                                'DELETE',
+                                select == RouteSelect.delete,
+                                () => onKey(Action.selectDeleteRoute),
+                              ),
+                            ],
+                            int() => [
+                              ('YES', false, onConfirmRouteDelete ?? () {}),
+                              (
+                                'NO',
+                                false,
+                                () => onKey(Action.abortRouteDelete),
+                              ),
+                            ],
+                          })
                         SizedBox(
                           height: SoftKey.minHeight,
                           child: SoftKey(
                             label: label,
-                            display: choice == select
+                            display: boxed
                                 ? KeyDisplay.boxed
                                 : KeyDisplay.plain,
                             alignment: Alignment.centerLeft,
-                            onPressed: () => onKey(action),
+                            onPressed: onPressed,
                           ),
                         ),
                     ],
@@ -776,9 +802,10 @@ class _RouteSlideState extends State<_RouteSlide>
   );
 }
 
-/// The route menu's routes, [columns] across [width]: each route's name
-/// as a key sending its place to [onPress], `CURRENT` under the current
-/// one, and its first points in a box below. A swipe across scrolls it.
+/// The route menu's routes, [columns] in the top row's slots across
+/// [width]: each route's name as the slot's key, sending its place to
+/// [onPress], `CURRENT` under the current one, and its first points in a
+/// box below. A swipe across scrolls it a slot at a time.
 class _RouteMenuBand extends StatelessWidget {
   const _RouteMenuBand({
     required this.columns,
@@ -802,6 +829,7 @@ class _RouteMenuBand extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
     final style = labelText(ink: ink, paper: scheme.surface);
+    // A slot's pitch; the middle two are narrower by the heading gap.
     final columnWidth = width / routeMenuColumns;
     return _RouteSwipe(
       axis: Axis.horizontal,
@@ -816,9 +844,10 @@ class _RouteMenuBand extends StatelessWidget {
           scroll: columns.firstOrNull?.index,
           child: Row(
             children: [
-              for (final column in columns)
+              for (final (slot, column) in columns.indexed) ...[
+                if (slot == 2) const SizedBox(width: Shell.headingGap),
                 SizedBox(
-                  width: columnWidth,
+                  width: Shell._rowSlotWidth(slot, width),
                   child: Column(
                     children: [
                       SoftKey(
@@ -830,7 +859,7 @@ class _RouteMenuBand extends StatelessWidget {
                       // Smaller than the names, as on the TSD.
                       SizedBox(
                         height: 14,
-                        child: column.display == KeyDisplay.boxed
+                        child: column.current
                             ? Text(
                                 'CURRENT',
                                 style: style.copyWith(fontSize: 10),
@@ -865,6 +894,7 @@ class _RouteMenuBand extends StatelessWidget {
                     ],
                   ),
                 ),
+              ],
             ],
           ),
         ),

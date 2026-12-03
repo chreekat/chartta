@@ -360,13 +360,26 @@ class _MapPageState extends State<MapPage> {
             ),
             routeMenu: routeMenu(_mode, _routes),
             onRouteMenu: (index) {
-              final (routes, navigation) = pressRouteMenu(
+              final (mode, routes, navigation) = pressRouteMenu(
                 _mode,
                 _routes,
                 _navigation,
                 index,
               );
               setState(() {
+                _mode = mode;
+                _routes = routes;
+                _navigation = navigation;
+              });
+            },
+            onConfirmRouteDelete: () {
+              final (mode, routes, navigation) = confirmRouteDelete(
+                _mode,
+                _routes,
+                _navigation,
+              );
+              setState(() {
+                _mode = mode;
                 _routes = routes;
                 _navigation = navigation;
               });

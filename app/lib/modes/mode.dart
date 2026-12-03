@@ -222,7 +222,7 @@ enum RouteSelect {
   /// NEW: makes it the current route.
   newRoute,
 
-  /// DELETE: empties it.
+  /// DELETE: chooses it for YES to empty.
   delete,
 }
 
@@ -232,6 +232,7 @@ final class RouteMenuMode extends Mode {
     required this.map,
     this.select = RouteSelect.newRoute,
     this.scroll = 0,
+    this.deleting,
   });
 
   final MapMode map;
@@ -240,24 +241,34 @@ final class RouteMenuMode extends Mode {
   /// How many routes the menu is scrolled past; see [routeMenu].
   final int scroll;
 
-  RouteMenuMode copyWith({RouteSelect? select, int? scroll}) => RouteMenuMode(
-    map: map,
-    select: select ?? this.select,
-    scroll: scroll ?? this.scroll,
-  );
+  /// The place of the route chosen in DELETE, awaiting YES or NO.
+  final int? deleting;
+
+  RouteMenuMode copyWith({RouteSelect? select, int? scroll, int? deleting}) =>
+      RouteMenuMode(
+        map: map,
+        select: select ?? this.select,
+        scroll: scroll ?? this.scroll,
+        deleting: deleting ?? this.deleting,
+      );
+
+  /// This menu back in NEW, nothing chosen.
+  RouteMenuMode get _renewed => RouteMenuMode(map: map, scroll: scroll);
 
   @override
   bool operator ==(Object other) =>
       other is RouteMenuMode &&
       other.map == map &&
       other.select == select &&
-      other.scroll == scroll;
+      other.scroll == scroll &&
+      other.deleting == deleting;
 
   @override
-  int get hashCode => Object.hash(map, select, scroll);
+  int get hashCode => Object.hash(map, select, scroll, deleting);
 
   @override
-  String toString() => 'RouteMenuMode($map, $select, scroll: $scroll)';
+  String toString() =>
+      'RouteMenuMode($map, $select, scroll: $scroll, deleting: $deleting)';
 }
 
 /// The map [mode] shows, or returns to.
@@ -309,6 +320,9 @@ enum Action {
 
   /// DELETE in the route menu.
   selectDeleteRoute,
+
+  /// NO in the route menu's DELETE.
+  abortRouteDelete,
 
   /// REVERSE ROUTE in the route menu.
   reverseRoute,
@@ -588,6 +602,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     menu.copyWith(select: RouteSelect.newRoute),
     null,
   ),
+  (final RouteMenuMode menu, Action.abortRouteDelete) => (menu._renewed, null),
   (final RouteMenuMode menu, Action.selectDeleteRoute) => (
     menu.copyWith(select: RouteSelect.delete),
     null,
@@ -1198,23 +1213,29 @@ const routeMenuColumns = 4;
 const _menuPoints = 6;
 
 /// A route as the route menu lists it: its place in [routeNames], its
-/// name, boxed while current, and its first points' idents.
+/// name, boxed while chosen, whether it is current, and its first points'
+/// idents.
 typedef RouteColumn = ({
   int index,
   String name,
   KeyDisplay display,
+  bool current,
   List<String> points,
 });
 
-/// The route menu's columns, left to right, from its scroll on; null off
-/// the route menu.
+/// The route menu's columns, left to right, from its scroll on, the route
+/// chosen in DELETE boxed, or else the current one; null off the route
+/// menu.
 List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
-  RouteMenuMode(:final scroll) => [
+  RouteMenuMode(:final scroll, :final deleting) => [
     for (var i = scroll; i < scroll + routeMenuColumns; i++)
       (
         index: i,
         name: routeNames[i],
-        display: i == routes.current ? KeyDisplay.boxed : KeyDisplay.plain,
+        display: i == (deleting ?? routes.current)
+            ? KeyDisplay.boxed
+            : KeyDisplay.plain,
+        current: i == routes.current,
         points: [
           for (final p in routes.sequences[i].take(_menuPoints)) identOf(p),
         ],
@@ -1225,18 +1246,36 @@ List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
 
 /// A press on the route at [index] in the route menu: in NEW, [routes]
 /// with it current, navigation starting at its first point; in DELETE,
-/// [routes] with it emptied, [navigation] following.
-(Routes, Navigation) pressRouteMenu(
+/// [mode] with it chosen for YES or NO.
+(Mode, Routes, Navigation) pressRouteMenu(
   Mode mode,
   Routes routes,
   Navigation navigation,
   int index,
 ) => switch (mode) {
   RouteMenuMode(select: RouteSelect.newRoute) => (
+    mode,
     routes.withCurrent(index),
     const Navigation(),
   ),
-  RouteMenuMode(select: RouteSelect.delete) => (
+  final RouteMenuMode menu => (
+    menu.copyWith(deleting: index),
+    routes,
+    navigation,
+  ),
+  MapMode() => (mode, routes, navigation),
+};
+
+/// YES in the route menu's DELETE: [routes] with the chosen route emptied,
+/// [navigation] following, and [mode] back in NEW; nothing changes while
+/// none is chosen.
+(Mode, Routes, Navigation) confirmRouteDelete(
+  Mode mode,
+  Routes routes,
+  Navigation navigation,
+) => switch (mode) {
+  RouteMenuMode(deleting: final index?) && final menu => (
+    menu._renewed,
     routes.withSequence(index, const []),
     index == routes.current
         ? afterRemoval(navigation, [
@@ -1244,7 +1283,7 @@ List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
           ])
         : navigation,
   ),
-  MapMode() => (routes, navigation),
+  _ => (mode, routes, navigation),
 };
 
 /// REVERSE ROUTE: [routes] with the current one turned around,

@@ -1048,37 +1048,70 @@ void routeMenuTests() {
 
     test('in NEW, a press on a route makes it current, navigation starting '
         'at its first point, no longer direct', () {
-      final (routes, navigation) = pressRouteMenu(
+      final (mode, routes, navigation) = pressRouteMenu(
         rtm,
         Routes().withRoute([1, 2]),
         const Navigation(leg: 1, direct: 2),
         3,
       );
+      expect(mode, rtm);
       expect(routes.current, 3);
       expect(routes.sequences[0], [1, 2]);
       expect(navigation, const Navigation());
     });
 
-    test('in DELETE, a press on a route empties it', () {
+    test('in DELETE, a press on a route chooses it, boxed in place of the '
+        'current, for YES or NO', () {
       const deleting = RouteMenuMode(map: rte, select: RouteSelect.delete);
-      final (routes, navigation) = pressRouteMenu(
+      final routes = Routes().withRoute([1, 2]);
+      expect(routeMenu(deleting, routes)![0].display, KeyDisplay.boxed);
+      final (chosen, same, navigation) = pressRouteMenu(
         deleting,
+        routes,
+        const Navigation(leg: 1),
+        2,
+      );
+      expect(
+        chosen,
+        const RouteMenuMode(map: rte, select: RouteSelect.delete, deleting: 2),
+      );
+      expect(same, routes);
+      expect(navigation, const Navigation(leg: 1));
+      final columns = routeMenu(chosen, routes)!;
+      expect(columns.map((c) => c.display), [
+        KeyDisplay.plain,
+        KeyDisplay.plain,
+        KeyDisplay.boxed,
+        KeyDisplay.plain,
+      ]);
+      expect(columns.map((c) => c.current), [true, false, false, false]);
+    });
+
+    test('YES empties the chosen route, navigation following; NO keeps it; '
+        'either goes back to NEW', () {
+      const chosen = RouteMenuMode(
+        map: rte,
+        select: RouteSelect.delete,
+        deleting: 0,
+      );
+      final (mode, routes, navigation) = confirmRouteDelete(
+        chosen,
         Routes().withRoute([1, 2]).withSequence(2, [3]),
         const Navigation(leg: 1),
-        0,
       );
+      expect(mode, rtm);
       expect(routes.route, isEmpty);
       expect(routes.sequences[2], [3]);
       expect(navigation, const Navigation());
       expect(
-        pressRouteMenu(
-          deleting,
+        confirmRouteDelete(
+          chosen.copyWith(deleting: 2),
           Routes().withRoute([1, 2]),
           const Navigation(leg: 1),
-          2,
-        ).$2,
+        ).$3,
         const Navigation(leg: 1),
       );
+      expect(step(chosen, Action.abortRouteDelete), (rtm, null));
     });
 
     test('REVERSE ROUTE turns the current route around, navigation heading '

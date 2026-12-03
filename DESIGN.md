@@ -200,18 +200,21 @@ display's background, and comes back as it was. Pressing `RTM` again, or
 `RTE`, returns to the RTE sub-page. The bottom row keeps `RTE` at B3, at
 partial intensity, and `RTM` boxed at B4; no other key of the map shows.
 
-Between the side columns, from the top row's height down, the menu
-lists four routes at a time, side by side: each route's name as a key,
-the current one boxed with `CURRENT` under it in smaller text, and
-below, in a tall rounded box, the idents of the route's first six
-points in order. A swipe across the routes scrolls them a route per
-route's width swiped, left toward `J`, no further than the ends.
+The top row's keys, T1 to T4, are four routes' names at a time; the
+current route has `CURRENT` under its name in smaller text, and its name
+is boxed unless DELETE has chosen another. Below each name, in a tall
+rounded box in that slot's column, are the idents of the route's first
+six points in order. A swipe across the routes scrolls them a slot per
+slot's width swiped, left toward `J`, no further than the ends.
 
 - `NEW` and `DELETE`, a selection menu titled `RTE` over L4 and L5,
   attached to the left edge, one of them boxed, `NEW` at first: what a
   press on a route's name does. Under `NEW` it makes the route current,
   navigation starting at its first point, a direct route ended. Under
-  `DELETE` it empties the route; its name stays.
+  `DELETE` it chooses the route, boxing its name, and the menu turns to
+  `YES` and `NO` in the same places: `YES` empties the route, its name
+  staying, and `NO` keeps it. Either brings back `NEW` and `DELETE`,
+  `NEW` boxed.
 - `REVERSE ROUTE` at R5, momentary: turns the current route around,
   navigation heading on to the same point.
 
