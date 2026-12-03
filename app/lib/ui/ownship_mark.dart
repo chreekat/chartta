@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../advisories/advisories.dart';
+import '../tracking/tracking.dart';
 
 /// The phone's position on the map, ownpos: a bold ring around black with
 /// a dot at its exact center, and small antlers on top, in the TSD's

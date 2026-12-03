@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
-import '../advisories/advisories.dart';
+import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';

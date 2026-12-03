@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 
-import '../advisories/advisories.dart';
+import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 
 /// How long a fix may take. A receiver that has been off for days needs
@@ -37,46 +37,18 @@ Future<Fix?> phonePosition() async {
         timeLimit: _fixLimit,
       ),
     );
-    return Fix.of(fix);
-  } on TimeoutException {
-    return null;
-  } on LocationServiceDisabledException {
+    return _fixOf(fix);
+  } on Object {
+    // Timed out, location off, or any failure: no fix.
     return null;
   }
 }
 
-/// What the phone's location source has to say.
-sealed class LocationEvent {
-  const LocationEvent();
-}
-
-/// Tracking (re)began: fixes may follow.
-final class Tracking extends LocationEvent {
-  const Tracking();
-}
-
-/// A fix.
-final class Fix extends LocationEvent {
-  const Fix(this.place, {required this.accuracyM});
-
-  Fix.of(Position fix)
-    : this(
-        Place(lat: fix.latitude, lon: fix.longitude),
-        accuracyM: fix.accuracy,
-      );
-
-  final Place place;
-
-  /// The radius, in meters, the true position is likely within.
-  final double accuracyM;
-}
-
-/// The position cannot be read, for [trouble].
-final class Unavailable extends LocationEvent {
-  const Unavailable(this.trouble);
-
-  final LocationTrouble trouble;
-}
+/// [fix] as the app keeps it.
+Fix _fixOf(Position fix) => Fix(
+  Place(lat: fix.latitude, lon: fix.longitude),
+  accuracyM: fix.accuracy,
+);
 
 /// The phone's position, a fix each second, for as
 /// long as it is listened to: when location is off or refused, it says
@@ -92,7 +64,7 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
       await _either(Geolocator.getServiceStatusStream(), resumed);
       continue;
     }
-    yield const Tracking();
+    yield const TrackingStarted();
     // Fixes until the position stream fails or ends, or location goes off,
     // which the stream itself does not report.
     final fixes = StreamController<LocationEvent>();
@@ -108,7 +80,7 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
         ).listen(
           (fix) {
             if (!fixes.isClosed) {
-              fixes.add(Fix.of(fix));
+              fixes.add(_fixOf(fix));
             }
           },
           onError: (Object _) {
@@ -120,9 +92,13 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
     final service = Geolocator.getServiceStatusStream().listen((status) {
       if (status == ServiceStatus.disabled) fixes.close();
     });
-    yield* fixes.stream;
-    await positions.cancel();
-    await service.cancel();
+    try {
+      yield* fixes.stream;
+    } finally {
+      // Also when the listener cancels, which ends this generator here.
+      await positions.cancel();
+      await service.cancel();
+    }
     // A pause so a lasting failure does not spin.
     if (failed) await Future<void>.delayed(const Duration(seconds: 2));
   }
