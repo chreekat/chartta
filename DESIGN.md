@@ -90,7 +90,8 @@ bearing is not relative to it); latitude and longitude in degrees and
 minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
 be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
-the sub-page.
+the sub-page. The review sits above the map, not on it: a heavy bezel
+with slightly rounded corners, and a soft drop shadow.
 
 There is one route, `ALPHA`: waypoints in the order they are to be
 walked, drawn on the map as a straight green line from each to the next,
