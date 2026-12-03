@@ -162,7 +162,7 @@ The RTE sub-page's left column:
 - `DRAW` at L3, maintained: the DRAW format, for drawing the route out
   point by point. Its status window shows the ident the next waypoint
   gets, as in the POINT sub-page's ADD format. A tap on a waypoint puts
-  it on the route's end; a tap clear of every waypoint drops a new one
+  it on the route's end, unless it is already the last point; a tap clear of every waypoint drops a new one
   there, without free text, and puts that on the end. The route window
   keeps the end in view. DRAW format lasts until DRAW is pressed again
   or another format is entered. Entering it ends the review.

@@ -417,6 +417,14 @@ void main() {
       expect(mode, draw);
     });
 
+    test('in DRAW format, a tap on the route\'s last point does nothing', () {
+      final route = [1, 2];
+      expect(
+        drawPoint(draw, waypoints, route, const Place(lon: 24, lat: 68), 2),
+        (draw, waypoints, route),
+      );
+    });
+
     test('in DRAW format, the route window keeps the route\'s end in view', () {
       final (mode, _, route) = drawPoint(
         draw,

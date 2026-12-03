@@ -983,7 +983,8 @@ typedef RouteRow = ({
 
 /// A tap in DRAW format: [route] with the waypoint at [touched] on its
 /// end, or, touching none, [waypoints] with a new one at [position] and
-/// that on its end; [mode] scrolled to keep the end in view.
+/// that on its end; [mode] scrolled to keep the end in view. A tap on the
+/// route's last point changes nothing.
 (Mode, List<Waypoint>, List<int>) drawPoint(
   Mode mode,
   List<Waypoint> waypoints,
@@ -991,6 +992,9 @@ typedef RouteRow = ({
   Place position,
   int? touched,
 ) {
+  if (touched != null && touched == route.lastOrNull) {
+    return (mode, waypoints, route);
+  }
   final (points, index) = switch (touched) {
     final index? => (waypoints, index),
     null => (addWaypoint(waypoints, position), nextIndex(waypoints)),
