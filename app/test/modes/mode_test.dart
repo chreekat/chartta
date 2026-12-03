@@ -263,21 +263,24 @@ void main() {
 
     test('YES deletes the reviewed waypoint, from the route too, and leaves '
         'it', () {
-      final (mode, waypoints, route) = confirmDelete(
+      final (mode, waypoints, route, navigation) = confirmDelete(
         const MapMode(subPage: PointDelete(reviewing: 1)),
         [lunch, kyla],
         [2, 1, 2],
+        const Navigation(leg: 2, direct: 1),
       );
       expect(mode, const MapMode(subPage: PointSubPage()));
       expect(waypoints, [kyla]);
       expect(route, [2, 2]);
+      expect(navigation, const Navigation(leg: 1));
     });
 
     test('YES does nothing while no waypoint is reviewed', () {
-      final (mode, waypoints, route) = confirmDelete(
+      final (mode, waypoints, route, _) = confirmDelete(
         const MapMode(subPage: PointDelete()),
         [lunch],
         [1],
+        const Navigation(),
       );
       expect(mode, const MapMode(subPage: PointDelete()));
       expect(waypoints, [lunch]);
@@ -521,7 +524,11 @@ void main() {
         [1, 2],
       );
       expect(mapTap(del), MapTap.leaveRoute);
-      expectEdit(leaveRouteAt(del, [1, 2, 1], 1), rte, [2]);
+      expectEdit(
+        edit(leaveRouteAt(del, [1, 2, 1], const Navigation(), 1)),
+        rte,
+        [2],
+      );
     });
 
     test('DIR toggles the DIR format', () {
@@ -544,9 +551,28 @@ void main() {
       expect(next, const Navigation(leg: 1, direct: 1));
     });
 
+    test('route edits keep navigation heading to the same point', () {
+      const navigation = Navigation(leg: 1);
+      expect(
+        pressRouteSlot(review(add, 3), [1, 2], navigation, 0).$3,
+        const Navigation(leg: 2),
+      );
+      expect(
+        pressRouteSlot(del, [1, 2, 3], const Navigation(leg: 2), 0).$3,
+        navigation,
+      );
+      expect(
+        leaveRouteAt(del, [1, 2, 1, 3], const Navigation(leg: 3), 1).$3,
+        navigation,
+      );
+    });
+
     test('in DEL format, a tap on a point off the route stays in DEL '
         'format', () {
-      expectEdit(leaveRouteAt(del, [1, 2], 3), del, [1, 2]);
+      expectEdit(edit(leaveRouteAt(del, [1, 2], const Navigation(), 3)), del, [
+        1,
+        2,
+      ]);
     });
   });
 

@@ -104,12 +104,6 @@ class _MapPageState extends State<MapPage> {
     _waypoints = waypoints;
   });
 
-  void _edit((Mode, List<int>) next) => setState(() {
-    final (mode, route) = next;
-    _mode = mode;
-    _route = route;
-  });
-
   /// The index of the waypoint whose mark is at [screen], if any.
   int? _waypointAt(Offset screen) {
     final map = _map;
@@ -128,7 +122,17 @@ class _MapPageState extends State<MapPage> {
         setState(() => _mode = review(_mode, index));
       case MapTap.leaveRoute:
         if (_waypointAt(screen) case final index?) {
-          _edit(leaveRouteAt(_mode, _route, index));
+          final (mode, route, navigation) = leaveRouteAt(
+            _mode,
+            _route,
+            _navigation,
+            index,
+          );
+          setState(() {
+            _mode = mode;
+            _route = route;
+            _navigation = navigation;
+          });
         }
       case MapTap.directTo:
         if (_waypointAt(screen) case final index?) {
@@ -219,15 +223,17 @@ class _MapPageState extends State<MapPage> {
               );
             },
             onConfirmDelete: () {
-              final (mode, waypoints, route) = confirmDelete(
+              final (mode, waypoints, route, navigation) = confirmDelete(
                 _mode,
                 _waypoints,
                 _route,
+                _navigation,
               );
               setState(() {
                 _mode = mode;
                 _waypoints = waypoints;
                 _route = route;
+                _navigation = navigation;
               });
             },
             routeWindow: routeWindow(_mode, _route, _navigation),

@@ -710,20 +710,31 @@ int? reviewed(Mode mode) => switch (mode) {
 };
 
 /// YES in the DEL format: [waypoints] and [route] without the reviewed
-/// waypoint, and [mode] out of DEL format; nothing changes while none is
-/// reviewed.
-(Mode, List<Waypoint>, List<int>) confirmDelete(
+/// waypoint, [navigation] following, no longer going direct to it, and
+/// [mode] out of DEL format; nothing changes while none is reviewed.
+(Mode, List<Waypoint>, List<int>, Navigation) confirmDelete(
   Mode mode,
   List<Waypoint> waypoints,
   List<int> route,
+  Navigation navigation,
 ) => switch (mode) {
   MapMode(subPage: PointDelete(reviewing: final index?)) && final map => (
     map.copyWith(subPage: const PointSubPage()),
     deleteWaypoint(waypoints, index),
     leaveRoute(route, index),
+    switch (afterRemoval(navigation, _visits(route, index))) {
+      final next when next.direct == index => Navigation(leg: next.leg),
+      final next => next,
+    },
   ),
-  _ => (mode, waypoints, route),
+  _ => (mode, waypoints, route, navigation),
 };
+
+/// The route positions that visit the waypoint [index].
+Iterable<int> _visits(List<int> route, int index) => [
+  for (final (position, i) in route.indexed)
+    if (i == index) position,
+];
 
 /// The route window's slots, R2 to R5.
 const _windowSlots = 4;
@@ -792,7 +803,8 @@ typedef RouteRow = ({
 
 /// A press on the route window slot for [position] in [route]: in ADD
 /// format, the reviewed waypoint goes there, ending the review; in DEL
-/// format, the point there leaves the route; in DIR format, [navigation]
+/// format, the point there leaves the route, [navigation] following either
+/// edit; in DIR format, [navigation]
 /// takes a direct route to it; each ends the format. Otherwise its point
 /// is reviewed.
 (Mode, List<int>, Navigation) pressRouteSlot(
@@ -807,7 +819,7 @@ typedef RouteRow = ({
     (
       _unformatted(review(mode, index)),
       insertIntoRoute(route, position, index),
-      navigation,
+      afterInsert(navigation, position),
     ),
   MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => (
     mode,
@@ -817,7 +829,7 @@ typedef RouteRow = ({
   MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
     _unformatted(mode),
     [...route.take(position), ...route.skip(position + 1)],
-    navigation,
+    afterRemoval(navigation, [position]),
   ),
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct))
       when position < route.length =>
@@ -837,12 +849,20 @@ typedef RouteRow = ({
 (Mode, Navigation) directTo(Mode mode, Navigation navigation, int index) =>
     (_unformatted(mode), Navigation(leg: navigation.leg, direct: index));
 
-/// A tap on the waypoint at [index] in DEL format: [route] without it, out
-/// of DEL format if it was on the route.
-(Mode, List<int>) leaveRouteAt(Mode mode, List<int> route, int index) =>
-    route.contains(index)
-    ? (_unformatted(mode), leaveRoute(route, index))
-    : (mode, route);
+/// A tap on the waypoint at [index] in DEL format: [route] without it,
+/// [navigation] following, out of DEL format if it was on the route.
+(Mode, List<int>, Navigation) leaveRouteAt(
+  Mode mode,
+  List<int> route,
+  Navigation navigation,
+  int index,
+) => route.contains(index)
+    ? (
+        _unformatted(mode),
+        leaveRoute(route, index),
+        afterRemoval(navigation, _visits(route, index)),
+      )
+    : (mode, route, navigation);
 
 /// [mode] out of the RTE sub-page's format.
 Mode _unformatted(Mode mode) => switch (mode) {

@@ -78,3 +78,19 @@ Waypoint? _destinationIn(
   final index? => waypoints.where((w) => w.index == index).firstOrNull,
   null => null,
 };
+
+/// [navigation] once a point is inserted into the route at [position]:
+/// still heading to the same route point, unless the point went in its
+/// place, between the phone and it, and so comes next.
+Navigation afterInsert(Navigation navigation, int position) => Navigation(
+  leg: position < navigation.leg ? navigation.leg + 1 : navigation.leg,
+  direct: navigation.direct,
+);
+
+/// [navigation] once the points at route [positions] are removed: still
+/// heading to the same route point, or, if it went, to the one after it.
+Navigation afterRemoval(Navigation navigation, Iterable<int> positions) =>
+    Navigation(
+      leg: navigation.leg - positions.where((p) => p < navigation.leg).length,
+      direct: navigation.direct,
+    );

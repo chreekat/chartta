@@ -60,4 +60,22 @@ void main() {
       isNull,
     );
   });
+
+  test('a point inserted before the next route point keeps navigation on '
+      'it; one inserted in its place comes next', () {
+    const next = Navigation(leg: 2, direct: 4);
+    expect(afterInsert(next, 0), const Navigation(leg: 3, direct: 4));
+    expect(afterInsert(next, 1), const Navigation(leg: 3, direct: 4));
+    expect(afterInsert(next, 2), next);
+    expect(afterInsert(next, 3), next);
+  });
+
+  test('points removed before the next route point keep navigation on it; '
+      'removing it makes the one after it next', () {
+    const next = Navigation(leg: 2, direct: 4);
+    expect(afterRemoval(next, [0]), const Navigation(leg: 1, direct: 4));
+    expect(afterRemoval(next, [0, 1]), const Navigation(direct: 4));
+    expect(afterRemoval(next, [2]), next);
+    expect(afterRemoval(next, [0, 3]), const Navigation(leg: 1, direct: 4));
+  });
 }

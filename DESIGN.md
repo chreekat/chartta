@@ -103,7 +103,9 @@ thing, not built.) Deleting a waypoint takes it out of the route too.
 
 Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
-Arriving within 50 m of it moves on to the point after. In the middle
+Arriving within 50 m of it moves on to the point after. Editing
+the route keeps navigation on the same point; a point put in its place
+comes next, and if it leaves the route, the one after it does. In the middle
 of the bottom row, between B2 and B3, the command heading shows the
 true bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
