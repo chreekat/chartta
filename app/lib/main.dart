@@ -75,8 +75,8 @@ class _MapPageState extends State<MapPage> {
     super.initState();
     _positions = phonePositions().listen(
       (position) => setState(() {
+        _navigation = arrive(_navigation, _route, _waypoints, _here, position);
         _here = position;
-        _navigation = arrive(_navigation, _route, _waypoints, position);
       }),
       onError: (Object _) {},
     );

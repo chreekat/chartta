@@ -24,26 +24,33 @@ void main() {
     expect(destination(const Navigation(), []), isNull);
   });
 
-  test('arriving near the next route point moves on to the one after it', () {
+  test('coming within 50 m of the next route point moves on to the one '
+      'after it', () {
     final near = Place(lat: at(1).lat + nearby, lon: 24);
     expect(
-      arrive(const Navigation(), route, waypoints, near),
+      arrive(const Navigation(), route, waypoints, null, near),
       const Navigation(leg: 1),
     );
     expect(
-      arrive(const Navigation(), route, waypoints, at(2)),
-      const Navigation(),
+      arrive(const Navigation(), route, waypoints, null, at(2)),
+      Navigation(origin: at(2)),
     );
   });
 
   test('arriving at a direct route\'s point ends the direct route; at a '
       'route point, the route goes on after it', () {
     expect(
-      arrive(const Navigation(direct: 2), route, waypoints, at(2)),
+      arrive(const Navigation(direct: 2), route, waypoints, null, at(2)),
       const Navigation(leg: 2),
     );
     expect(
-      arrive(const Navigation(leg: 1, direct: 4), route, waypoints, at(4)),
+      arrive(
+        const Navigation(leg: 1, direct: 4),
+        route,
+        waypoints,
+        null,
+        at(4),
+      ),
       const Navigation(leg: 1),
     );
   });
@@ -81,5 +88,59 @@ void main() {
     expect(afterRemoval(next, [0, 1]), const Navigation(direct: 4));
     expect(afterRemoval(next, [2]), next);
     expect(afterRemoval(next, [0, 3]), const Navigation(leg: 1, direct: 4));
+  });
+
+  group('passing a point', () {
+    // Meters east and north of a base point, at the latitude the app is
+    // used at.
+    Place m(double east, double north) => Place(
+      lat: 68 + north / 1000 / 111.32,
+      lon: 24 + east / 1000 / (111.32 * 0.374606593),
+    );
+    // A route north, 1 km a leg, then east.
+    final points = [
+      Waypoint(index: 1, position: m(0, 0)),
+      Waypoint(index: 2, position: m(0, 1000)),
+      Waypoint(index: 3, position: m(0, 2000)),
+      Waypoint(index: 4, position: m(1000, 2000)),
+    ];
+    const north = [1, 2, 3, 4];
+    const onLeg1 = Navigation(leg: 1);
+
+    test('abeam, within 100 m, moves on', () {
+      expect(
+        arrive(onLeg1, north, points, m(80, 990), m(80, 1010)),
+        const Navigation(leg: 2),
+      );
+    });
+
+    test('abeam, further than 100 m, does not', () {
+      expect(arrive(onLeg1, north, points, m(150, 990), m(150, 1010)), onLeg1);
+    });
+
+    test('back across the threshold does not', () {
+      expect(arrive(onLeg1, north, points, m(80, 1010), m(80, 990)), onLeg1);
+    });
+
+    test('inside a turn, across the bisector, moves on early', () {
+      const onLeg2 = Navigation(leg: 2);
+      // The turn at the third point is to the right: the inside is
+      // south-east of it.
+      expect(
+        arrive(onLeg2, north, points, m(30, 1930), m(60, 1960)),
+        const Navigation(leg: 3),
+      );
+    });
+
+    test('a direct route is passed abeam of the line from where navigation '
+        'first had a fix for it', () {
+      const direct = Navigation(leg: 1, direct: 4);
+      final started = arrive(direct, north, points, null, m(1000, 1000));
+      expect(started, Navigation(leg: 1, direct: 4, origin: m(1000, 1000)));
+      expect(
+        arrive(started, north, points, m(1080, 1990), m(1080, 2010)),
+        const Navigation(leg: 4),
+      );
+    });
   });
 }

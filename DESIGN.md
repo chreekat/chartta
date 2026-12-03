@@ -103,7 +103,14 @@ thing, not built.) Deleting a waypoint takes it out of the route too.
 
 Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
-Arriving within 50 m of it moves on to the point after. Editing
+Passing it moves on to the point after, as the TSD sequences a
+route, scaled down to walking: coming within 50 m of it from any side, or
+crossing a threshold through it within 100 m of it, from the side the
+way in comes from. The threshold is square to the way in on the outside
+of a turn and bisects the turn on its inside; without a turn it is
+square to the way in on both sides. Where no route point comes before
+it (the first, or a direct route's point), the way in starts at the
+phone's first position after it was set. Editing
 the route keeps navigation on the same point; a point put in its place
 comes next, and if it leaves the route, the one after it does. In the middle
 of the bottom row, between B2 and B3, the command heading shows the
@@ -133,8 +140,8 @@ The RTE sub-page's left column:
   any waypoint, or a press on a window slot, sets a direct route to its
   point and ends DIR format. Navigation then heads straight there: a
   full-intensity line from the phone to the point, the route line at
-  partial intensity. Arriving ends the direct route; if the route
-  visits the point, it goes on from the point after.
+  partial intensity. Passing the point ends the direct route; if the
+  route visits it, it goes on from the point after.
 
 Outside a format, a press on a window slot reviews its point, and a tap
 on a waypoint reviews it, as on the POINT sub-page.
