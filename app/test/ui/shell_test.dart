@@ -9,6 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
+/// The key [mode]'s layout puts at [slot] of [row], found by the label the
+/// layout gives it, so a test of a slot does not depend on which key is
+/// there.
+Finder slot(
+  Mode mode,
+  List<SoftKeySpec?> Function(SoftKeyLayout layout) row,
+  int slot,
+) => find.widgetWithText(SoftKey, row(softKeys(mode))[slot]!.label);
+
 void main() {
   testWidgets('the free text prompt sends what was entered', (tester) async {
     final entered = <String>[];
@@ -42,12 +51,13 @@ void main() {
       ),
     );
     final screen = tester.getRect(find.byType(Shell));
-    final add = tester.getRect(find.widgetWithText(SoftKey, 'ADD'));
-    expect(add.left, screen.left);
+    const mode = MapMode(subPage: PointAdd());
+    final l1 = tester.getRect(slot(mode, (k) => k.left, 0));
+    expect(l1.left, screen.left);
     final window = tester.getRect(find.text('W01'));
     expect(
       window.bottom,
-      lessThan(tester.getRect(find.widgetWithText(SoftKey, 'POINT')).top),
+      lessThan(tester.getRect(slot(mode, (k) => k.bottom, 3)).top),
     );
   });
 
@@ -62,11 +72,13 @@ void main() {
       ),
     );
     final screen = tester.getRect(find.byType(Shell));
-    final point = tester.getRect(find.widgetWithText(SoftKey, 'POINT'));
-    expect(point.bottomRight, screen.bottomRight);
+    const mode = MapMode();
+    final b4 = tester.getRect(slot(mode, (k) => k.bottom, 3));
+    expect(b4.bottomRight, screen.bottomRight);
+    final lowest = softKeys(mode).right.lastIndexWhere((k) => k != null);
     expect(
-      tester.getRect(find.widgetWithText(SoftKey, 'CTR')).bottom,
-      lessThan(point.top),
+      tester.getRect(slot(mode, (k) => k.right, lowest)).bottom,
+      lessThan(b4.top),
     );
   });
 
@@ -149,11 +161,13 @@ void main() {
       ),
     );
     await tester.pumpWidget(shell(const PointSubPage()));
-    final del = tester.getRect(find.widgetWithText(SoftKey, 'DEL'));
+    final l4 = tester.getRect(
+      slot(const MapMode(subPage: PointSubPage()), (k) => k.left, 3),
+    );
     await tester.pumpWidget(shell(const PointDelete()));
     final yes = tester.getRect(find.widgetWithText(SoftKey, 'YES'));
     final no = tester.getRect(find.widgetWithText(SoftKey, 'NO'));
-    expect(no.top, del.top);
+    expect(no.top, l4.top);
     expect(yes.bottom, no.top);
     expect(find.widgetWithText(SoftKey, 'DEL'), findsNothing);
     await tester.tap(find.text('YES'));
@@ -242,12 +256,13 @@ void main() {
         ),
       ),
     );
-    final pp = tester.getRect(find.widgetWithText(SoftKey, 'PP'));
-    final r1 = tester.getRect(find.widgetWithText(SoftKey, 'N-UP'));
-    expect(pp.bottom, lessThanOrEqualTo(r1.top));
-    expect(r1.top - pp.bottom, lessThan(SoftKey.minHeight));
-    await tester.tap(find.text('PP'));
-    expect(keys, [Action.togglePresentPosition]);
+    const mode = MapMode();
+    final t3 = tester.getRect(slot(mode, (k) => k.top, 2));
+    final r1 = tester.getRect(slot(mode, (k) => k.right, 0));
+    expect(t3.bottom, lessThanOrEqualTo(r1.top));
+    expect(r1.top - t3.bottom, lessThan(SoftKey.minHeight));
+    await tester.tap(slot(mode, (k) => k.top, 2));
+    expect(keys, [softKeys(mode).top[2]!.action]);
     expect(
       tester.getRect(find.textContaining('N68 10.39')).bottom,
       lessThan(tester.getRect(find.text('W01')).top),
@@ -306,7 +321,7 @@ void main() {
         ),
       );
       final screen = tester.getRect(find.byType(Shell));
-      final b3 = tester.getRect(find.widgetWithText(SoftKey, 'RTE'));
+      final b3 = tester.getRect(slot(const MapMode(), (k) => k.bottom, 2));
       expect(b3.left, screen.center.dx + Shell.headingGap / 2);
       expect(b3.right, screen.left + screen.width * 3 / 4);
     }
@@ -323,7 +338,7 @@ void main() {
       ),
     );
     final screen = tester.getRect(find.byType(Shell));
-    final t3 = tester.getRect(find.widgetWithText(SoftKey, 'PP'));
+    final t3 = tester.getRect(slot(const MapMode(), (k) => k.top, 2));
     expect(t3.left, screen.center.dx + Shell.headingGap / 2);
     expect(t3.right, screen.left + screen.width * 3 / 4);
   });
