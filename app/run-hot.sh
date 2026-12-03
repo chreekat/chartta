@@ -12,8 +12,8 @@ cd "$(dirname "$0")"
 app_id=net.chreekat.chartta
 pid_file=$(mktemp -u)
 stamp=$(mktemp)
-# The running app's process id and VM service URL, for reattaching; see its
-# use in the loop below.
+# The running app's process id and VM service URL, auth code included, for
+# reattaching; see its use in the loop below.
 service_file=.dart_tool/run-hot-service
 # flutter reloads on SIGUSR1 (restart on SIGUSR2); the pid file only exists while it listens.
 watchexec --quiet --postpone --watch lib --exts dart -- \
@@ -69,9 +69,7 @@ while true; do
       flutter attach -d "$ANDROID_SERIAL" --app-id "$app_id" --pid-file "$pid_file" "$@" | forward no || true
     fi
   else
-    # No auth code in the VM service's URL, so the recorded one stays good;
-    # it listens on the phone's loopback only, reached through adb.
-    flutter run -d "$ANDROID_SERIAL" --disable-service-auth-codes --pid-file "$pid_file" "$@" | forward yes || true
+    flutter run -d "$ANDROID_SERIAL" --pid-file "$pid_file" "$@" | forward yes || true
   fi
   echo "run-hot: flutter exited; reconnecting"
   sleep 1
