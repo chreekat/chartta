@@ -281,7 +281,7 @@ class _MapPageState extends State<MapPage> {
               archivePath: path,
               brightness: _brightness,
               here: _here,
-              hereFreshness: freshness(_check),
+              hereFreshness: freshness(trouble: _trouble, check: _check),
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },

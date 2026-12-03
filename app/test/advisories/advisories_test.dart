@@ -59,10 +59,19 @@ void main() {
     );
   });
 
-  test('the position is stale once a check for a fix has failed', () {
-    expect(freshness(FixCheck.idle), Freshness.live);
-    expect(freshness(FixCheck.checking), Freshness.live);
-    expect(freshness(FixCheck.failed), Freshness.stale);
+  test('the position is stale once a check for a fix has failed, or while '
+      'location is off or refused', () {
+    expect(freshness(trouble: null, check: FixCheck.idle), Freshness.live);
+    expect(freshness(trouble: null, check: FixCheck.checking), Freshness.live);
+    expect(freshness(trouble: null, check: FixCheck.failed), Freshness.stale);
+    expect(
+      freshness(trouble: LocationTrouble.off, check: FixCheck.idle),
+      Freshness.stale,
+    );
+    expect(
+      freshness(trouble: LocationTrouble.refused, check: FixCheck.idle),
+      Freshness.stale,
+    );
   });
 
   test('cleared advisories stay cleared while in force, and come back '

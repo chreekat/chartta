@@ -49,10 +49,14 @@ bool fixCheckDue({
 /// Whether the phone's position is current.
 enum Freshness { live, stale }
 
-/// Whether the phone's position is current, given the [check] for a fix.
-Freshness freshness(FixCheck check) => switch (check) {
-  FixCheck.failed => Freshness.stale,
-  FixCheck.idle || FixCheck.checking => Freshness.live,
+/// Whether the phone's position is current: not while location [trouble]
+/// keeps it from being read, nor once a [check] for a fix failed.
+Freshness freshness({
+  required LocationTrouble? trouble,
+  required FixCheck check,
+}) => switch ((trouble, check)) {
+  (null, FixCheck.idle || FixCheck.checking) => Freshness.live,
+  _ => Freshness.stale,
 };
 
 /// The advisories in force: location [trouble], if any, or else no fix,

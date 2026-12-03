@@ -222,8 +222,8 @@ use the phone's own compass or heading, which are not trusted.
 - The phone's position, ownpos, is a bold ring around black with a dot
   at its exact center, and small antlers on top, in the TSD's ownship
   blue, following the phone while the app is open; the one piece of
-  chrome not in green. While the fix is lost (`NO GPS FIX`) it is
-  drawn hollow and faded at the last one.
+  chrome not in green. While the fix is lost, or location is off or
+  refused, it is drawn hollow and faded at the last one.
 - The status window casts a soft drop shadow, lifting it off the map;
   the command heading and grid status do not.
 - A grid fixed to the display, not the map, divides it into squares,
