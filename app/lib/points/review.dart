@@ -29,17 +29,6 @@ List<String> reviewLines(
     // Datum and MGRS; magnetic bearing, from [here]; distance.
     '${''.padRight(24)}${bearing.padLeft(5)}${distance.padLeft(_width - 29)}',
     // Latitude and longitude; altitude and distance in NM.
-    '${_angle(waypoint.position.lat, 'N', 'S', 2)} '
-            '${_angle(waypoint.position.lon, 'E', 'W', 3)}'
-        .padRight(_width),
+    latLonText(waypoint.position).padRight(_width),
   ];
-}
-
-/// [degrees] as hemisphere, whole degrees padded to [digits], and minutes
-/// to the hundredth.
-String _angle(double degrees, String positive, String negative, int digits) {
-  final hundredths = (degrees.abs() * 6000).round();
-  final whole = (hundredths ~/ 6000).toString().padLeft(digits, '0');
-  final minutes = (hundredths % 6000 / 100).toStringAsFixed(2);
-  return '${degrees < 0 ? negative : positive}$whole $minutes';
 }

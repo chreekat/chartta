@@ -70,46 +70,37 @@ void main() {
     );
   });
 
-  testWidgets('the shell shows the mode\'s keys over the map, boxed as the '
-      'mode says, and sends a pressed key\'s action', (tester) async {
-    final presses = <Action>[];
-    await tester.pumpWidget(
-      host(
-        Shell(
-          mode: const MapMode(orientation: MapOrientation.northUp),
-          map: const ColoredBox(color: Colors.green),
-          onKey: presses.add,
+  testWidgets('the shell shows each of the mode\'s keys over the map, '
+      'boxed as the mode says, and sends its action when pressed', (
+    tester,
+  ) async {
+    for (final mode in const [
+      MapMode(orientation: MapOrientation.northUp),
+      MapMode(orientation: MapOrientation.free),
+    ]) {
+      final presses = <Action>[];
+      await tester.pumpWidget(
+        host(
+          Shell(
+            mode: mode,
+            map: const ColoredBox(color: Colors.green),
+            onKey: presses.add,
+          ),
         ),
-      ),
-    );
-    final keys = tester.widgetList<SoftKey>(find.byType(SoftKey)).toList();
-    expect(keys.map((key) => key.label), [
-      'N-UP',
-      'CTR',
-      'ZOOM',
-      'BRT',
-      'RTE',
-      'POINT',
-    ]);
-    expect(keys[0].display, KeyDisplay.boxed);
-    await tester.tap(find.byType(SoftKey).at(1));
-    expect(presses, [Action.centerOnMe]);
-    await tester.tap(find.widgetWithText(SoftKey, 'POINT'));
-    expect(presses.last, Action.togglePoint);
-
-    await tester.pumpWidget(
-      host(
-        Shell(
-          mode: const MapMode(orientation: MapOrientation.free),
-          map: const ColoredBox(color: Colors.green),
-          onKey: presses.add,
-        ),
-      ),
-    );
-    expect(
-      tester.widget<SoftKey>(find.byType(SoftKey).first).display,
-      KeyDisplay.plain,
-    );
+      );
+      final layout = softKeys(mode);
+      for (final spec in [
+        ...layout.top,
+        ...layout.left,
+        ...layout.right,
+        ...layout.bottom,
+      ].nonNulls) {
+        final key = find.widgetWithText(SoftKey, spec.label);
+        expect(tester.widget<SoftKey>(key).display, spec.display);
+        await tester.tap(key);
+        expect(presses.last, spec.action);
+      }
+    }
   });
 
   testWidgets('a drag up in the zoom menu zooms in, down zooms out, and a '
@@ -234,6 +225,32 @@ void main() {
     expect(
       deltas.fold(0.0, (a, b) => a + b),
       closeTo((1 - minBrightness) / 2, 0.02),
+    );
+  });
+
+  testWidgets('the top row sits just above R1, and PP\'s window shows the '
+      'present position above the status window', (tester) async {
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+          status: const StatusLine('W01'),
+          presentPosition: const ['', 'N68 10.39 E024 5.53'],
+        ),
+      ),
+    );
+    final pp = tester.getRect(find.widgetWithText(SoftKey, 'PP'));
+    final r1 = tester.getRect(find.widgetWithText(SoftKey, 'N-UP'));
+    expect(pp.bottom, lessThanOrEqualTo(r1.top));
+    expect(r1.top - pp.bottom, lessThan(SoftKey.minHeight));
+    await tester.tap(find.text('PP'));
+    expect(keys, [Action.togglePresentPosition]);
+    expect(
+      tester.getRect(find.textContaining('N68 10.39')).bottom,
+      lessThan(tester.getRect(find.text('W01')).top),
     );
   });
 }

@@ -243,6 +243,7 @@ class _MapPageState extends State<MapPage> {
             },
             routeWindow: routeWindow(_mode, _route, _navigation),
             metersPerPixel: _metersPerPixel,
+            presentPosition: presentPositionLines(_mode, _here),
             commandHeading: commandHeading(
               _navigation,
               _route,

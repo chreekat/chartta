@@ -171,23 +171,27 @@ final class MapMode extends Mode {
     this.centering = Centering.idle,
     this.subPage = const NoSubPage(),
     this.menu = OpenMenu.none,
+    this.presentPosition = PresentPosition.hidden,
   });
 
   final MapOrientation orientation;
   final Centering centering;
   final SubPage subPage;
   final OpenMenu menu;
+  final PresentPosition presentPosition;
 
   MapMode copyWith({
     MapOrientation? orientation,
     Centering? centering,
     SubPage? subPage,
     OpenMenu? menu,
+    PresentPosition? presentPosition,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
     subPage: subPage ?? this.subPage,
     menu: menu ?? this.menu,
+    presentPosition: presentPosition ?? this.presentPosition,
   );
 
   @override
@@ -196,14 +200,20 @@ final class MapMode extends Mode {
       other.orientation == orientation &&
       other.centering == centering &&
       other.subPage == subPage &&
-      other.menu == menu;
+      other.menu == menu &&
+      other.presentPosition == presentPosition;
 
   @override
-  int get hashCode => Object.hash(orientation, centering, subPage, menu);
+  int get hashCode =>
+      Object.hash(orientation, centering, subPage, menu, presentPosition);
 
   @override
-  String toString() => 'MapMode($orientation, $centering, $subPage, $menu)';
+  String toString() =>
+      'MapMode($orientation, $centering, $subPage, $menu, $presentPosition)';
 }
+
+/// Whether the present position window shows (PP).
+enum PresentPosition { hidden, shown }
 
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
@@ -216,6 +226,9 @@ enum Action {
   /// NO in the DEL format's menu.
   abortDelete,
   toggleRoute,
+
+  /// PP.
+  togglePresentPosition,
 
   /// DEL on the RTE sub-page.
   toggleRouteDelete,
@@ -280,8 +293,10 @@ typedef SoftKeySpec = ({
 });
 
 /// A mode's soft keys: the left and right columns' slots top down, and
-/// the bottom row's four slots left to right; null where a slot is empty.
+/// the top and bottom rows' four slots left to right; null where a slot
+/// is empty.
 typedef SoftKeyLayout = ({
+  List<SoftKeySpec?> top,
   List<SoftKeySpec?> left,
   List<SoftKeySpec?> right,
   List<SoftKeySpec?> bottom,
@@ -289,8 +304,28 @@ typedef SoftKeyLayout = ({
 
 /// The soft keys of [mode].
 SoftKeyLayout softKeys(Mode mode) => switch (mode) {
-  MapMode(:final orientation, :final centering, :final subPage, :final menu) =>
+  MapMode(
+    :final orientation,
+    :final centering,
+    :final subPage,
+    :final menu,
+    :final presentPosition,
+  ) =>
     (
+      top: [
+        null,
+        null,
+        (
+          label: 'PP',
+          opens: Opens.nothing,
+          display: switch (presentPosition) {
+            PresentPosition.shown => KeyDisplay.boxed,
+            PresentPosition.hidden => KeyDisplay.plain,
+          },
+          action: Action.togglePresentPosition,
+        ),
+        null,
+      ],
       left: switch (subPage) {
         NoSubPage() || PointDelete() => [],
         RouteSubPage(:final format) => [
@@ -415,6 +450,15 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   Action action, {
   List<int> route = const [],
 }) => switch ((mode, action)) {
+  (final MapMode map, Action.togglePresentPosition) => (
+    map.copyWith(
+      presentPosition: switch (map.presentPosition) {
+        PresentPosition.hidden => PresentPosition.shown,
+        PresentPosition.shown => PresentPosition.hidden,
+      },
+    ),
+    null,
+  ),
   (
     MapMode(orientation: MapOrientation.free) && final map,
     Action.toggleNorthUp,
@@ -629,6 +673,23 @@ Status? status(
     _ => null,
   };
 }
+
+/// The present position window's width, in characters.
+const int _presentPositionWidth = 31;
+
+/// The present position window's two lines for the phone at [here], laid
+/// out in the TSD's columns, while [mode] has PP on; null otherwise or
+/// without a fix. Columns for data not kept yet stay blank.
+List<String>? presentPositionLines(Mode mode, Place? here) =>
+    switch ((mode, here)) {
+      (MapMode(presentPosition: PresentPosition.shown), final here?) => [
+        // Datum and MGRS.
+        ''.padRight(_presentPositionWidth),
+        // Latitude and longitude; altitude.
+        latLonText(here).padRight(_presentPositionWidth),
+      ],
+      _ => null,
+    };
 
 /// What a tap on the map does.
 enum MapTap {

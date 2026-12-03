@@ -53,3 +53,17 @@ double bearingDegrees(Place a, Place b) {
 /// [degrees] as the TSD writes a heading: whole degrees, three digits.
 String headingText(double degrees) =>
     (degrees.round() % 360).toString().padLeft(3, '0');
+
+/// [place] as the TSD writes latitude and longitude: hemisphere, whole
+/// degrees, and minutes to the hundredth.
+String latLonText(Place place) =>
+    '${_angle(place.lat, 'N', 'S', 2)} ${_angle(place.lon, 'E', 'W', 3)}';
+
+/// [degrees] as hemisphere, whole degrees padded to [digits], and minutes
+/// to the hundredth.
+String _angle(double degrees, String positive, String negative, int digits) {
+  final hundredths = (degrees.abs() * 6000).round();
+  final whole = (hundredths ~/ 6000).toString().padLeft(digits, '0');
+  final minutes = (hundredths % 6000 / 100).toStringAsFixed(2);
+  return '${degrees < 0 ? negative : positive}$whole $minutes';
+}

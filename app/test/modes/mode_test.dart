@@ -6,6 +6,7 @@ import 'package:chartta/routes/navigation.dart';
 import 'package:test/test.dart';
 
 void main() {
+  presentPositionTests();
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
@@ -716,5 +717,45 @@ void main() {
 
   test('facing north has no follow-up', () {
     expect(after(Effect.faceNorth), isNull);
+  });
+}
+
+void presentPositionTests() {
+  group('PP', () {
+    const shown = MapMode(presentPosition: PresentPosition.shown);
+
+    test('PP sits at T3, boxed while on, and toggles it', () {
+      expect(softKeys(const MapMode()).top, [
+        null,
+        null,
+        (
+          label: 'PP',
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.togglePresentPosition,
+        ),
+        null,
+      ]);
+      expect(softKeys(shown).top[2]?.display, KeyDisplay.boxed);
+      expect(step(const MapMode(), Action.togglePresentPosition), (
+        shown,
+        null,
+      ));
+      expect(step(shown, Action.togglePresentPosition), (
+        const MapMode(),
+        null,
+      ));
+    });
+
+    test('the present position window shows ownpos in the TSD\'s layout '
+        'while PP is on and a fix is known, blank where data is not kept', () {
+      const here = Place(lat: 68.17315, lon: 24.0921);
+      expect(presentPositionLines(shown, here), [
+        '                               ',
+        'N68 10.39 E024 5.53            ',
+      ]);
+      expect(presentPositionLines(shown, null), isNull);
+      expect(presentPositionLines(const MapMode(), here), isNull);
+    });
   });
 }

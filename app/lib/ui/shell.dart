@@ -33,6 +33,7 @@ class Shell extends StatelessWidget {
     this.onRouteSlot,
     this.commandHeading,
     this.metersPerPixel,
+    this.presentPosition,
     super.key,
   });
 
@@ -59,6 +60,9 @@ class Shell extends StatelessWidget {
 
   /// The map's scale at the display's center, once known.
   final double? metersPerPixel;
+
+  /// The present position window's lines, while it shows.
+  final List<String>? presentPosition;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -254,6 +258,32 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
+            // The top row, just above L1 and R1, in reach of a thumb.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom:
+                  SoftKey.minHeight +
+                  columnGap +
+                  columnSlots * SoftKey.minHeight,
+              child: Row(
+                children: [
+                  for (final key in keys.top)
+                    Expanded(
+                      child: switch (key) {
+                        final key? => SoftKey(
+                          label: key.label,
+                          opens: key.opens,
+                          display: key.display,
+                          alignment: Alignment.bottomCenter,
+                          onPressed: () => onKey(key.action),
+                        ),
+                        null => const SizedBox(height: SoftKey.minHeight),
+                      },
+                    ),
+                ],
+              ),
+            ),
             _column(_Edge.left, keys.left),
             _column(_Edge.right, keys.right),
             Positioned(
@@ -294,23 +324,55 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            if (status case final status?)
-              Positioned(
-                left: SoftKey.edgeMargin,
-                right: SoftKey.edgeMargin,
-                bottom:
-                    SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
-                child: _StatusWindow(
-                  status: status,
-                  onFreeText: onFreeText ?? (_) {},
-                ),
+            Positioned(
+              left: SoftKey.edgeMargin,
+              right: SoftKey.edgeMargin,
+              bottom:
+                  SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (presentPosition case final lines?)
+                    Center(
+                      heightFactor: 1,
+                      child: Container(
+                        margin: const EdgeInsets.only(
+                          bottom: SoftKey.edgeMargin,
+                        ),
+                        padding: const EdgeInsets.all(SoftKey.edgeMargin),
+                        decoration: _infoWindow(Theme.of(context).colorScheme),
+                        child: Text(
+                          lines.join('\n'),
+                          style: labelText(
+                            ink: Theme.of(context).colorScheme.onSurface,
+                            paper: Theme.of(context).colorScheme.surface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (status case final status?)
+                    _StatusWindow(
+                      status: status,
+                      onFreeText: onFreeText ?? (_) {},
+                    ),
+                ],
               ),
+            ),
           ],
         );
       },
     );
   }
 }
+
+/// An information window over the map, as the point review and the
+/// present position: rounded, and lifted off the map by a shadow.
+BoxDecoration _infoWindow(ColorScheme scheme) => BoxDecoration(
+  color: scheme.surface,
+  border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+  borderRadius: BorderRadius.circular(_StatusWindow.cornerRadius),
+  boxShadow: _windowShadow,
+);
 
 /// The shadow that lifts the status window off the map.
 const _windowShadow = [
@@ -520,12 +582,7 @@ class _StatusWindow extends StatelessWidget {
     final window = Container(
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       decoration: switch (status) {
-        PointReview() => BoxDecoration(
-          color: scheme.surface,
-          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
-          borderRadius: BorderRadius.circular(cornerRadius),
-          boxShadow: _windowShadow,
-        ),
+        PointReview() => _infoWindow(scheme),
         StatusLine() || FreeTextPrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),

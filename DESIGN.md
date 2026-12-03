@@ -34,7 +34,9 @@ The map fills the whole display. The soft keys are drawn over its edges:
 a column of six slots on each side, filled top down and ending a little
 above a row of four slots across the bottom, B1 to B4, bare text with no
 strip behind them, as on the TSD. B2's and B3's labels sit off their
-slots' centers, outward, leaving the middle to the command heading. A key
+slots' centers, outward, leaving the middle to the command heading. The
+TSD's top row, T1 to T4, sits just above L1 and R1 rather than at the
+top of the display, in reach of a thumb on a phone held in one hand. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 
@@ -55,6 +57,14 @@ The right column, top down, on every sub-page but RTE:
   showing the map's brightness in percent between `HI` and `LO`. A drag
   up in it brightens the map, down dims it, the menu's height for the
   whole range, from 20% to full.
+
+The top row:
+
+- `PP` at T3, maintained: the present position window, centered just
+  above the status window in the review window's rounded box. In the
+  TSD's layout: datum and MGRS, then latitude and longitude and
+  altitude; only latitude and longitude are shown, the rest blank.
+  It shows once the phone's position is known.
 
 The bottom row selects a sub-page, as the TSD's does:
 
