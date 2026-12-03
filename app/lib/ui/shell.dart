@@ -233,33 +233,41 @@ class Shell extends StatelessWidget {
         _column(_Edge.left, keys.left),
         _column(_Edge.right, keys.right),
         Positioned(
+          left: 0,
           right: 0,
           bottom: 0,
           child: Row(
             children: [
-              if (commandHeading case final heading?)
-                SizedBox(
-                  width: keyWidth,
-                  height: SoftKey.minHeight,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _CommandHeading(degrees: heading),
-                  ),
-                ),
-              for (final key in keys.bottom)
-                SizedBox(
-                  width: keyWidth,
-                  child: SoftKey(
-                    label: key.label,
-                    opens: key.opens,
-                    display: key.display,
-                    alignment: Alignment.bottomCenter,
-                    onPressed: () => onKey(key.action),
-                  ),
+              for (final (slot, key) in keys.bottom.indexed)
+                Expanded(
+                  child: switch (key) {
+                    final key? => SoftKey(
+                      label: key.label,
+                      opens: key.opens,
+                      display: key.display,
+                      // B2's and B3's labels make room for the command heading.
+                      alignment: switch (slot) {
+                        1 => const Alignment(-0.5, 1),
+                        2 => const Alignment(0.5, 1),
+                        _ => Alignment.bottomCenter,
+                      },
+                      onPressed: () => onKey(key.action),
+                    ),
+                    null => const SizedBox(height: SoftKey.minHeight),
+                  },
                 ),
             ],
           ),
         ),
+        if (commandHeading case final heading?)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Center(child: _CommandHeading(degrees: heading)),
+            ),
+          ),
         if (status case final status?)
           Positioned(
             left: SoftKey.edgeMargin,
@@ -275,8 +283,8 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The command heading, in a rounded box, as the TSD draws it left of
-/// the bottom row's keys.
+/// The command heading, in a rounded box, a little larger than the keys'
+/// labels, as the TSD draws it between B2 and B3.
 class _CommandHeading extends StatelessWidget {
   const _CommandHeading({required this.degrees});
 
@@ -296,7 +304,10 @@ class _CommandHeading extends StatelessWidget {
       ),
       child: Text(
         headingText(degrees),
-        style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+        style: labelText(
+          ink: scheme.onSurface,
+          paper: scheme.surface,
+        ).copyWith(fontSize: 16),
       ),
     );
   }

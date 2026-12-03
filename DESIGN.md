@@ -32,7 +32,9 @@ Chartta borrows from it:
 
 The map fills the whole display. The soft keys are drawn over its edges:
 a column of six slots on each side, filled top down and ending a little
-above a row along the bottom that ends at the bottom right corner, bare text with no strip behind them, as on the TSD. A key
+above a row of four slots across the bottom, B1 to B4, bare text with no
+strip behind them, as on the TSD. B2's and B3's labels sit off their
+slots' centers, outward, leaving the middle to the command heading. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 
@@ -56,8 +58,9 @@ The right column, top down, on every sub-page but RTE:
 
 The bottom row selects a sub-page, as the TSD's does:
 
-- `RTE`, maintained: the RTE sub-page, for the route.
-- `POINT`, maintained: the POINT sub-page, for the points on the map.
+- `RTE` at B3, maintained: the RTE sub-page, for the route.
+- `POINT` at B4, maintained: the POINT sub-page, for the points on the
+  map.
 
 The POINT sub-page's left column:
 
@@ -100,10 +103,11 @@ thing, not built.) Deleting a waypoint takes it out of the route too.
 
 Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
-Arriving within 50 m of it moves on to the point after. Left of the
-bottom row's keys, the command heading shows the true bearing from the
-phone to that point in three digits, in a rounded box, whenever both
-are known.
+Arriving within 50 m of it moves on to the point after. In the middle
+of the bottom row, between B2 and B3, the command heading shows the
+true bearing from the phone to that point in three digits, a little
+larger than the keys' labels, in a rounded box, whenever both are
+known.
 
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled `A`, attached to the right edge, listing the

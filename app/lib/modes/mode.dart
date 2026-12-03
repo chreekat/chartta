@@ -279,12 +279,12 @@ typedef SoftKeySpec = ({
   Action action,
 });
 
-/// A mode's soft keys: the left and right columns' slots top down, null
-/// where a slot is empty, and the bottom row ending at the right edge.
+/// A mode's soft keys: the left and right columns' slots top down, and
+/// the bottom row's four slots left to right; null where a slot is empty.
 typedef SoftKeyLayout = ({
   List<SoftKeySpec?> left,
   List<SoftKeySpec?> right,
-  List<SoftKeySpec> bottom,
+  List<SoftKeySpec?> bottom,
 });
 
 /// The soft keys of [mode].
@@ -384,6 +384,8 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
         ],
       },
       bottom: [
+        null,
+        null,
         (
           label: 'RTE',
           opens: Opens.subPage,

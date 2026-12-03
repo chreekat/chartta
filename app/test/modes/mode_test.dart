@@ -166,7 +166,7 @@ void main() {
         ),
       ]);
       expect(
-        softKeys(const MapMode(subPage: PointAdd())).bottom.last.display,
+        softKeys(const MapMode(subPage: PointAdd())).bottom.last!.display,
         KeyDisplay.boxed,
       );
     });
@@ -327,19 +327,21 @@ void main() {
         Waypoint(index: i, position: const Place(lon: 24, lat: 68)),
     ];
 
-    test('RTE sits left of POINT in the bottom row, boxed while open, and '
-        'pressing it switches between them', () {
-      expect(softKeys(const MapMode()).bottom.map((k) => k.label), [
+    test('RTE at B3 and POINT at B4 in the bottom row, RTE boxed while open, '
+        'and pressing it switches between them', () {
+      expect(softKeys(const MapMode()).bottom.map((k) => k?.label), [
+        null,
+        null,
         'RTE',
         'POINT',
       ]);
-      expect(softKeys(rte).bottom.first, (
+      expect(softKeys(rte).bottom[2], (
         label: 'RTE',
         opens: Opens.subPage,
         display: KeyDisplay.boxed,
         action: Action.toggleRoute,
       ));
-      expect(softKeys(rte).bottom.last.display, KeyDisplay.plain);
+      expect(softKeys(rte).bottom.last!.display, KeyDisplay.plain);
       expect(step(const MapMode(), Action.toggleRoute), (rte, null));
       expect(step(rte, Action.toggleRoute), (const MapMode(), null));
       expect(step(const MapMode(subPage: PointSubPage()), Action.toggleRoute), (
