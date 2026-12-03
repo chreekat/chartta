@@ -57,9 +57,12 @@ while true; do
     # Attach by the address the running app noted itself; flutter's own
     # search reads the phone's log, which forgets it.
     url=$(adb shell "cat $service_note 2>/dev/null" || true)
-    flutter attach -d "$ANDROID_SERIAL" --app-id "$app_id" ${url:+--debug-url "$url"} --pid-file "$pid_file" "$@" | forward || true
+    flutter attach -d "$ANDROID_SERIAL" --no-dds --app-id "$app_id" ${url:+--debug-url "$url"} --pid-file "$pid_file" "$@" | forward || true
   else
-    flutter run -d "$ANDROID_SERIAL" --pid-file "$pid_file" "$@" | forward || true
+    # No development service: with one attached, the app would note the
+    # service's address on the laptop instead of its own, and one left
+    # behind by a dropped flutter blocks the next attach.
+    flutter run -d "$ANDROID_SERIAL" --no-dds --pid-file "$pid_file" "$@" | forward || true
   fi
   echo "run-hot: flutter exited; reconnecting"
   sleep 1
