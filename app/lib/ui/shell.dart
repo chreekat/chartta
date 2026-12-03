@@ -619,13 +619,16 @@ class _WaypointStatus extends StatelessWidget {
           style: style,
           children: [
             TextSpan(text: ident),
-            if (distance case final km?) ...[
-              TextSpan(
-                text: '  ${km.toStringAsFixed(1)}',
-                style: style.copyWith(fontSize: 19),
-              ),
-              const TextSpan(text: ' KM'),
-            ],
+            // Fixed columns, blank until known, so the window keeps its
+            // size.
+            TextSpan(
+              text: switch (distance) {
+                final km? => km.toStringAsFixed(1),
+                null => '',
+              }.padLeft(7),
+              style: style.copyWith(fontSize: 19),
+            ),
+            TextSpan(text: distance == null ? '   ' : ' KM'),
           ],
         ),
       ),
