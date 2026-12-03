@@ -21,7 +21,7 @@ Future<void> main(List<String> arguments) async {
     )
     ..addOption('name', help: 'Base name of the files', defaultsTo: 'pallas')
     ..addOption('bbox', help: 'west,south,east,north', defaultsTo: defaultBBox)
-    ..addOption('zoom', help: 'Inclusive range', defaultsTo: '8-15')
+    ..addOption('zoom', help: 'Inclusive range', defaultsTo: '0-15')
     ..addOption('concurrency', defaultsTo: '4')
     ..addFlag(
       'resume',
