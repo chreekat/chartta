@@ -91,7 +91,7 @@ enforceable.
 
    The domain code, `geo/`, `points/`, `routes/` and `modes/`, imports
    neither Flutter nor MapLibre, so it can grow (navigation, routing,
-   elevation) without the engine. Places are `LatLon`, our own type;
+   elevation) without the engine. Places are `Place`, our own type, which names no coordinate format;
    `map/` converts to MapLibre's at the edge, and `location/` builds them
    from the GPS fix.
 

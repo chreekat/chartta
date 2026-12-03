@@ -10,7 +10,7 @@ const int _width = 38;
 /// The review window's three lines for [waypoint], laid out in the TSD's
 /// columns, with its bearing and distance from [here] if known. Columns for data not
 /// kept yet stay blank.
-List<String> reviewLines(Waypoint waypoint, {required LatLon? here}) {
+List<String> reviewLines(Waypoint waypoint, {required Place? here}) {
   final (bearing, distance) = switch (here) {
     final here? => (
       '${(bearingDegrees(here, waypoint.position).round() % 360).toString().padLeft(3, '0')}°',

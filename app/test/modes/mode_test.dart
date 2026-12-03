@@ -185,7 +185,7 @@ void main() {
     });
 
     test('shows the ident the next waypoint will get', () {
-      const here = LatLon(lon: 24.1, lat: 68.0);
+      const here = Place(lon: 24.1, lat: 68.0);
       const one = [Waypoint(index: 1, position: here)];
       expect(
         status(const MapMode(subPage: PointAdd()), one),
@@ -208,12 +208,12 @@ void main() {
   group('the DEL format', () {
     final lunch = Waypoint(
       index: 1,
-      position: const LatLon(lon: 24.0921, lat: 68.17315),
+      position: const Place(lon: 24.0921, lat: 68.17315),
       freeText: 'LUNCH',
     );
     final kyla = Waypoint(
       index: 2,
-      position: const LatLon(lon: 24.0, lat: 68.0),
+      position: const Place(lon: 24.0, lat: 68.0),
     );
 
     test('DEL sits at L4 on the POINT sub-page, reviewing or not', () {
@@ -319,7 +319,7 @@ void main() {
 
     final waypoints = [
       for (var i = 1; i <= 6; i++)
-        Waypoint(index: i, position: const LatLon(lon: 24, lat: 68)),
+        Waypoint(index: i, position: const Place(lon: 24, lat: 68)),
     ];
 
     test('RTE sits left of POINT in the bottom row, boxed while open, and '
@@ -464,7 +464,7 @@ void main() {
   group('reviewing a waypoint', () {
     final lunch = Waypoint(
       index: 1,
-      position: const LatLon(lon: 24.0921, lat: 68.17315),
+      position: const Place(lon: 24.0921, lat: 68.17315),
       freeText: 'LUNCH',
     );
 
@@ -482,7 +482,7 @@ void main() {
     });
 
     test('shows it in the status window', () {
-      const here = LatLon(lon: 24.0921, lat: 68.0921);
+      const here = Place(lon: 24.0921, lat: 68.0921);
       expect(
         status(const MapMode(subPage: PointSubPage(reviewing: 1)), [
           lunch,
@@ -507,7 +507,7 @@ void main() {
   });
 
   group('dropping a waypoint', () {
-    const here = LatLon(lon: 24.1, lat: 68.0);
+    const here = Place(lon: 24.1, lat: 68.0);
     const one = [Waypoint(index: 1, position: here)];
 
     test('adds it and prompts for its free text', () {

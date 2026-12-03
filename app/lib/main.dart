@@ -68,7 +68,7 @@ class _MapPageState extends State<MapPage> {
   double _brightness = initialBrightness;
 
   /// The phone's last known position.
-  LatLon? _here;
+  Place? _here;
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -101,7 +101,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Does what a tap on the map at [position], [screen] on the screen, does
   /// in the current mode.
-  void _tap(LatLon position, Offset screen) {
+  void _tap(Place position, Offset screen) {
     switch (mapTap(_mode)) {
       case MapTap.dropWaypoint:
         _update(drop(_mode, _waypoints, position));
@@ -117,7 +117,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// A fresh fix, kept in [_here].
-  Future<LatLon?> _locate() async {
+  Future<Place?> _locate() async {
     final position = await phonePosition();
     if (position != null && mounted) setState(() => _here = position);
     return position;

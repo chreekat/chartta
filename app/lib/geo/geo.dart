@@ -3,9 +3,9 @@ library;
 
 import 'dart:math';
 
-/// A place on the Earth, in WGS 84 degrees.
-final class LatLon {
-  const LatLon({required this.lat, required this.lon});
+/// A place on the Earth, held as WGS 84 latitude and longitude.
+final class Place {
+  const Place({required this.lat, required this.lon});
 
   /// North positive.
   final double lat;
@@ -15,13 +15,13 @@ final class LatLon {
 
   @override
   bool operator ==(Object other) =>
-      other is LatLon && other.lat == lat && other.lon == lon;
+      other is Place && other.lat == lat && other.lon == lon;
 
   @override
   int get hashCode => Object.hash(lat, lon);
 
   @override
-  String toString() => 'LatLon(lat: $lat, lon: $lon)';
+  String toString() => 'Place(lat: $lat, lon: $lon)';
 }
 
 /// The mean radius of the Earth, in kilometers.
@@ -30,7 +30,7 @@ const double _earthRadiusKm = 6371.0088;
 double _rad(double degrees) => degrees * pi / 180;
 
 /// The great-circle distance from [a] to [b], in kilometers.
-double distanceKm(LatLon a, LatLon b) {
+double distanceKm(Place a, Place b) {
   final dLat = _rad(b.lat - a.lat);
   final dLon = _rad(b.lon - a.lon);
   final h =
@@ -41,7 +41,7 @@ double distanceKm(LatLon a, LatLon b) {
 
 /// The initial great-circle bearing from [a] to [b], in true degrees,
 /// from 0 up to 360.
-double bearingDegrees(LatLon a, LatLon b) {
+double bearingDegrees(Place a, Place b) {
   final dLon = _rad(b.lon - a.lon);
   final y = sin(dLon) * cos(_rad(b.lat));
   final x =

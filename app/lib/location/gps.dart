@@ -11,7 +11,7 @@ const _fixLimit = Duration(seconds: 60);
 /// The phone's position, asking for the location permission if the app
 /// does not hold it. Null when location is off, the permission is refused,
 /// or no fix arrives in time.
-Future<LatLon?> phonePosition() async {
+Future<Place?> phonePosition() async {
   if (!await Geolocator.isLocationServiceEnabled()) return null;
   var permission = await Geolocator.checkPermission();
   if (permission == LocationPermission.denied) {
@@ -31,7 +31,7 @@ Future<LatLon?> phonePosition() async {
         timeLimit: _fixLimit,
       ),
     );
-    return LatLon(lat: fix.latitude, lon: fix.longitude);
+    return Place(lat: fix.latitude, lon: fix.longitude);
   } on TimeoutException {
     return null;
   } on LocationServiceDisabledException {

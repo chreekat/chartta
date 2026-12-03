@@ -46,7 +46,7 @@ class MapView extends StatefulWidget {
   final modes.MapTap? tap;
 
   /// Where a tap touched, on the map and on the screen.
-  final void Function(LatLon position, Offset screen) onTap;
+  final void Function(Place position, Offset screen) onTap;
   final void Function(MapController controller) onMapCreated;
 
   @override
@@ -96,7 +96,7 @@ class _MapViewState extends State<MapView> {
     },
     onClick: switch (widget.tap) {
       modes.MapTap() => (event) => widget.onTap(
-        event.point.latLon,
+        event.point.place,
         event.screenPoint,
       ),
       null => null,
@@ -149,7 +149,7 @@ class _MapViewState extends State<MapView> {
 Future<void> perform(
   MapController map,
   modes.Effect effect, {
-  required Future<LatLon?> Function() locate,
+  required Future<Place?> Function() locate,
 }) async {
   switch (effect) {
     case modes.Effect.faceNorth:

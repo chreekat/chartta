@@ -7,14 +7,14 @@ void main() {
   group('the review window', () {
     final waypoint = Waypoint(
       index: 1,
-      position: const LatLon(lon: 24.0921, lat: 68.17315),
+      position: const Place(lon: 24.0921, lat: 68.17315),
       freeText: 'LUNCH',
     );
 
     test('shows index, free text, coordinates, bearing and distance, in '
         'their columns, blank where data is not kept', () {
       expect(
-        reviewLines(waypoint, here: const LatLon(lon: 24.0921, lat: 68.0921)),
+        reviewLines(waypoint, here: const Place(lon: 24.0921, lat: 68.0921)),
         [
           'W01    LUNCH                          ',
           '                        000°    9.0 KM',
@@ -27,7 +27,7 @@ void main() {
       expect(
         reviewLines(
           waypoint,
-          here: const LatLon(lon: 24.0, lat: 68.0),
+          here: const Place(lon: 24.0, lat: 68.0),
         )[1].substring(24, 28),
         '011°',
       );
@@ -40,7 +40,7 @@ void main() {
     test('marks the southern and western hemispheres', () {
       final south = Waypoint(
         index: 12,
-        position: const LatLon(lon: -3.5, lat: -0.25),
+        position: const Place(lon: -3.5, lat: -0.25),
       );
       expect(
         reviewLines(south, here: null)[2].trimRight(),
