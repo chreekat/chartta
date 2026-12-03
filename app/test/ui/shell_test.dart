@@ -1,5 +1,6 @@
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/routes/navigation.dart';
+import 'package:chartta/routes/route.dart';
 import 'package:chartta/ui/shell.dart';
 import 'package:chartta/ui/soft_key.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
@@ -19,6 +20,7 @@ Finder slot(
 
 void main() {
   showTests();
+  routeMenuTests();
   testWidgets('the free text prompt sends what was entered', (tester) async {
     final entered = <String>[];
     await tester.pumpWidget(
@@ -373,5 +375,50 @@ void showTests() {
     expect(label.right, greaterThan(Shell.keyWidth));
     await tester.tapAt(label.centerRight - const Offset(4, 0));
     expect(keys, [Action.toggleWaypointData]);
+  });
+}
+
+void routeMenuTests() {
+  const rtm = RouteMenuMode(map: MapMode(subPage: RouteSubPage()));
+
+  Widget menu(Mode mode, {void Function(int)? onPress}) => host(
+    Shell(
+      mode: mode,
+      map: const ColoredBox(color: Colors.green),
+      onKey: (_) {},
+      routeMenu: routeMenu(mode, Routes().withRoute([1, 2])),
+      onRouteMenu: onPress,
+    ),
+  );
+
+  testWidgets('a tap on a route\'s box of points presses it, as on its name', (
+    tester,
+  ) async {
+    final pressed = <int>[];
+    await tester.pumpWidget(menu(rtm, onPress: pressed.add));
+    await tester.tap(find.text('W02'));
+    expect(pressed, [0]);
+  });
+
+  testWidgets('the route menu\'s selection menu is titled RTE, and DEL once '
+      'DELETE has chosen a route', (tester) async {
+    String title() => [
+      for (final letter in ['T', 'L'])
+        if (find.text(letter).evaluate().isNotEmpty) letter,
+    ].join();
+    await tester.pumpWidget(menu(rtm));
+    expect(find.text('NEW'), findsOneWidget);
+    expect(title(), 'T');
+    await tester.pumpWidget(
+      menu(
+        const RouteMenuMode(
+          map: MapMode(subPage: RouteSubPage()),
+          select: RouteSelect.delete,
+          deleting: 1,
+        ),
+      ),
+    );
+    expect(find.text('YES'), findsOneWidget);
+    expect(title(), 'L');
   });
 }

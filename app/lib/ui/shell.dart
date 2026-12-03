@@ -355,7 +355,8 @@ class Shell extends StatelessWidget {
                 ),
               ),
             // NEW and DELETE, or YES and NO once a route is chosen, in
-            // place of L4 and L5, as on the TSD.
+            // place of L4 and L5, as on the TSD, YES and NO titled as
+            // POINT's are.
             if (mode case RouteMenuMode(:final select, :final deleting))
               _onSlots(
                 _Edge.left,
@@ -363,7 +364,10 @@ class Shell extends StatelessWidget {
                 count: 2,
                 child: _SelectionMenu(
                   edge: _Edge.left,
-                  title: 'RTE',
+                  title: switch (deleting) {
+                    null => 'RTE',
+                    int() => 'DEL',
+                  },
                   child: Column(
                     children: [
                       for (final (label, boxed, onPressed)
@@ -1036,49 +1040,58 @@ class _RouteMenuBand extends StatelessWidget {
                 SizedBox(
                   width: columnWidth,
                   // The route's points start just under its name, over the
-                  // lower part of the name's cell, which still picks it.
+                  // lower part of the name's cell, which still picks it, and
+                  // a tap on them picks it too.
                   child: Stack(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: _nameHeight),
-                        child: Column(
-                          children: [
-                            // Smaller than the names, as on the TSD.
-                            SizedBox(
-                              height: 14,
-                              child: column.current
-                                  ? Text(
-                                      'CURRENT',
-                                      style: style.copyWith(fontSize: 10),
-                                    )
-                                  : null,
-                            ),
-                            Container(
-                              width: double.infinity,
-                              height: _pointsHeight,
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: SoftKey.boxMargin,
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onPress(column.index),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: _nameHeight),
+                          child: Column(
+                            children: [
+                              // Smaller than the names, as on the TSD.
+                              SizedBox(
+                                height: 14,
+                                child: column.current
+                                    ? Text(
+                                        'CURRENT',
+                                        style: style.copyWith(fontSize: 10),
+                                      )
+                                    : null,
                               ),
-                              padding: const EdgeInsets.symmetric(
-                                vertical: SoftKey.edgeMargin,
-                              ),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: ink,
-                                  width: SoftKey.boxWidth,
+                              Container(
+                                width: double.infinity,
+                                height: _pointsHeight,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: SoftKey.boxMargin,
                                 ),
-                                borderRadius: BorderRadius.circular(
-                                  _StatusWindow.cornerRadius,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: SoftKey.edgeMargin,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: ink,
+                                    width: SoftKey.boxWidth,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    _StatusWindow.cornerRadius,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    for (final point in column.points)
+                                      Text(
+                                        point,
+                                        style: style,
+                                        softWrap: false,
+                                      ),
+                                  ],
                                 ),
                               ),
-                              child: Column(
-                                children: [
-                                  for (final point in column.points)
-                                    Text(point, style: style, softWrap: false),
-                                ],
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       SoftKey(

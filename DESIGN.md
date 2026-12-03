@@ -227,7 +227,8 @@ The top row's keys, T1 to T4, are four routes' names at a time; the
 current route has `CURRENT` under its name in smaller text, and its name
 is boxed unless DELETE has chosen another. Below each name, in a tall
 rounded box in that slot's column, are the idents of the route's first
-six points in order. A swipe across the routes scrolls them a slot per
+six points in order; a tap on the box does what a press on the name
+does. A swipe across the routes scrolls them a slot per
 slot's width swiped, left toward `L`, no further than the ends.
 
 The routes come in pages of four, starting at `A`, `E` and `I`. The
@@ -242,7 +243,7 @@ the routes, and does nothing past the first or last page.
   press on a route's name does. Under `NEW` it makes the route current,
   navigation starting at its first point, a direct route ended. Under
   `DELETE` it chooses the route, boxing its name, and the menu turns to
-  `YES` and `NO` in the same places: `YES` empties the route, its name
+  `YES` and `NO` in the same places, titled `DEL` as POINT's are: `YES` empties the route, its name
   staying, and `NO` keeps it. Either brings back `NEW` and `DELETE`,
   `NEW` boxed.
 - `REVERSE ROUTE` at R5, momentary: turns the current route around,
