@@ -1179,6 +1179,24 @@ void showTests() {
       },
     );
 
+    test('changing sub-page or page closes an open ZOOM or BRT bar', () {
+      final brightness = show.copyWith(menu: OpenMenu.brightness);
+      expect(step(brightness, Action.toggleShow).$1, const MapMode());
+      const zoom = MapMode(menu: OpenMenu.zoom);
+      expect(
+        step(zoom, Action.togglePoint).$1,
+        const MapMode(subPage: PointSubPage()),
+      );
+      expect(step(zoom, Action.toggleShow).$1, show);
+      expect(
+        step(
+          const MapMode(subPage: RouteSubPage(), menu: OpenMenu.zoom),
+          Action.toggleRouteMenu,
+        ).$1,
+        const RouteMenuMode(map: MapMode(subPage: RouteSubPage())),
+      );
+    });
+
     test('a tap on the map does nothing on it', () {
       expect(mapTap(show), isNull);
     });

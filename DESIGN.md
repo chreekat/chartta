@@ -73,7 +73,8 @@ The right column, top down, on every sub-page but RTE:
   column's place while open, boxed on three sides and open to the
   screen's edge, its title `ZOOM` written down its inner border, one
   letter under the other, breaking the line. A drag up in it zooms out, down
-  zooms in, about the map's center. A tap in it closes it. The map
+  zooms in, about the map's center. A tap in it closes it, as does
+  changing page or sub-page. The map
   outside it works as usual.
 - `BRT`, at R4 on the SHOW sub-page only: the brightness selection
   menu, drawn and closed like ZOOM's,

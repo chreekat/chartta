@@ -664,8 +664,30 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
 };
 
 /// The mode after [action], given the [route], and what the map must do
-/// for it.
-(Mode, Effect?) step(
+/// for it. Changing page or sub-page closes an open selection menu.
+(Mode, Effect?) step(Mode mode, Action action, {List<int> route = const []}) {
+  final (next, effect) = _step(mode, action, route: route);
+  return (_samePage(mode, next) ? next : _menuClosed(next), effect);
+}
+
+/// Whether [a] and [b] show the same page and sub-page.
+bool _samePage(Mode a, Mode b) =>
+    a.runtimeType == b.runtimeType &&
+    mapOf(a).subPage.runtimeType == mapOf(b).subPage.runtimeType;
+
+/// [mode] with no selection menu open.
+Mode _menuClosed(Mode mode) => switch (mode) {
+  final MapMode map => map.copyWith(menu: OpenMenu.none),
+  RouteMenuMode(:final map, :final select, :final scroll, :final deleting) =>
+    RouteMenuMode(
+      map: map.copyWith(menu: OpenMenu.none),
+      select: select,
+      scroll: scroll,
+      deleting: deleting,
+    ),
+};
+
+(Mode, Effect?) _step(
   Mode mode,
   Action action, {
   List<int> route = const [],
