@@ -82,21 +82,24 @@ enforceable.
 
 6. **Plain Dart for state and dependencies.** State lives in the widget
    that owns it: `MapPage` holds the mode, the waypoints, the route (as
-   waypoint indexes), the map's brightness and the last position fix,
-   and applies the pure functions of decision 5 to them. The position
-   source is `location/`: a stream of location events, which tracks again
-   by itself when location returns, and a one-off fix for CTR, both used
-   only from `MapPage`; code that needs a fix, like `perform`, is handed
-   one as an argument.
+   waypoint indexes), where navigation stands along it, the map's
+   brightness, the tracked position, and the advisories cleared; it
+   applies the pure functions of decision 5 and of `tracking/` to them.
+   The position source is `location/`: a stream of location events,
+   which tracks again by itself when location returns, and a one-off fix,
+   both used only from `MapPage`; code that needs a fix, like `perform`,
+   is handed one as an argument. A hot reload remakes `MapPage`'s
+   listeners, so their code changes take effect without a restart.
    No dependency-injection or state-management framework until plain
    Dart hurts.
 
-   The domain code, `geo/`, `points/`, `routes/`, `modes/` and
-   `advisories/`, imports
-   neither Flutter nor MapLibre, so it can grow (navigation, routing,
-   elevation) without the engine. Places are `Place`, our own type, which names no coordinate format;
-   `map/` converts to MapLibre's at the edge, and `location/` builds them
-   from the GPS fix.
+   The domain code, `geo/`, `points/`, `routes/`, `modes/`, `tracking/`
+   and `advisories/`, imports neither Flutter nor MapLibre, so it can
+   grow (navigation, routing, elevation) without the engine. Places are
+   `Place`, our own type, which names no coordinate format; `map/`
+   converts to MapLibre's at the edge, and `location/` builds them from
+   the GPS fix. At the edge, `map/` draws with `ui/`'s symbols; `ui/`
+   does not reach into `map/`.
 
 7. **MapLibre Native via the `maplibre` Flutter package.** The map
    products end in vector tiles of our own, and MapLibre is the one
@@ -117,18 +120,20 @@ enforceable.
 ## Repository layout
 
     app/                 the Flutter app
-      lib/map/           the engine behind the map widget: style, brightness, picking a tapped waypoint
-      lib/advisories/    the EUFD's advisories, and whether a fix is current
+      lib/advisories/    the EUFD's advisories
+      lib/dev/           debug-build aids for the dev loop
       lib/geo/           places on the Earth, the geometry between them, magnetic declination
-      lib/location/      where the phone is
+      lib/location/      the phone's location source
+      lib/map/           the engine behind the map widget: style, brightness, picking a tapped waypoint
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/points/        waypoints and their review window
-      lib/routes/        the route as an ordered list of waypoints
-      lib/ui/            the TSD shell, its soft keys and selection menus
+      lib/routes/        the route, and navigation along it
+      lib/tracking/      the tracked position: its events, state and transitions
+      lib/ui/            the TSD shell, its soft keys, selection menus, windows and grid
       patches/           our changes to pub packages, applied by flake.nix
       run-hot.sh         the dev loop: hot reload on save, reattach on a dropped link
       test/
-    bin/                 laptop tools: pairing the phone with adb
+    bin/                 laptop tools: pairing the phone with adb, opening adb over Tailscale
     pipeline/            turns official map data into the PMTiles the app reads
 
 ## Cross-cutting
@@ -136,6 +141,7 @@ enforceable.
 - **License.** The app is AGPL-3.0, so GPL-3.0 and more permissive
   dependencies are fine; every dependency's license is still checked
   before it is added.
-- **Testing.** Modes, points and routes: the pure functions tested as
-  data. Shell and soft keys: widget tests for boxing, inverse video, key
+- **Testing.** The domain code (geo, points, routes, modes, tracking,
+  advisories): the pure functions tested as data; declination against
+  the World Magnetic Model's published test values. Shell and soft keys: widget tests for boxing, inverse video, key
   positions and the gestures of the selection menus and route window.

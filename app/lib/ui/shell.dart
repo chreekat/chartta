@@ -59,7 +59,7 @@ class Shell extends StatelessWidget {
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
 
-  /// The true bearing to the point navigation heads to, if known.
+  /// The magnetic bearing to the point navigation heads to, if known.
   final double? commandHeading;
 
   /// The map's scale at the display's center, once known.

@@ -43,8 +43,10 @@ Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 
 ## Phone setup
 
-Everything needs the phone and the laptop on the same Wi-Fi: adb finds the
-phone through its mDNS advertisement, which Tailscale does not carry.
+Pairing and wireless debugging need the phone and the laptop on the same
+Wi-Fi: adb finds the phone through its mDNS advertisement, which
+Tailscale does not carry. Away from it, `app/run-hot.sh` reaches the phone
+over Tailscale instead; see `app/README.md`.
 
 Anything that pushes an APK over `adb` needs the laptop set up once
 (`nixos/mods/android-dev.nix` in the dotfiles does all of it) and then
