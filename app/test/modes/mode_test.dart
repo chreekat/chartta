@@ -100,14 +100,6 @@ void main() {
         (const MapMode(), null),
       );
     });
-
-    test('panning the map stops it following', () {
-      expect(
-        step(const MapMode(centering: Centering.following), Action.panned),
-        (const MapMode(), null),
-      );
-      expect(step(const MapMode(), Action.panned), (const MapMode(), null));
-    });
   });
 
   group('the POINT sub-page', () {

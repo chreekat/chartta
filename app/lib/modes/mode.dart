@@ -223,9 +223,6 @@ enum Action {
 
   /// CTR.
   toggleCenter,
-
-  /// The user moved the map by a gesture.
-  panned,
   togglePoint,
   toggleAdd,
   openDelete,
@@ -449,144 +446,143 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
 
 /// The mode after [action], given the [route], and what the map must do
 /// for it.
-(Mode, Effect?) step(Mode mode, Action action, {List<int> route = const []}) =>
-    switch ((mode, action)) {
-      (final MapMode map, Action.togglePresentPosition) => (
-        map.copyWith(
-          presentPosition: switch (map.presentPosition) {
-            PresentPosition.hidden => PresentPosition.shown,
-            PresentPosition.shown => PresentPosition.hidden,
-          },
+(Mode, Effect?) step(
+  Mode mode,
+  Action action, {
+  List<int> route = const [],
+}) => switch ((mode, action)) {
+  (final MapMode map, Action.togglePresentPosition) => (
+    map.copyWith(
+      presentPosition: switch (map.presentPosition) {
+        PresentPosition.hidden => PresentPosition.shown,
+        PresentPosition.shown => PresentPosition.hidden,
+      },
+    ),
+    null,
+  ),
+  (
+    MapMode(orientation: MapOrientation.free) && final map,
+    Action.toggleNorthUp,
+  ) =>
+    (map.copyWith(orientation: MapOrientation.northUp), Effect.faceNorth),
+  (
+    MapMode(orientation: MapOrientation.northUp) && final map,
+    Action.toggleNorthUp,
+  ) =>
+    (map.copyWith(orientation: MapOrientation.free), null),
+  (MapMode(centering: Centering.free) && final map, Action.toggleCenter) => (
+    map.copyWith(centering: Centering.following),
+    Effect.centerOnPosition,
+  ),
+  (MapMode(centering: Centering.following) && final map, Action.toggleCenter) =>
+    (map.copyWith(centering: Centering.free), null),
+  (
+    MapMode(subPage: PointSubPage() || PointAdd() || PointDelete()) &&
+        final map,
+    Action.togglePoint,
+  ) =>
+    (map.copyWith(subPage: const NoSubPage()), null),
+  (final MapMode map, Action.togglePoint) => (
+    map.copyWith(subPage: const PointSubPage()),
+    null,
+  ),
+  (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRoute) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
+  (final MapMode map, Action.toggleRoute) => (
+    map.copyWith(subPage: const RouteSubPage()),
+    null,
+  ),
+  (MapMode(subPage: final RouteSubPage page) && final map, Action.toggleAdd) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.add
+              ? RouteFormat.plain
+              : RouteFormat.add,
         ),
-        null,
       ),
-      (
-        MapMode(orientation: MapOrientation.free) && final map,
-        Action.toggleNorthUp,
-      ) =>
-        (map.copyWith(orientation: MapOrientation.northUp), Effect.faceNorth),
-      (
-        MapMode(orientation: MapOrientation.northUp) && final map,
-        Action.toggleNorthUp,
-      ) =>
-        (map.copyWith(orientation: MapOrientation.free), null),
-      (MapMode(centering: Centering.free) && final map, Action.toggleCenter) =>
-        (map.copyWith(centering: Centering.following), Effect.centerOnPosition),
-      (
-        MapMode(centering: Centering.following) && final map,
-        Action.toggleCenter || Action.panned,
-      ) =>
-        (map.copyWith(centering: Centering.free), null),
-      (
-        MapMode(subPage: PointSubPage() || PointAdd() || PointDelete()) &&
-            final map,
-        Action.togglePoint,
-      ) =>
-        (map.copyWith(subPage: const NoSubPage()), null),
-      (final MapMode map, Action.togglePoint) => (
-        map.copyWith(subPage: const PointSubPage()),
-        null,
-      ),
-      (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRoute) => (
-        map.copyWith(subPage: const NoSubPage()),
-        null,
-      ),
-      (final MapMode map, Action.toggleRoute) => (
-        map.copyWith(subPage: const RouteSubPage()),
-        null,
-      ),
-      (
-        MapMode(subPage: final RouteSubPage page) && final map,
-        Action.toggleAdd,
-      ) =>
-        (
-          map.copyWith(
-            subPage: page.copyWith(
-              format: page.format == RouteFormat.add
-                  ? RouteFormat.plain
-                  : RouteFormat.add,
-            ),
-          ),
-          null,
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.toggleRouteDelete,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.delete
+              ? RouteFormat.plain
+              : RouteFormat.delete,
         ),
-      (
-        MapMode(subPage: final RouteSubPage page) && final map,
-        Action.toggleRouteDelete,
-      ) =>
-        (
-          map.copyWith(
-            subPage: page.copyWith(
-              format: page.format == RouteFormat.delete
-                  ? RouteFormat.plain
-                  : RouteFormat.delete,
-            ),
-          ),
-          null,
-        ),
-      (
-        MapMode(subPage: final RouteSubPage page) && final map,
-        Action.toggleRouteDirect,
-      ) =>
-        (
-          map.copyWith(
-            subPage: page.copyWith(
-              format: page.format == RouteFormat.direct
-                  ? RouteFormat.plain
-                  : RouteFormat.direct,
-            ),
-          ),
-          null,
-        ),
-      (
-        MapMode(subPage: final RouteSubPage page) && final map,
-        Action.scrollRouteForward || Action.scrollRouteBack,
-      ) =>
-        (
-          map.copyWith(
-            subPage: page.copyWith(
-              scroll:
-                  (_scrollOf(page, route) +
-                          (action == Action.scrollRouteForward ? 1 : -1))
-                      .clamp(0, _maxScroll(page, route)),
-            ),
-          ),
-          null,
-        ),
-      (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
-        map.copyWith(subPage: const PointAdd()),
-        null,
       ),
-      (MapMode(subPage: PointAdd()) && final map, Action.toggleAdd) => (
-        map.copyWith(subPage: const PointSubPage()),
-        null,
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.toggleRouteDirect,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          format: page.format == RouteFormat.direct
+              ? RouteFormat.plain
+              : RouteFormat.direct,
+        ),
       ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.scrollRouteForward || Action.scrollRouteBack,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          scroll:
+              (_scrollOf(page, route) +
+                      (action == Action.scrollRouteForward ? 1 : -1))
+                  .clamp(0, _maxScroll(page, route)),
+        ),
+      ),
+      null,
+    ),
+  (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: const PointAdd()),
+    null,
+  ),
+  (MapMode(subPage: PointAdd()) && final map, Action.toggleAdd) => (
+    map.copyWith(subPage: const PointSubPage()),
+    null,
+  ),
 
-      (
-        MapMode(subPage: PointSubPage(:final reviewing)) && final map,
-        Action.openDelete,
-      ) =>
-        (map.copyWith(subPage: PointDelete(reviewing: reviewing)), null),
-      (
-        MapMode(subPage: PointDelete(:final reviewing)) && final map,
-        Action.abortDelete,
-      ) =>
-        (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
+  (
+    MapMode(subPage: PointSubPage(:final reviewing)) && final map,
+    Action.openDelete,
+  ) =>
+    (map.copyWith(subPage: PointDelete(reviewing: reviewing)), null),
+  (
+    MapMode(subPage: PointDelete(:final reviewing)) && final map,
+    Action.abortDelete,
+  ) =>
+    (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
 
-      (final MapMode map, Action.openZoomMenu) => (
-        map.copyWith(menu: OpenMenu.zoom),
-        null,
-      ),
-      (final MapMode map, Action.openBrightnessMenu) => (
-        map.copyWith(menu: OpenMenu.brightness),
-        null,
-      ),
-      (final MapMode map, Action.closeMenu) => (
-        map.copyWith(menu: OpenMenu.none),
-        null,
-      ),
-      // The key is not shown in this mode.
-      _ => (mode, null),
-    };
+  (final MapMode map, Action.openZoomMenu) => (
+    map.copyWith(menu: OpenMenu.zoom),
+    null,
+  ),
+  (final MapMode map, Action.openBrightnessMenu) => (
+    map.copyWith(menu: OpenMenu.brightness),
+    null,
+  ),
+  (final MapMode map, Action.closeMenu) => (
+    map.copyWith(menu: OpenMenu.none),
+    null,
+  ),
+  // The key is not shown in this mode.
+  _ => (mode, null),
+};
 
 /// What the status window shows.
 sealed class Status {

@@ -305,7 +305,9 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
               onScale: (metersPerPixel) =>
                   setState(() => _metersPerPixel = metersPerPixel),
-              onPanned: () => _send(Action.panned),
+              centering: switch (_mode) {
+                MapMode(:final centering) => centering,
+              },
             ),
             onKey: _send,
             brightness: _brightness,

@@ -55,8 +55,10 @@ The right column, top down, on every sub-page but RTE:
 - `N-UP`, maintained: holds north up.
 - `CTR`, maintained: the map follows the phone's position, centered on
   it at once and at each fix after, as the TSD's center mode keeps the
-  map on the aircraft. Moving the map by a gesture ends it; ZOOM and
-  N-UP do not. Zoom and orientation stay as they were.
+  map on the aircraft. While it does, gestures never move the map off
+  the position: a pinch zooms about it, and a one-finger swipe turns the
+  map about it while north is not held up, and does nothing while it
+  is. Zoom and orientation stay as they were.
 - `ZOOM`: the zoom selection menu, a bar that takes the right
   column's place while open, boxed on three sides and open to the
   screen's edge, its title `ZOOM` written down its inner border, one
@@ -177,9 +179,9 @@ Exactly these:
 
 | Gesture | Effect |
 |---|---|
-| one-finger drag | pan |
-| pinch | zoom, about the pinch center, scale only |
-| two-finger twist | turn the map, only while `N-UP` is off |
+| one-finger drag | pan; under `CTR`, turn the map about the position while `N-UP` is off, nothing while it is on |
+| pinch | zoom, about the pinch center, scale only; under `CTR`, about the position |
+| two-finger twist | turn the map, only while `N-UP` is off; nothing under `CTR` |
 | tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL and DIR formats, review the waypoint it touched; in the RTE sub-page's DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
