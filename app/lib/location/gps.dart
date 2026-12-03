@@ -69,7 +69,7 @@ final class Unavailable extends LocationEvent {
   final LocationTrouble trouble;
 }
 
-/// The phone's position as it moves, a fix per few meters walked, for as
+/// The phone's position, a fix each second, for as
 /// long as it is listened to: when location is off or refused, it says
 /// so, and tracks again once location comes back on or the app is
 /// [resumed] (where a refused permission may have been granted).
@@ -84,18 +84,38 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
       continue;
     }
     yield const Tracking();
-    try {
-      yield* Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-          distanceFilter: 5,
-        ),
-      ).map((fix) => Fix(Place(lat: fix.latitude, lon: fix.longitude)));
-    } on Object {
-      // Location went off, or the stream failed: check again, after a
-      // pause so a lasting failure does not spin.
-      await Future<void>.delayed(const Duration(seconds: 2));
-    }
+    // Fixes until the position stream fails or ends, or location goes off,
+    // which the stream itself does not report.
+    final fixes = StreamController<LocationEvent>();
+    var failed = false;
+    final positions =
+        Geolocator.getPositionStream(
+          // A fix each second, the receiver's own rate, standing still
+          // too, so a missing one may mean a lost fix.
+          locationSettings: AndroidSettings(
+            accuracy: LocationAccuracy.best,
+            intervalDuration: const Duration(seconds: 1),
+          ),
+        ).listen(
+          (fix) {
+            if (!fixes.isClosed) {
+              fixes.add(Fix(Place(lat: fix.latitude, lon: fix.longitude)));
+            }
+          },
+          onError: (Object _) {
+            failed = true;
+            fixes.close();
+          },
+          onDone: fixes.close,
+        );
+    final service = Geolocator.getServiceStatusStream().listen((status) {
+      if (status == ServiceStatus.disabled) fixes.close();
+    });
+    yield* fixes.stream;
+    await positions.cancel();
+    await service.cancel();
+    // A pause so a lasting failure does not spin.
+    if (failed) await Future<void>.delayed(const Duration(seconds: 2));
   }
 }
 

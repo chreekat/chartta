@@ -77,6 +77,9 @@ class _MapPageState extends State<MapPage> {
   /// Why the phone's position cannot be read, if it cannot.
   LocationTrouble? _trouble;
 
+  /// Where a check for a fix stands, once the fixes stop.
+  FixCheck _check = FixCheck.idle;
+
   /// The advisories the user cleared, while they stay in force.
   Set<Advisory> _cleared = const {};
 
@@ -87,7 +90,7 @@ class _MapPageState extends State<MapPage> {
   /// Keeps [_here] current.
   late final StreamSubscription<LocationEvent> _location;
 
-  /// Ages [_here] and the advisories with the clock.
+  /// Checks, with the clock, whether the fixes have stopped.
   late final Timer _clock;
 
   @override
@@ -96,28 +99,56 @@ class _MapPageState extends State<MapPage> {
     _lifecycle = AppLifecycleListener(onResume: () => _resumed.add(null));
     _location = phoneLocation(resumed: _resumed.stream).listen(
       (event) => setState(() {
-        final now = DateTime.now();
         switch (event) {
           case Tracking():
             _trouble = null;
-            _trackingSince = now;
+            _check = FixCheck.idle;
+            _trackingSince = DateTime.now();
           case Fix(:final place):
-            _trouble = null;
-            _navigation = arrive(_navigation, _route, _waypoints, _here, place);
-            _here = place;
-            _lastFix = now;
+            _takeFix(place);
           case Unavailable(:final trouble):
             _trouble = trouble;
+            _check = FixCheck.idle;
         }
-        _cleared = stillCleared(_cleared, _advisories(now));
+        _cleared = stillCleared(_cleared, _advisories);
       }),
     );
-    _clock = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => setState(
-        () => _cleared = stillCleared(_cleared, _advisories(DateTime.now())),
-      ),
-    );
+    _clock = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (fixCheckDue(
+        trouble: _trouble,
+        lastFix: _lastFix,
+        trackingSince: _trackingSince,
+        check: _check,
+        now: DateTime.now(),
+      )) {
+        _checkFix();
+      }
+    });
+  }
+
+  /// [place] as the phone's position, fixed now. Call within setState.
+  void _takeFix(Place place) {
+    _trouble = null;
+    _check = FixCheck.idle;
+    _navigation = arrive(_navigation, _route, _waypoints, _here, place);
+    _here = place;
+    _lastFix = DateTime.now();
+  }
+
+  /// Asks the phone for a fix outright, the regular ones having stopped;
+  /// the fix is lost if none comes.
+  Future<void> _checkFix() async {
+    setState(() => _check = FixCheck.checking);
+    final place = await phonePosition();
+    if (!mounted || _check != FixCheck.checking) return;
+    setState(() {
+      if (place != null) {
+        _takeFix(place);
+      } else {
+        _check = FixCheck.failed;
+      }
+      _cleared = stillCleared(_cleared, _advisories);
+    });
   }
 
   @override
@@ -130,16 +161,11 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// The advisories to show now.
-  List<Advisory> get _shownAdvisories =>
-      shownAdvisories(_advisories(DateTime.now()), _cleared);
+  List<Advisory> get _shownAdvisories => shownAdvisories(_advisories, _cleared);
 
-  /// The advisories in force at [now].
-  Set<Advisory> _advisories(DateTime now) => activeAdvisories(
-    trouble: _trouble,
-    lastFix: _lastFix,
-    trackingSince: _trackingSince,
-    now: now,
-  );
+  /// The advisories in force.
+  Set<Advisory> get _advisories =>
+      activeAdvisories(trouble: _trouble, check: _check);
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -204,7 +230,7 @@ class _MapPageState extends State<MapPage> {
   Future<Place?> _locate() async {
     if (_here case final here?) return here;
     final position = await phonePosition();
-    if (position != null && mounted) setState(() => _here = position);
+    if (position != null && mounted) setState(() => _takeFix(position));
     return position;
   }
 
@@ -255,7 +281,7 @@ class _MapPageState extends State<MapPage> {
               archivePath: path,
               brightness: _brightness,
               here: _here,
-              hereFreshness: freshness(_lastFix, DateTime.now()),
+              hereFreshness: freshness(_check),
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },

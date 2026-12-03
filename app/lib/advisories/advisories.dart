@@ -15,33 +15,56 @@ enum LocationTrouble {
 /// otherwise show.
 enum Advisory { locationOff, locationRefused, noFix }
 
-/// How long a fix stays current.
-const fixLifetime = Duration(seconds: 30);
+/// How long without a fix before checking for one: the fix interval, and
+/// some slack.
+const fixOverdue = Duration(seconds: 10);
+
+/// Where a check for a fix stands: asking the phone for one outright,
+/// once the regular fixes stop, before calling the fix lost.
+enum FixCheck {
+  /// No check: fixes are coming.
+  idle,
+
+  /// Asking for a fix.
+  checking,
+
+  /// The check found none: the fix is lost.
+  failed,
+}
+
+/// Whether a check for a fix is due at [now]: tracking, with no fix since
+/// [lastFix] or, before the first, since tracking began at [trackingSince]
+/// for [fixOverdue], and no check under way or failed.
+bool fixCheckDue({
+  required LocationTrouble? trouble,
+  required DateTime? lastFix,
+  required DateTime? trackingSince,
+  required FixCheck check,
+  required DateTime now,
+}) => switch ((trouble, check, lastFix ?? trackingSince)) {
+  (null, FixCheck.idle, final since?) => now.difference(since) > fixOverdue,
+  _ => false,
+};
 
 /// Whether the phone's position is current.
 enum Freshness { live, stale }
 
-/// Whether a fix taken at [lastFix] is still current at [now].
-Freshness freshness(DateTime? lastFix, DateTime now) =>
-    lastFix != null && now.difference(lastFix) <= fixLifetime
-    ? Freshness.live
-    : Freshness.stale;
+/// Whether the phone's position is current, given the [check] for a fix.
+Freshness freshness(FixCheck check) => switch (check) {
+  FixCheck.failed => Freshness.stale,
+  FixCheck.idle || FixCheck.checking => Freshness.live,
+};
 
-/// The advisories in force at [now]: location [trouble], if any, or else
-/// no fix for [fixLifetime], counting from [lastFix] or, before the
-/// first, from when tracking began, [trackingSince].
+/// The advisories in force: location [trouble], if any, or else no fix,
+/// once a [check] for one failed.
 Set<Advisory> activeAdvisories({
   required LocationTrouble? trouble,
-  required DateTime? lastFix,
-  required DateTime? trackingSince,
-  required DateTime now,
-}) => switch (trouble) {
-  LocationTrouble.off => {Advisory.locationOff},
-  LocationTrouble.refused => {Advisory.locationRefused},
-  null => switch (lastFix ?? trackingSince) {
-    final since? when now.difference(since) > fixLifetime => {Advisory.noFix},
-    _ => {},
-  },
+  required FixCheck check,
+}) => switch ((trouble, check)) {
+  (LocationTrouble.off, _) => {Advisory.locationOff},
+  (LocationTrouble.refused, _) => {Advisory.locationRefused},
+  (null, FixCheck.failed) => {Advisory.noFix},
+  (null, FixCheck.idle || FixCheck.checking) => {},
 };
 
 /// The [active] advisories still to show, in a fixed order, less those

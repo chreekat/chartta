@@ -8,44 +8,61 @@ void main() {
   group('location advisories', () {
     test('location off or refused says so', () {
       expect(
-        activeAdvisories(
-          trouble: LocationTrouble.off,
-          lastFix: null,
-          trackingSince: null,
-          now: now,
-        ),
+        activeAdvisories(trouble: LocationTrouble.off, check: FixCheck.idle),
         {Advisory.locationOff},
       );
       expect(
         activeAdvisories(
           trouble: LocationTrouble.refused,
-          lastFix: ago(5),
-          trackingSince: null,
-          now: now,
+          check: FixCheck.failed,
         ),
         {Advisory.locationRefused},
       );
     });
 
-    test('no fix for 30 s, while tracking, is no fix', () {
-      Set<Advisory> tracking({DateTime? lastFix, required DateTime since}) =>
-          activeAdvisories(
-            trouble: null,
-            lastFix: lastFix,
-            trackingSince: since,
-            now: now,
-          );
-      expect(tracking(lastFix: ago(10), since: ago(100)), isEmpty);
-      expect(tracking(lastFix: ago(40), since: ago(100)), {Advisory.noFix});
-      expect(tracking(since: ago(10)), isEmpty);
-      expect(tracking(since: ago(40)), {Advisory.noFix});
+    test('no fix only once a check for one has failed', () {
+      expect(activeAdvisories(trouble: null, check: FixCheck.idle), isEmpty);
+      expect(
+        activeAdvisories(trouble: null, check: FixCheck.checking),
+        isEmpty,
+      );
+      expect(activeAdvisories(trouble: null, check: FixCheck.failed), {
+        Advisory.noFix,
+      });
     });
   });
 
-  test('a fix is stale after 30 s', () {
-    expect(freshness(ago(10), now), Freshness.live);
-    expect(freshness(ago(40), now), Freshness.stale);
-    expect(freshness(null, now), Freshness.stale);
+  test('a fix is checked for once none has come for 10 s while tracking', () {
+    bool due({DateTime? lastFix, DateTime? since, FixCheck? check}) =>
+        fixCheckDue(
+          trouble: null,
+          lastFix: lastFix,
+          trackingSince: since,
+          check: check ?? FixCheck.idle,
+          now: now,
+        );
+    expect(due(lastFix: ago(5), since: ago(100)), isFalse);
+    expect(due(lastFix: ago(15), since: ago(100)), isTrue);
+    expect(due(since: ago(15)), isTrue);
+    expect(due(since: ago(5)), isFalse);
+    expect(due(lastFix: ago(45), check: FixCheck.checking), isFalse);
+    expect(due(lastFix: ago(45), check: FixCheck.failed), isFalse);
+    expect(
+      fixCheckDue(
+        trouble: LocationTrouble.off,
+        lastFix: ago(45),
+        trackingSince: null,
+        check: FixCheck.idle,
+        now: now,
+      ),
+      isFalse,
+    );
+  });
+
+  test('the position is stale once a check for a fix has failed', () {
+    expect(freshness(FixCheck.idle), Freshness.live);
+    expect(freshness(FixCheck.checking), Freshness.live);
+    expect(freshness(FixCheck.failed), Freshness.stale);
   });
 
   test('cleared advisories stay cleared while in force, and come back '
