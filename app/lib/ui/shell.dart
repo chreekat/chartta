@@ -384,18 +384,15 @@ class _Scale extends StatelessWidget {
 }
 
 /// The TSD's status window: a boxed line of text on the background color,
-/// or a prompt with a field to type into. A point review's line is a
-/// rounded bevel, lifted off the map by a shadow.
+/// or a prompt with a field to type into. A point review's box fits its
+/// text, centered, with rounded corners, lifted off the map by a shadow.
 class _StatusWindow extends StatelessWidget {
   const _StatusWindow({required this.status, required this.onFreeText});
 
   final Status status;
   final void Function(String text) onFreeText;
 
-  /// The width of a point review's bevel.
-  static const double bevelWidth = 2 * SoftKey.boxWidth;
-
-  /// The rounding of a point review's outer edge.
+  /// The corner radius of a point review's box.
   static const double cornerRadius = 8;
 
   @override
@@ -407,7 +404,15 @@ class _StatusWindow extends StatelessWidget {
       decoration: switch (status) {
         PointReview() => BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(cornerRadius - bevelWidth),
+          border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
+          borderRadius: BorderRadius.circular(cornerRadius),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
         ),
         StatusLine() || FreeTextPrompt() => BoxDecoration(
           color: scheme.surface,
@@ -444,30 +449,7 @@ class _StatusWindow extends StatelessWidget {
       },
     );
     return switch (status) {
-      // Lit from the top left.
-      PointReview() => Container(
-        padding: const EdgeInsets.all(bevelWidth),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(scheme.onSurface, Colors.white, 0.5)!,
-              scheme.onSurface,
-              Color.lerp(scheme.onSurface, Colors.black, 0.5)!,
-            ],
-          ),
-          borderRadius: BorderRadius.circular(cornerRadius),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x99000000),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: window,
-      ),
+      PointReview() => Center(heightFactor: 1, child: window),
       StatusLine() || FreeTextPrompt() => window,
     };
   }
