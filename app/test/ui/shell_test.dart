@@ -18,6 +18,7 @@ Finder slot(
 ) => find.widgetWithText(SoftKey, row(softKeys(mode))[slot]!.label);
 
 void main() {
+  showTests();
   testWidgets('the free text prompt sends what was entered', (tester) async {
     final entered = <String>[];
     await tester.pumpWidget(
@@ -333,5 +334,44 @@ void main() {
         expect(third.width, closeTo(width, 1e-9));
       }
     }
+  });
+}
+
+void showTests() {
+  testWidgets('the top row\'s texts line up, with or without a page arrow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+        ),
+      ),
+    );
+    expect(
+      tester.getRect(find.text('SHOW')).top,
+      closeTo(tester.getRect(find.text('PP')).top, 0.5),
+    );
+  });
+
+  testWidgets('a tap anywhere on a long side label presses its key', (
+    tester,
+  ) async {
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: ShowSubPage()),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+        ),
+      ),
+    );
+    final label = tester.getRect(find.text('WAYPOINT DATA'));
+    expect(label.right, greaterThan(Shell.keyWidth));
+    await tester.tapAt(label.centerRight - const Offset(4, 0));
+    expect(keys, [Action.toggleWaypointData]);
   });
 }

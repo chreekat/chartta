@@ -194,7 +194,17 @@ class Shell extends StatelessWidget {
                       _RowEdge.bottom => Alignment.bottomCenter,
                     },
                     anchor: _rowLabelAnchor(edge, slot),
-                    margin: rowKeyMargin,
+                    margin: switch ((edge, key.opens)) {
+                      // Room for the arrow a page key has, so every
+                      // label's text sits at one height.
+                      (_RowEdge.top, Opens.nothing) => rowKeyMargin.copyWith(
+                        top:
+                            rowKeyMargin.top +
+                            PageArrow.height +
+                            SoftKey.boxMargin,
+                      ),
+                      _ => rowKeyMargin,
+                    },
                     onPressed: () => onKey(key.action),
                   ),
                   null => const SizedBox(height: SoftKey.minHeight),
@@ -232,25 +242,37 @@ class Shell extends StatelessWidget {
     vertical: SoftKey.edgeMargin,
   );
 
-  Widget _column(_Edge edge, List<SoftKeySpec?> keys) => _onSlots(
-    edge,
-    first: 0,
-    count: columnSlots,
+  /// Each key's cell is as wide as the column or its label, whichever is
+  /// wider, so the whole label takes the touch.
+  Widget _column(_Edge edge, List<SoftKeySpec?> keys) => Positioned(
+    left: edge == _Edge.left ? 0 : null,
+    right: edge == _Edge.right ? 0 : null,
+    bottom: columnBottom,
+    height: columnSlots * SoftKey.minHeight,
     child: Column(
+      crossAxisAlignment: switch (edge) {
+        _Edge.left => CrossAxisAlignment.start,
+        _Edge.right => CrossAxisAlignment.end,
+      },
       children: [
         for (final key in keys)
           SizedBox(
             height: SoftKey.minHeight,
             child: switch (key) {
-              final key? => SoftKey(
-                label: key.label,
-                opens: key.opens,
-                display: key.display,
-                alignment: switch (edge) {
-                  _Edge.left => Alignment.centerLeft,
-                  _Edge.right => Alignment.centerRight,
-                },
-                onPressed: () => onKey(key.action),
+              final key? => IntrinsicWidth(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: keyWidth),
+                  child: SoftKey(
+                    label: key.label,
+                    opens: key.opens,
+                    display: key.display,
+                    alignment: switch (edge) {
+                      _Edge.left => Alignment.centerLeft,
+                      _Edge.right => Alignment.centerRight,
+                    },
+                    onPressed: () => onKey(key.action),
+                  ),
+                ),
               ),
               null => null,
             },
