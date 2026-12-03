@@ -114,7 +114,7 @@ void main() {
     }
   });
 
-  testWidgets('a drag up in the zoom menu zooms in, down zooms out, and a '
+  testWidgets('a drag up in the zoom menu zooms out, down zooms in, and a '
       'tap in it closes it', (tester) async {
     final zooms = <double>[];
     final keys = <Action>[];
@@ -128,18 +128,18 @@ void main() {
         ),
       ),
     );
-    final menu = tester.getCenter(find.text('IN')) + const Offset(0, 100);
+    final menu = tester.getCenter(find.text('OUT')) + const Offset(0, 100);
     await tester.dragFrom(
       menu,
       const Offset(0, -2 * Shell.dragPerZoomLevel - kTouchSlop),
     );
-    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(2, 0.05));
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(-2, 0.05));
     zooms.clear();
     await tester.dragFrom(
       menu,
       const Offset(0, Shell.dragPerZoomLevel + kTouchSlop),
     );
-    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(-1, 0.05));
+    expect(zooms.fold(0.0, (a, b) => a + b), closeTo(1, 0.05));
     expect(keys, isEmpty);
     await tester.tapAt(const Offset(200, 200));
     expect(keys, isEmpty);

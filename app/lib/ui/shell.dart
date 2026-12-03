@@ -284,8 +284,8 @@ class Shell extends StatelessWidget {
                 OpenMenu.zoom => [
                   _dragMenu(
                     title: 'ZOOM',
-                    scale: const _Scale(top: 'IN', bottom: 'OUT'),
-                    onDrag: (up) => onZoom?.call(up / dragPerZoomLevel),
+                    scale: const _Scale(top: 'OUT', bottom: 'IN'),
+                    onDrag: (up) => onZoom?.call(-up / dragPerZoomLevel),
                   ),
                 ],
                 OpenMenu.brightness => [
