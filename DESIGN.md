@@ -209,6 +209,7 @@ use the phone's own compass or heading, which are not trusted.
   three across its narrow side, with lines crossing at its center: thin,
   translucent dark lines, as on the TSD. The grid status at the top row's
   right end, as on the TSD, gives a square's side at the current zoom (`3.7KM`, or `850M` under a
-  kilometer), in a rounded box.
+  kilometer), in a rounded box, its text a little smaller than the
+  labels and its line level with their baseline, as on the TSD.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.

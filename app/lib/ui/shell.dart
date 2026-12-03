@@ -73,6 +73,11 @@ class Shell extends StatelessWidget {
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
 
+  /// The height of a row's label baseline above the row's bottom: the
+  /// key's margins and box, and the label's descent.
+  static const double _labelBaseline =
+      SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 3;
+
   /// The top row's height above the display's bottom: just above L1 and
   /// R1.
   static const double _topRowBottom =
@@ -175,7 +180,18 @@ class Shell extends StatelessWidget {
                 child: IgnorePointer(
                   child: Align(
                     alignment: Alignment.bottomRight,
-                    child: _Readout(gridStatus(square * metersPerPixel / 1000)),
+                    // Smaller than the labels, its line resting on their
+                    // baseline, as on the TSD.
+                    child: _Readout(
+                      gridStatus(square * metersPerPixel / 1000),
+                      fontSize: 11.5,
+                      margin: const EdgeInsets.fromLTRB(
+                        SoftKey.edgeMargin,
+                        0,
+                        SoftKey.edgeMargin,
+                        _labelBaseline,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -389,17 +405,21 @@ const _windowShadow = [
 /// A readout in a rounded box, as the TSD draws the command heading and
 /// the grid status: [text] at [fontSize].
 class _Readout extends StatelessWidget {
-  const _Readout(this.text, {this.fontSize = 14});
+  const _Readout(
+    this.text, {
+    this.fontSize = 14,
+    this.margin = const EdgeInsets.all(SoftKey.edgeMargin),
+  });
 
   final String text;
   final double fontSize;
+  final EdgeInsets margin;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      // Level with the keys' labels.
-      margin: const EdgeInsets.all(SoftKey.edgeMargin),
+      margin: margin,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: scheme.surface,
