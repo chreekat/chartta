@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../geo/geo.dart';
 import '../map/brightness.dart';
+import '../map/grid.dart';
 import '../modes/mode.dart';
 import '../points/waypoint.dart' show freeTextLimit;
 import 'label_text.dart';
@@ -31,6 +32,7 @@ class Shell extends StatelessWidget {
     this.routeWindow,
     this.onRouteSlot,
     this.commandHeading,
+    this.metersPerPixel,
     super.key,
   });
 
@@ -54,6 +56,9 @@ class Shell extends StatelessWidget {
 
   /// The true bearing to the point navigation heads to, if known.
   final double? commandHeading;
+
+  /// The map's scale at the display's center, once known.
+  final double? metersPerPixel;
 
   /// The width of a soft key's cell.
   static const double keyWidth = 104;
@@ -138,157 +143,182 @@ class Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final keys = softKeys(mode);
-    return Stack(
-      children: [
-        Positioned.fill(child: map),
-        if (routeWindow case (:final title, :final rows))
-          _onSlots(
-            _Edge.right,
-            first: 1,
-            count: rows.length,
-            child: _RouteSwipe(
-              onScroll: onKey,
-              child: _SelectionMenu(
-                edge: _Edge.right,
-                title: title,
-                child: Column(
-                  children: [
-                    for (final row in rows)
-                      SizedBox(
-                        height: SoftKey.minHeight,
-                        child: switch (row) {
-                          (
-                            :final label,
-                            :final display,
-                            :final underline,
-                            :final position,
-                          ) =>
-                            SoftKey(
-                              label: label,
-                              display: display,
-                              underline: underline,
-                              alignment: Alignment.center,
-                              onPressed: () => onRouteSlot?.call(position),
-                            ),
-                          null => null,
-                        },
-                      ),
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final square = gridSquare(
+          width: constraints.maxWidth,
+          height: constraints.maxHeight,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(child: map),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _GridPainter(square: square)),
               ),
             ),
-          ),
-        if (mode case MapMode(:final menu))
-          ...switch (menu) {
-            OpenMenu.none => [],
-            OpenMenu.zoom => [
-              _dragMenu(
-                title: 'ZOOM',
-                scale: const _Scale(top: 'IN', bottom: 'OUT'),
-                onDrag: (up) => onZoom?.call(up / dragPerZoomLevel),
-              ),
-            ],
-            OpenMenu.brightness => [
-              _dragMenu(
-                title: 'BRT',
-                scale: _Scale(
-                  top: 'HI',
-                  middle: '${(brightness * 100).round()}%',
-                  bottom: 'LO',
-                ),
-                onDrag: (up) => onBrightness?.call(
-                  up / dragPerBrightness * (1 - minBrightness),
+            if (metersPerPixel case final metersPerPixel?)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: _Readout(gridStatus(square * metersPerPixel / 1000)),
                 ),
               ),
-            ],
-          },
-        // YES and NO in place of L3 and L4, as on the TSD.
-        if (mode case MapMode(subPage: PointDelete()))
-          _onSlots(
-            _Edge.left,
-            first: 2,
-            count: 2,
-            child: _SelectionMenu(
-              edge: _Edge.left,
-              title: 'DEL',
-              child: Column(
+            if (routeWindow case (:final title, :final rows))
+              _onSlots(
+                _Edge.right,
+                first: 1,
+                count: rows.length,
+                child: _RouteSwipe(
+                  onScroll: onKey,
+                  child: _SelectionMenu(
+                    edge: _Edge.right,
+                    title: title,
+                    child: Column(
+                      children: [
+                        for (final row in rows)
+                          SizedBox(
+                            height: SoftKey.minHeight,
+                            child: switch (row) {
+                              (
+                                :final label,
+                                :final display,
+                                :final underline,
+                                :final position,
+                              ) =>
+                                SoftKey(
+                                  label: label,
+                                  display: display,
+                                  underline: underline,
+                                  alignment: Alignment.center,
+                                  onPressed: () => onRouteSlot?.call(position),
+                                ),
+                              null => null,
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (mode case MapMode(:final menu))
+              ...switch (menu) {
+                OpenMenu.none => [],
+                OpenMenu.zoom => [
+                  _dragMenu(
+                    title: 'ZOOM',
+                    scale: const _Scale(top: 'IN', bottom: 'OUT'),
+                    onDrag: (up) => onZoom?.call(up / dragPerZoomLevel),
+                  ),
+                ],
+                OpenMenu.brightness => [
+                  _dragMenu(
+                    title: 'BRT',
+                    scale: _Scale(
+                      top: 'HI',
+                      middle: '${(brightness * 100).round()}%',
+                      bottom: 'LO',
+                    ),
+                    onDrag: (up) => onBrightness?.call(
+                      up / dragPerBrightness * (1 - minBrightness),
+                    ),
+                  ),
+                ],
+              },
+            // YES and NO in place of L3 and L4, as on the TSD.
+            if (mode case MapMode(subPage: PointDelete()))
+              _onSlots(
+                _Edge.left,
+                first: 2,
+                count: 2,
+                child: _SelectionMenu(
+                  edge: _Edge.left,
+                  title: 'DEL',
+                  child: Column(
+                    children: [
+                      for (final (label, onPressed) in [
+                        ('YES', onConfirmDelete ?? () {}),
+                        ('NO', () => onKey(Action.abortDelete)),
+                      ])
+                        SizedBox(
+                          height: SoftKey.minHeight,
+                          child: SoftKey(
+                            label: label,
+                            display: KeyDisplay.plain,
+                            alignment: Alignment.centerLeft,
+                            onPressed: onPressed,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            _column(_Edge.left, keys.left),
+            _column(_Edge.right, keys.right),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Row(
                 children: [
-                  for (final (label, onPressed) in [
-                    ('YES', onConfirmDelete ?? () {}),
-                    ('NO', () => onKey(Action.abortDelete)),
-                  ])
-                    SizedBox(
-                      height: SoftKey.minHeight,
-                      child: SoftKey(
-                        label: label,
-                        display: KeyDisplay.plain,
-                        alignment: Alignment.centerLeft,
-                        onPressed: onPressed,
-                      ),
+                  for (final (slot, key) in keys.bottom.indexed)
+                    Expanded(
+                      child: switch (key) {
+                        final key? => SoftKey(
+                          label: key.label,
+                          opens: key.opens,
+                          display: key.display,
+                          // B2's and B3's labels make room for the command heading.
+                          alignment: switch (slot) {
+                            1 => const Alignment(-0.5, 1),
+                            2 => const Alignment(0.5, 1),
+                            _ => Alignment.bottomCenter,
+                          },
+                          onPressed: () => onKey(key.action),
+                        ),
+                        null => const SizedBox(height: SoftKey.minHeight),
+                      },
                     ),
                 ],
               ),
             ),
-          ),
-        _column(_Edge.left, keys.left),
-        _column(_Edge.right, keys.right),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Row(
-            children: [
-              for (final (slot, key) in keys.bottom.indexed)
-                Expanded(
-                  child: switch (key) {
-                    final key? => SoftKey(
-                      label: key.label,
-                      opens: key.opens,
-                      display: key.display,
-                      // B2's and B3's labels make room for the command heading.
-                      alignment: switch (slot) {
-                        1 => const Alignment(-0.5, 1),
-                        2 => const Alignment(0.5, 1),
-                        _ => Alignment.bottomCenter,
-                      },
-                      onPressed: () => onKey(key.action),
-                    ),
-                    null => const SizedBox(height: SoftKey.minHeight),
-                  },
+            if (commandHeading case final heading?)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: _Readout(headingText(heading), fontSize: 16),
+                  ),
                 ),
-            ],
-          ),
-        ),
-        if (commandHeading case final heading?)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Center(child: _CommandHeading(degrees: heading)),
-            ),
-          ),
-        if (status case final status?)
-          Positioned(
-            left: SoftKey.edgeMargin,
-            right: SoftKey.edgeMargin,
-            bottom: SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
-            child: _StatusWindow(
-              status: status,
-              onFreeText: onFreeText ?? (_) {},
-            ),
-          ),
-      ],
+              ),
+            if (status case final status?)
+              Positioned(
+                left: SoftKey.edgeMargin,
+                right: SoftKey.edgeMargin,
+                bottom:
+                    SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
+                child: _StatusWindow(
+                  status: status,
+                  onFreeText: onFreeText ?? (_) {},
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// The command heading, in a rounded box, a little larger than the keys'
-/// labels, as the TSD draws it between B2 and B3.
-class _CommandHeading extends StatelessWidget {
-  const _CommandHeading({required this.degrees});
+/// A readout in a rounded box, as the TSD draws the command heading and
+/// the grid status: [text] at [fontSize].
+class _Readout extends StatelessWidget {
+  const _Readout(this.text, {this.fontSize = 14});
 
-  final double degrees;
+  final String text;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -303,14 +333,39 @@ class _CommandHeading extends StatelessWidget {
         borderRadius: BorderRadius.circular(SoftKey.minHeight),
       ),
       child: Text(
-        headingText(degrees),
+        text,
         style: labelText(
           ink: scheme.onSurface,
           paper: scheme.surface,
-        ).copyWith(fontSize: 16),
+        ).copyWith(fontSize: fontSize),
       ),
     );
   }
+}
+
+/// The display grid: lines [square] apart, one crossing at the center,
+/// thin and translucent dark over the map, as on the TSD.
+class _GridPainter extends CustomPainter {
+  _GridPainter({required this.square});
+
+  final double square;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0x4D000000)
+      ..strokeWidth = 1;
+    final center = size.center(Offset.zero);
+    for (var x = center.dx % square; x < size.width; x += square) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (var y = center.dy % square; y < size.height; y += square) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => old.square != square;
 }
 
 /// Turns vertical swipes over [child] into route scrolls sent to

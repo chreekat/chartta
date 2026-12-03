@@ -58,6 +58,9 @@ class _MapPageState extends State<MapPage> {
   /// Where navigation stands along [_route].
   Navigation _navigation = const Navigation();
 
+  /// The map's scale at the display's center, once known.
+  double? _metersPerPixel;
+
   /// How bright the map is drawn.
   double _brightness = initialBrightness;
 
@@ -205,6 +208,8 @@ class _MapPageState extends State<MapPage> {
               tap: mapTap(_mode),
               onTap: _tap,
               onMapCreated: (controller) => _map = controller,
+              onScale: (metersPerPixel) =>
+                  setState(() => _metersPerPixel = metersPerPixel),
             ),
             onKey: _send,
             brightness: _brightness,
@@ -226,6 +231,7 @@ class _MapPageState extends State<MapPage> {
               });
             },
             routeWindow: routeWindow(_mode, _route, _navigation),
+            metersPerPixel: _metersPerPixel,
             commandHeading: commandHeading(
               _navigation,
               _route,

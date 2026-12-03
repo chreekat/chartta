@@ -36,6 +36,7 @@ class MapView extends StatefulWidget {
     required this.tap,
     required this.onTap,
     required this.onMapCreated,
+    required this.onScale,
     super.key,
   });
 
@@ -59,6 +60,10 @@ class MapView extends StatefulWidget {
   final void Function(Place position, Offset screen) onTap;
   final void Function(MapController controller) onMapCreated;
 
+  /// The map's scale at the display's center, in meters per logical
+  /// pixel, each time it changes.
+  final void Function(double metersPerPixel) onScale;
+
   @override
   State<MapView> createState() => _MapViewState();
 }
@@ -73,6 +78,13 @@ class _MapViewState extends State<MapView> {
   );
 
   StyleController? _loaded;
+  MapController? _controller;
+
+  void _reportScale(Geographic center) {
+    if (_controller case final map?) {
+      widget.onScale(map.getMetersPerPixelAtLatitude(center.lat));
+    }
+  }
 
   @override
   void didUpdateWidget(MapView old) {
@@ -99,8 +111,13 @@ class _MapViewState extends State<MapView> {
         scrollWheel: false,
       ),
     ),
-    onMapCreated: widget.onMapCreated,
+    onMapCreated: (controller) {
+      _controller = controller;
+      widget.onMapCreated(controller);
+    },
+    onCameraMove: (event) => _reportScale(event.camera.center),
     onStyleLoaded: (style) {
+      if (_controller case final map?) _reportScale(map.getCamera().center);
       _loaded = style;
       _setBrightness(style, widget.brightness);
     },

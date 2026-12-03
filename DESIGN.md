@@ -172,5 +172,10 @@ tilt. A gesture that is not in the table does nothing.
   the soft keys.
 - The phone's position is a dot in the TSD's ownship blue, following the
   phone while the app is open; the one piece of chrome not in green.
+- A grid fixed to the display, not the map, divides it into squares,
+  three across its narrow side, with lines crossing at its center: thin,
+  translucent dark lines, as on the TSD. The grid status at the top right
+  gives a square's side at the current zoom (`3.7KM`, or `850M` under a
+  kilometer), in a rounded box.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.
