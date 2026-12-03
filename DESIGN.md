@@ -166,7 +166,7 @@ tilt. A gesture that is not in the table does nothing.
 - A waypoint is a green ring at its position with its free text beside
   it, or its ident when it has none, each on the background color like
   the soft keys.
-- The phone's position is a green dot, following the phone while the app
-  is open.
+- The phone's position is a dot in the TSD's ownship blue, following the
+  phone while the app is open; the one piece of chrome not in green.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.
