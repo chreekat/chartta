@@ -1,11 +1,12 @@
 /// Which waypoint a tap on the map picks.
 library;
 
-import 'dart:ui' show Offset, Rect;
-
+import 'package:flutter/painting.dart';
 import 'package:maplibre/maplibre.dart' show MapController;
 
 import '../points/waypoint.dart';
+import '../ui/label_text.dart';
+import '../ui/waypoint_mark.dart';
 import 'geographic.dart';
 
 /// The index of the waypoint in [waypoints] whose mark on [map] the tap at
@@ -19,29 +20,49 @@ int? waypointOnScreen(
     for (final w in waypoints) w.position.geographic,
   ]);
   return waypointAt([
-    for (final (i, w) in waypoints.indexed) (w.index, at[i]),
+    for (final (i, w) in waypoints.indexed)
+      (index: w.index, at: at[i], labelWidth: _labelWidth(w.label)),
   ], screen);
 }
 
-/// How far from a waypoint's mark a finger may land and still pick it.
-const double touchSlop = 24;
+/// How far a drawn [label] reaches right of its waypoint; see
+/// WaypointLabel.
+double _labelWidth(String label) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: labelText(
+        ink: const Color(0x00000000),
+        paper: const Color(0x00000000),
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final width = WaypointMark.symbolSize / 2 + 2 + painter.width;
+  painter.dispose();
+  return width;
+}
 
-/// The width of the mark's label, right of its position.
-const double labelWidth = 96;
+/// How far outside a mark's ring or label a finger may land and still
+/// pick it.
+const double touchSlop = 10;
 
 /// The index of the waypoint whose mark the tap at [tap] touches, given
-/// each waypoint's index and screen position in [marks]; the nearest when
-/// it touches several, null when none.
-int? waypointAt(List<(int, Offset)> marks, Offset tap) {
+/// each waypoint's index, screen position and label width in [marks]; the
+/// nearest when it touches several, null when none.
+int? waypointAt(
+  List<({int index, Offset at, double labelWidth})> marks,
+  Offset tap,
+) {
   final touched = [
-    for (final (index, at) in marks)
-      if ((tap - at).distance <= touchSlop ||
+    for (final (:index, :at, :labelWidth) in marks)
+      if ((tap - at).distance <= WaypointMark.symbolSize / 2 + touchSlop ||
           Rect.fromLTRB(
             at.dx,
-            at.dy - touchSlop,
+            at.dy - WaypointMark.labelSize.height / 2,
             at.dx + labelWidth,
-            at.dy + touchSlop,
-          ).contains(tap))
+            at.dy + WaypointMark.labelSize.height / 2,
+          ).inflate(touchSlop).contains(tap))
         (index, (tap - at).distance),
   ]..sort((a, b) => a.$2.compareTo(b.$2));
   return touched.firstOrNull?.$1;

@@ -5,18 +5,21 @@ import 'package:test/test.dart';
 
 void main() {
   group('the waypoint at a tap', () {
-    test('is the one whose symbol or label it touches, nearest first', () {
-      final marks = [(1, const Offset(100, 100)), (2, const Offset(130, 100))];
+    ({int index, Offset at, double labelWidth}) mark(int index, double x) =>
+        (index: index, at: Offset(x, 100), labelWidth: 40);
+
+    test('is the one whose ring or label it touches, nearest first', () {
+      final marks = [mark(1, 100), mark(2, 130)];
       expect(waypointAt(marks, const Offset(104, 96)), 1);
       expect(waypointAt(marks, const Offset(127, 100)), 2);
-      expect(waypointAt(marks, const Offset(100 + 60, 100)), 2);
+      expect(waypointAt(marks, const Offset(130 + 45, 100)), 2);
     });
 
-    test('is none when the tap is clear of every mark', () {
-      final marks = [(1, const Offset(100, 100))];
-      expect(waypointAt(marks, const Offset(100, 160)), isNull);
-      expect(waypointAt(marks, const Offset(40, 100)), isNull);
-      expect(waypointAt(marks, const Offset(300, 100)), isNull);
+    test('is none when the tap is a finger clear of every ring and label', () {
+      final marks = [mark(1, 100)];
+      expect(waypointAt(marks, const Offset(100, 125)), isNull);
+      expect(waypointAt(marks, const Offset(80, 100)), isNull);
+      expect(waypointAt(marks, const Offset(100 + 55, 100)), isNull);
     });
   });
 }
