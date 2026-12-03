@@ -45,7 +45,7 @@ their pitch follows the phone's width. Each slot is a pitch wide and
 centered on its line, and a label sits on its line at its edge, running
 past its slot if it must: overlap is fine where nothing on the page
 competes. The bottom row's second and third labels sit beside their
-lines on the outer side, clear of the command heading centered between
+lines on the outer side, the text's edge on the line, clear of the command heading centered between
 them on the map page, as on the TSD, and stay there on every page, so
 no key moves; the heading takes the taps that land on it. The top row's
 texts sit at one height, a key without a page arrow keeping the arrow's
