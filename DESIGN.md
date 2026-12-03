@@ -166,8 +166,8 @@ the route keeps navigation on the same point; a point put in its place
 comes next, and if it leaves the route, the one after it does. In the bottom
 row's middle gap, between B2 and B3, the command heading shows the
 magnetic bearing from the phone to that point in three digits, a little
-larger than the keys' labels, in a rounded box, whenever both are
-known.
+larger than the keys' labels, in a rounded box whose border rests on
+the labels' baseline, as on the TSD, whenever both are known.
 
 With no sub-page open, or SHOW's, and `WAYPOINT DATA` on, the waypoint
 status window sits just inside B1's slot, above PP's window's place, its lower edge tucked

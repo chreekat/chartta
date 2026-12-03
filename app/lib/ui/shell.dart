@@ -112,9 +112,20 @@ class Shell extends StatelessWidget {
   static const double columnBottom = (_rowsBelow - 0.5) * SoftKey.minHeight;
 
   /// The depth of the top row's label baseline below the row's top: the
-  /// key's margins and box, and the label's line less its descent.
+  /// key's margin, a page arrow's room, the label's box, and its line less
+  /// its descent.
   static const double _labelBaseline =
-      SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 16.1 - 3;
+      SoftKey.edgeMargin +
+      PageArrow.height +
+      2 * SoftKey.boxMargin +
+      SoftKey.boxWidth +
+      16.1 -
+      3;
+
+  /// The height of the bottom row's label baseline above the row's
+  /// bottom: the key's margin, the label's box, and its descent.
+  static const double _bottomLabelBaseline =
+      SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 1;
 
   /// The top row's height above the display's bottom: just above L1 and
   /// R1.
@@ -504,7 +515,18 @@ class Shell extends StatelessWidget {
                   final heading? => GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {},
-                    child: _Readout(headingText(heading), fontSize: 16),
+                    // Its border resting on the labels' baseline, as on
+                    // the TSD.
+                    child: _Readout(
+                      headingText(heading),
+                      fontSize: 16,
+                      margin: const EdgeInsets.fromLTRB(
+                        SoftKey.edgeMargin,
+                        0,
+                        SoftKey.edgeMargin,
+                        _bottomLabelBaseline,
+                      ),
+                    ),
                   ),
                   null => null,
                 },
