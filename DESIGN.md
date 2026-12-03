@@ -174,8 +174,8 @@ tilt. A gesture that is not in the table does nothing.
   the soft keys.
 - The phone's position is a dot in the TSD's ownship blue, following the
   phone while the app is open; the one piece of chrome not in green.
-- Every window (the status window, the command heading, the grid
-  status) casts a soft drop shadow, lifting it off the map.
+- The status window casts a soft drop shadow, lifting it off the map;
+  the command heading and grid status do not.
 - A grid fixed to the display, not the map, divides it into squares,
   three across its narrow side, with lines crossing at its center: thin,
   translucent dark lines, as on the TSD. The grid status at the top right

@@ -312,7 +312,7 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// The shadow that lifts every window off the map.
+/// The shadow that lifts the status window off the map.
 const _windowShadow = [
   BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
 ];
@@ -336,7 +336,6 @@ class _Readout extends StatelessWidget {
         color: scheme.surface,
         border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
         borderRadius: BorderRadius.circular(SoftKey.minHeight),
-        boxShadow: _windowShadow,
       ),
       child: Text(
         text,
