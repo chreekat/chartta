@@ -44,10 +44,10 @@ display's width, as many pitches in from each side as on the MPD, so
 their pitch follows the phone's width. Each slot is a pitch wide and
 centered on its line, and a label sits on its line at its edge, running
 past its slot if it must: overlap is fine where nothing on the page
-competes. On the map page, the second and third labels of each row sit
-beside their lines on the outer side, clear of the command heading
-centered between them in the bottom row, as on the TSD; the heading
-takes the taps that land on it. A key
+competes. The bottom row's second and third labels sit beside their
+lines on the outer side, clear of the command heading centered between
+them on the map page, as on the TSD, and stay there on every page, so
+no key moves; the heading takes the taps that land on it. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 Advisories show as the EUFD's do, in a black strip across the top of

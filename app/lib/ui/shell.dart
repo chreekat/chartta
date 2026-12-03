@@ -165,10 +165,11 @@ class Shell extends StatelessWidget {
     child: child,
   );
 
-  /// A row of four key slots across the display's [width], each centered
-  /// on its line, with [middle], if any, centered over the second and
-  /// third.
+  /// The [edge] row of four key slots across the display's [width], each
+  /// centered on its line, with [middle], if any, centered over the second
+  /// and third.
   Widget _row(
+    _RowEdge edge,
     List<SoftKeySpec?> keys, {
     required double width,
     Widget? middle,
@@ -188,7 +189,7 @@ class Shell extends StatelessWidget {
                     opens: key.opens,
                     display: key.display,
                     alignment: Alignment.bottomCenter,
-                    anchor: rowLabelAnchor(mode, slot),
+                    anchor: _rowLabelAnchor(edge, slot),
                     margin: rowKeyMargin,
                     onPressed: () => onKey(key.action),
                   ),
@@ -210,14 +211,14 @@ class Shell extends StatelessWidget {
   static double rowInset(double width) =>
       (_columnsInset - 0.5) * rowSlotWidth(width);
 
-  /// Where a row's [slot] puts its label on [page]: centered on its
-  /// button's line, but on the map, the middle two beside theirs, on the
-  /// outer side, clear of the command heading between them: the TSD's
-  /// exception.
-  static LabelAnchor rowLabelAnchor(Mode page, int slot) =>
-      switch ((page, slot)) {
-        (MapMode(), 1) => LabelAnchor.endsAtCenter,
-        (MapMode(), 2) => LabelAnchor.startsAtCenter,
+  /// Where the [edge] row's [slot] puts its label: centered on its
+  /// button's line, but in the bottom row the middle two beside theirs, on
+  /// the outer side, clear of the command heading between them: the TSD's
+  /// exception, kept on every page so no key moves.
+  static LabelAnchor _rowLabelAnchor(_RowEdge edge, int slot) =>
+      switch ((edge, slot)) {
+        (_RowEdge.bottom, 1) => LabelAnchor.endsAtCenter,
+        (_RowEdge.bottom, 2) => LabelAnchor.startsAtCenter,
         _ => LabelAnchor.aligned,
       };
 
@@ -467,7 +468,7 @@ class Shell extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: _topRowBottom,
-              child: _row(keys.top, width: constraints.maxWidth),
+              child: _row(_RowEdge.top, keys.top, width: constraints.maxWidth),
             ),
             _column(_Edge.left, keys.left),
             _column(_Edge.right, keys.right),
@@ -476,6 +477,7 @@ class Shell extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: _row(
+                _RowEdge.bottom,
                 keys.bottom,
                 width: constraints.maxWidth,
                 middle: switch (mode is RouteMenuMode ? null : commandHeading) {
@@ -954,6 +956,9 @@ class _RouteMenuBand extends StatelessWidget {
 
 /// A side of the screen.
 enum _Edge { left, right }
+
+/// The top or bottom row of keys.
+enum _RowEdge { top, bottom }
 
 /// A TSD selection menu: [child] in a box attached to the screen's [edge],
 /// open on that side, with [title] written down its inner border.
