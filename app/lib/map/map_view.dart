@@ -4,6 +4,7 @@ import 'package:maplibre/maplibre.dart';
 import '../geo/geo.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
+import '../ui/ownship_mark.dart';
 import '../ui/waypoint_mark.dart';
 import 'geographic.dart';
 import 'style.dart';
@@ -16,7 +17,7 @@ const _initialCamera = CameraUpdate.position(
 
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
-/// as a line. DESIGN.md's gestures only:
+/// as a line, and the phone at [here]. DESIGN.md's gestures only:
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. The waypoint at index [reviewed] has its
@@ -25,6 +26,7 @@ class MapView extends StatefulWidget {
   const MapView({
     required this.archivePath,
     required this.brightness,
+    required this.here,
     required this.orientation,
     required this.waypoints,
     required this.route,
@@ -37,6 +39,9 @@ class MapView extends StatefulWidget {
 
   final String archivePath;
   final double brightness;
+
+  /// The phone's position, if known.
+  final Place? here;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
 
@@ -119,6 +124,12 @@ class _MapViewState extends State<MapView> {
     children: [
       WidgetLayer(
         markers: [
+          if (widget.here case final here?)
+            Marker(
+              point: here.geographic,
+              size: const Size.square(OwnshipSymbol.size),
+              child: const OwnshipSymbol(),
+            ),
           for (final waypoint in widget.waypoints) ...[
             Marker(
               point: waypoint.position.geographic,

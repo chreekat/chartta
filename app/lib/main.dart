@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart' hide Action;
@@ -45,18 +46,7 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  Mode _current = const MapMode();
-  Mode get _mode => _current;
-
-  /// Starting a review asks for a fresh fix, for its bearing and distance.
-  set _mode(Mode mode) {
-    final starts = switch (reviewed(mode)) {
-      final index? => index != reviewed(_current),
-      null => false,
-    };
-    _current = mode;
-    if (starts) _locate();
-  }
+  Mode _mode = const MapMode();
 
   MapController? _map;
   List<Waypoint> _waypoints = const [];
@@ -69,6 +59,24 @@ class _MapPageState extends State<MapPage> {
 
   /// The phone's last known position.
   Place? _here;
+
+  /// Keeps [_here] current.
+  late final StreamSubscription<Place> _positions;
+
+  @override
+  void initState() {
+    super.initState();
+    _positions = phonePositions().listen(
+      (position) => setState(() => _here = position),
+      onError: (Object _) {},
+    );
+  }
+
+  @override
+  void dispose() {
+    _positions.cancel();
+    super.dispose();
+  }
 
   /// The archive's path, once the app's files directory is known.
   late final Future<String> _archivePath = _findArchive();
@@ -116,8 +124,10 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  /// A fresh fix, kept in [_here].
+  /// The phone's position: the last known, or else a fresh fix, kept in
+  /// [_here].
   Future<Place?> _locate() async {
+    if (_here case final here?) return here;
     final position = await phonePosition();
     if (position != null && mounted) setState(() => _here = position);
     return position;
@@ -164,6 +174,7 @@ class _MapPageState extends State<MapPage> {
             map: MapView(
               archivePath: path,
               brightness: _brightness,
+              here: _here,
               orientation: switch (_mode) {
                 MapMode(:final orientation) => orientation,
               },

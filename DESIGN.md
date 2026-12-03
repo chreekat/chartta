@@ -84,8 +84,8 @@ it in the TSD's review layout, three lines in fixed columns:
                             000°    9.0 KM
     N68 10.39 E024 5.53
 
-ident and free text; true bearing and distance from the phone's last
-fix, blank until one arrives (the phone's heading is not trusted, so the
+ident and free text; true bearing and distance from the phone's
+position, blank until a fix arrives (the phone's heading is not trusted, so the
 bearing is not relative to it); latitude and longitude in degrees and
 minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
 be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
@@ -153,5 +153,7 @@ tilt. A gesture that is not in the table does nothing.
 - A waypoint is a green ring at its position with its free text beside
   it, or its ident when it has none, each on the background color like
   the soft keys.
+- The phone's position is a green dot, following the phone while the app
+  is open.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.
