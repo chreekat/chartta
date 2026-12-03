@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 void main() {
   presentPositionTests();
   waypointStatusTests();
+  showTests();
   routeMenuTests();
   final date = DateTime.utc(2026);
 
@@ -795,13 +796,19 @@ void main() {
   });
 
   group('the brightness menu', () {
-    test('BRT sits below ZOOM', () {
-      expect(softKeys(const MapMode()).right[3], (
+    test('BRT sits at R4 on the SHOW sub-page, and nowhere else', () {
+      expect(softKeys(const MapMode(subPage: ShowSubPage())).right[3], (
         label: 'BRT',
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.openBrightnessMenu,
       ));
+      for (final subPage in [const NoSubPage(), const PointSubPage()]) {
+        expect(
+          softKeys(MapMode(subPage: subPage)).right.map((k) => k?.label),
+          isNot(contains('BRT')),
+        );
+      }
     });
 
     test('pressing BRT opens it in place of the right column, and a tap in '
@@ -821,7 +828,7 @@ void presentPositionTests() {
     test('PP sits at T3, boxed while on, and toggles it', () {
       expect(softKeys(const MapMode()).top, [
         null,
-        null,
+        softKeys(const MapMode()).top[1],
         (
           label: 'PP',
           opens: Opens.nothing,
@@ -915,26 +922,15 @@ void waypointStatusTests() {
       Waypoint(index: 2, position: const Place(lon: 24, lat: 68.1)),
     ];
     const here = Place(lon: 24, lat: 68.05);
+    const main = MapMode(waypointData: WaypointData.shown);
 
     test('shows the point navigation heads to and its distance', () {
       expect(
-        waypointStatus(
-          const MapMode(),
-          const Navigation(leg: 1),
-          [1, 2],
-          waypoints,
-          here,
-        ),
+        waypointStatus(main, const Navigation(leg: 1), [1, 2], waypoints, here),
         (ident: 'W02', distance: distanceKm(here, waypoints[1].position)),
       );
       expect(
-        waypointStatus(
-          const MapMode(),
-          const Navigation(direct: 1),
-          [2],
-          waypoints,
-          null,
-        ),
+        waypointStatus(main, const Navigation(direct: 1), [2], waypoints, null),
         (ident: 'W01', distance: null),
       );
     });
@@ -943,7 +939,7 @@ void waypointStatusTests() {
       for (final subPage in [const PointSubPage(), const RouteSubPage()]) {
         expect(
           waypointStatus(
-            MapMode(subPage: subPage),
+            main.copyWith(subPage: subPage),
             const Navigation(),
             [1],
             waypoints,
@@ -953,13 +949,7 @@ void waypointStatusTests() {
         );
       }
       expect(
-        waypointStatus(
-          const MapMode(),
-          const Navigation(),
-          [],
-          waypoints,
-          here,
-        ),
+        waypointStatus(main, const Navigation(), [], waypoints, here),
         isNull,
       );
     });
@@ -1003,7 +993,7 @@ void routeMenuTests() {
         null,
         null,
         (
-          label: 'REVERSE ROUTE',
+          label: 'REVERSE\nROUTE',
           opens: Opens.nothing,
           display: KeyDisplay.plain,
           action: Action.reverseRoute,
@@ -1123,6 +1113,74 @@ void routeMenuTests() {
       expect(routes.route, [3, 2, 1]);
       expect(routes.sequences[1], [4, 5]);
       expect(navigation, const Navigation(leg: 0));
+    });
+  });
+}
+
+void showTests() {
+  group('the SHOW sub-page', () {
+    const show = MapMode(subPage: ShowSubPage());
+
+    test(
+      'SHOW at T2 opens it over the map, boxed while open, and closes it',
+      () {
+        expect(softKeys(const MapMode()).top[1], (
+          label: 'SHOW',
+          opens: Opens.subPage,
+          display: KeyDisplay.plain,
+          action: Action.toggleShow,
+        ));
+        expect(softKeys(show).top[1]?.display, KeyDisplay.boxed);
+        expect(step(const MapMode(), Action.toggleShow), (show, null));
+        expect(step(show, Action.toggleShow), (const MapMode(), null));
+        expect(
+          step(const MapMode(subPage: RouteSubPage()), Action.toggleShow).$1,
+          show,
+        );
+      },
+    );
+
+    test('WAYPOINT DATA at L2, off at first, and BEZEL at L3, on at first, '
+        'each boxed while shown, and toggling it', () {
+      SoftKeySpec key(String label, KeyDisplay display, Action action) => (
+        label: label,
+        opens: Opens.nothing,
+        display: display,
+        action: action,
+      );
+      expect(softKeys(show).left, [
+        null,
+        key('WAYPOINT DATA', KeyDisplay.plain, Action.toggleWaypointData),
+        key('BEZEL', KeyDisplay.boxed, Action.toggleBezel),
+      ]);
+      final (shown, _) = step(show, Action.toggleWaypointData);
+      expect((shown as MapMode).waypointData, WaypointData.shown);
+      expect(softKeys(shown).left[1]?.display, KeyDisplay.boxed);
+      expect(step(shown, Action.toggleWaypointData).$1, show);
+      final (bare, _) = step(show, Action.toggleBezel);
+      expect((bare as MapMode).bezel, Bezel.hidden);
+      expect(softKeys(bare).left[2]?.display, KeyDisplay.plain);
+      expect(step(bare, Action.toggleBezel).$1, show);
+    });
+
+    test(
+      'the waypoint status shows on it, and only while WAYPOINT DATA is on',
+      () {
+        final waypoints = [
+          Waypoint(index: 1, position: const Place(lon: 24, lat: 68)),
+        ];
+        ({String ident, double? distance})? statusIn(MapMode mode) =>
+            waypointStatus(mode, const Navigation(), [1], waypoints, null);
+        expect(statusIn(show), isNull);
+        expect(statusIn(show.copyWith(waypointData: WaypointData.shown)), (
+          ident: 'W01',
+          distance: null,
+        ));
+      },
+    );
+
+    test('a tap on the map does nothing on it', () {
+      expect(mapTap(show), isNull);
     });
   });
 }

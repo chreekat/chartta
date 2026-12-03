@@ -72,13 +72,15 @@ The right column, top down, on every sub-page but RTE:
   letter under the other, breaking the line. A drag up in it zooms out, down
   zooms in, about the map's center. A tap in it closes it. The map
   outside it works as usual.
-- `BRT`: the brightness selection menu, drawn and closed like ZOOM's,
+- `BRT`, at R4 on the SHOW sub-page only: the brightness selection
+  menu, drawn and closed like ZOOM's,
   showing the map's brightness in percent between `HI` and `LO`. A drag
   up in it brightens the map, down dims it, the menu's height for the
   whole range, from 20% to full.
 
 The top row:
 
+- `SHOW` at T2, maintained: the SHOW sub-page, for what the map shows.
 - `PP` at T3, maintained: the present position window, centered just
   above the status window in the review window's rounded box. In the
   TSD's layout: datum and MGRS, then latitude and longitude and
@@ -89,6 +91,15 @@ The top row:
   ownpos. While PP is on and the position current, a faint blue disc of
   that radius surrounds ownpos on the map. The window shows once the
   phone's position is known.
+
+The SHOW sub-page's left column, each key maintained, boxed while what
+it names shows:
+
+- `WAYPOINT DATA` at L2: the waypoint status window, off at first.
+- `BEZEL` at L3: the bezel, on at first: a short white tick where each
+  key's line meets the display's edge, as the MPD's bezel marks its
+  buttons, and a thin cyan frame around the keys' area, over every
+  page.
 
 The bottom row selects a sub-page, as the TSD's does:
 
@@ -154,8 +165,8 @@ magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
 known.
 
-With no sub-page open, the waypoint status window sits just inside B1's
-slot, above PP's window's place, its lower edge tucked
+With no sub-page open, or SHOW's, and `WAYPOINT DATA` on, the waypoint
+status window sits just inside B1's slot, above PP's window's place, its lower edge tucked
 behind it, and stays there whether PP is on or off, as on the TSD; in a
 rounded box like the review window's:
 the ident of the point navigation heads to, then its distance from the

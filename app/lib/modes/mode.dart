@@ -108,6 +108,20 @@ final class PointAdd extends SubPage {
   String toString() => 'PointAdd(naming: $naming)';
 }
 
+/// The SHOW sub-page: what the map shows.
+final class ShowSubPage extends SubPage {
+  const ShowSubPage();
+
+  @override
+  bool operator ==(Object other) => other is ShowSubPage;
+
+  @override
+  int get hashCode => (ShowSubPage).hashCode;
+
+  @override
+  String toString() => 'ShowSubPage';
+}
+
 /// What the RTE sub-page's left keys have it doing.
 enum RouteFormat {
   /// Reviewing the route.
@@ -177,6 +191,8 @@ final class MapMode extends Mode {
     this.subPage = const NoSubPage(),
     this.menu = OpenMenu.none,
     this.presentPosition = PresentPosition.hidden,
+    this.waypointData = WaypointData.hidden,
+    this.bezel = Bezel.shown,
   });
 
   final MapOrientation orientation;
@@ -184,6 +200,8 @@ final class MapMode extends Mode {
   final SubPage subPage;
   final OpenMenu menu;
   final PresentPosition presentPosition;
+  final WaypointData waypointData;
+  final Bezel bezel;
 
   MapMode copyWith({
     MapOrientation? orientation,
@@ -191,12 +209,16 @@ final class MapMode extends Mode {
     SubPage? subPage,
     OpenMenu? menu,
     PresentPosition? presentPosition,
+    WaypointData? waypointData,
+    Bezel? bezel,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
     subPage: subPage ?? this.subPage,
     menu: menu ?? this.menu,
     presentPosition: presentPosition ?? this.presentPosition,
+    waypointData: waypointData ?? this.waypointData,
+    bezel: bezel ?? this.bezel,
   );
 
   @override
@@ -206,15 +228,25 @@ final class MapMode extends Mode {
       other.centering == centering &&
       other.subPage == subPage &&
       other.menu == menu &&
-      other.presentPosition == presentPosition;
+      other.presentPosition == presentPosition &&
+      other.waypointData == waypointData &&
+      other.bezel == bezel;
 
   @override
-  int get hashCode =>
-      Object.hash(orientation, centering, subPage, menu, presentPosition);
+  int get hashCode => Object.hash(
+    orientation,
+    centering,
+    subPage,
+    menu,
+    presentPosition,
+    waypointData,
+    bezel,
+  );
 
   @override
   String toString() =>
-      'MapMode($orientation, $centering, $subPage, $menu, $presentPosition)';
+      'MapMode($orientation, $centering, $subPage, $menu, $presentPosition, '
+      '$waypointData, $bezel)';
 }
 
 /// What a press on a route does in the route menu.
@@ -280,6 +312,13 @@ MapMode mapOf(Mode mode) => switch (mode) {
 /// Whether the present position window shows (PP).
 enum PresentPosition { hidden, shown }
 
+/// Whether the waypoint status window shows (SHOW's WAYPOINT DATA).
+enum WaypointData { shown, hidden }
+
+/// Whether the bezel's button lines and the control area's frame show
+/// (SHOW's BEZEL).
+enum Bezel { shown, hidden }
+
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
   toggleNorthUp,
@@ -296,6 +335,15 @@ enum Action {
 
   /// PP.
   togglePresentPosition,
+
+  /// SHOW.
+  toggleShow,
+
+  /// WAYPOINT DATA on the SHOW sub-page.
+  toggleWaypointData,
+
+  /// BEZEL on the SHOW sub-page.
+  toggleBezel,
 
   /// DEL on the RTE sub-page.
   toggleRouteDelete,
@@ -402,11 +450,21 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     :final subPage,
     :final menu,
     :final presentPosition,
+    :final waypointData,
+    :final bezel,
   ) =>
     (
       top: [
         null,
-        null,
+        (
+          label: 'SHOW',
+          opens: Opens.subPage,
+          display: switch (subPage) {
+            ShowSubPage() => KeyDisplay.boxed,
+            _ => KeyDisplay.plain,
+          },
+          action: Action.toggleShow,
+        ),
         (
           label: 'PP',
           opens: Opens.nothing,
@@ -420,6 +478,27 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       ],
       left: switch (subPage) {
         NoSubPage() || PointDelete() => [],
+        ShowSubPage() => [
+          null,
+          (
+            label: 'WAYPOINT DATA',
+            opens: Opens.nothing,
+            display: switch (waypointData) {
+              WaypointData.shown => KeyDisplay.boxed,
+              WaypointData.hidden => KeyDisplay.plain,
+            },
+            action: Action.toggleWaypointData,
+          ),
+          (
+            label: 'BEZEL',
+            opens: Opens.nothing,
+            display: switch (bezel) {
+              Bezel.shown => KeyDisplay.boxed,
+              Bezel.hidden => KeyDisplay.plain,
+            },
+            action: Action.toggleBezel,
+          ),
+        ],
         RouteSubPage(:final format) => [
           null,
           (
@@ -509,12 +588,13 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             display: KeyDisplay.plain,
             action: Action.openZoomMenu,
           ),
-          (
-            label: 'BRT',
-            opens: Opens.nothing,
-            display: KeyDisplay.plain,
-            action: Action.openBrightnessMenu,
-          ),
+          if (subPage is ShowSubPage)
+            (
+              label: 'BRT',
+              opens: Opens.nothing,
+              display: KeyDisplay.plain,
+              action: Action.openBrightnessMenu,
+            ),
         ],
       },
       bottom: [
@@ -558,7 +638,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
       null,
       null,
       (
-        label: 'REVERSE ROUTE',
+        label: 'REVERSE\nROUTE',
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.reverseRoute,
@@ -590,6 +670,32 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   Action action, {
   List<int> route = const [],
 }) => switch ((mode, action)) {
+  (MapMode(subPage: ShowSubPage()) && final map, Action.toggleShow) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
+  (final MapMode map, Action.toggleShow) => (
+    map.copyWith(subPage: const ShowSubPage()),
+    null,
+  ),
+  (final MapMode map, Action.toggleWaypointData) => (
+    map.copyWith(
+      waypointData: switch (map.waypointData) {
+        WaypointData.shown => WaypointData.hidden,
+        WaypointData.hidden => WaypointData.shown,
+      },
+    ),
+    null,
+  ),
+  (final MapMode map, Action.toggleBezel) => (
+    map.copyWith(
+      bezel: switch (map.bezel) {
+        Bezel.shown => Bezel.hidden,
+        Bezel.hidden => Bezel.shown,
+      },
+    ),
+    null,
+  ),
   (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRouteMenu) => (
     RouteMenuMode(map: map),
     null,
@@ -846,8 +952,9 @@ Status? status(
   };
 }
 
-/// The waypoint status window in [mode]: on the main page alone, the
-/// point [navigation] heads to along [route], and its distance in
+/// The waypoint status window in [mode]: on the main page and the SHOW
+/// sub-page, while WAYPOINT DATA is on, the point [navigation] heads to
+/// along [route], and its distance in
 /// kilometers from [here] if known; null without a destination.
 ({String ident, double? distance})? waypointStatus(
   Mode mode,
@@ -859,10 +966,17 @@ Status? status(
   mode,
   waypointNumbered(waypoints, destination(navigation, route)),
 )) {
-  (MapMode(subPage: NoSubPage()), final target?) => (
-    ident: target.ident,
-    distance: here == null ? null : distanceKm(here, target.position),
-  ),
+  (
+    MapMode(
+      subPage: NoSubPage() || ShowSubPage(),
+      waypointData: WaypointData.shown,
+    ),
+    final target?,
+  ) =>
+    (
+      ident: target.ident,
+      distance: here == null ? null : distanceKm(here, target.position),
+    ),
   _ => null,
 };
 
@@ -938,7 +1052,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
   MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
-  MapMode(subPage: NoSubPage()) || RouteMenuMode() => null,
+  MapMode(subPage: NoSubPage() || ShowSubPage()) || RouteMenuMode() => null,
 };
 
 /// [mode] after a tap on the waypoint at [index], or clear of every

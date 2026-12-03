@@ -567,6 +567,11 @@ class Shell extends StatelessWidget {
                   onClear: onClearAdvisories ?? () {},
                 ),
               ),
+            // Over everything, as the MPD's bezel is.
+            if (mapOf(mode).bezel == Bezel.shown)
+              const Positioned.fill(
+                child: IgnorePointer(child: CustomPaint(painter: _Bezel())),
+              ),
           ],
         );
       },
@@ -707,6 +712,46 @@ class _Readout extends StatelessWidget {
 
 /// The display grid: lines [square] apart, one crossing at the center,
 /// thin and translucent dark over the map, as on the TSD.
+/// The bezel, after the MPD's: a tick where each button's line meets the
+/// display edge, and the control area framed.
+class _Bezel extends CustomPainter {
+  const _Bezel();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tick = Paint()
+      ..color = const Color(0xFFFFFFFF)
+      ..strokeWidth = 3;
+    const v = SoftKey.minHeight;
+    final top = size.height - Shell._topRowBottom - v;
+    final p = Shell.rowSlotWidth(size.width);
+    final rows = [for (var i = 0; i < 6; i++) top + (1.5 + i) * v];
+    final columns = [for (var j = 0; j < 4; j++) (Shell._columnsInset + j) * p];
+    for (final c in columns) {
+      canvas.drawLine(Offset(c, top), Offset(c, top + 14), tick);
+      canvas.drawLine(
+        Offset(c, size.height),
+        Offset(c, size.height - 14),
+        tick,
+      );
+    }
+    for (final r in rows) {
+      canvas.drawLine(Offset(0, r), Offset(14, r), tick);
+      canvas.drawLine(Offset(size.width, r), Offset(size.width - 14, r), tick);
+    }
+    canvas.drawRect(
+      Rect.fromLTRB(0, top, size.width, size.height),
+      Paint()
+        ..color = const Color(0xDD00FFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Bezel old) => false;
+}
+
 class _GridPainter extends CustomPainter {
   _GridPainter({required this.square});
 
