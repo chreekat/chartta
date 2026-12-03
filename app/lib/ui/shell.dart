@@ -503,10 +503,10 @@ class Shell extends StatelessWidget {
                       offset: const Offset(0, _waypointTuck),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        // Clear of the left column's labels.
+                        // Just inside B1's slot, as on the TSD.
                         child: Padding(
-                          padding: const EdgeInsets.only(
-                            left: keyWidth - SoftKey.edgeMargin,
+                          padding: EdgeInsets.only(
+                            left: rowInset(constraints.maxWidth),
                           ),
                           child: _WaypointStatus(
                             ident: ident,

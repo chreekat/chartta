@@ -154,8 +154,8 @@ magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
 known.
 
-With no sub-page open, the waypoint status window sits just right of the
-left column's labels, above PP's window's place, its lower edge tucked
+With no sub-page open, the waypoint status window sits just inside B1's
+slot, above PP's window's place, its lower edge tucked
 behind it, and stays there whether PP is on or off, as on the TSD; in a
 rounded box like the review window's:
 the ident of the point navigation heads to, then its distance from the
