@@ -84,12 +84,12 @@ label reviews it: its label turns inverse, and the status window shows
 it in the TSD's review layout, three lines in fixed columns:
 
     W01    LUNCH
-                            000°    9.0 KM
+                            347°M   9.0 KM
     N68 10.39 E024 5.53
 
-ident and free text; true bearing and distance from the phone's
-position, blank until a fix arrives (the phone's heading is not trusted, so the
-bearing is not relative to it); latitude and longitude in degrees and
+ident and free text; magnetic bearing (marked `M`) and distance from
+the phone's position, blank until a fix arrives; latitude and longitude
+in degrees and
 minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
 be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
@@ -107,7 +107,7 @@ Arriving within 50 m of it moves on to the point after. Editing
 the route keeps navigation on the same point; a point put in its place
 comes next, and if it leaves the route, the one after it does. In the middle
 of the bottom row, between B2 and B3, the command heading shows the
-true bearing from the phone to that point in three digits, a little
+magnetic bearing from the phone to that point in three digits, a little
 larger than the keys' labels, in a rounded box, whenever both are
 known.
 
@@ -154,6 +154,15 @@ Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
 turns it back north. No long press, no double tap, no two-finger
 tilt. A gesture that is not in the table does nothing.
+
+## Bearings
+
+Bearings are magnetic, as on the TSD: what a compass in hand reads. The
+declination comes from the World Magnetic Model at the phone's position
+and the date, with no network and no sensor; in Lapland it is around
+13° east, enough to miss a point by hundreds of meters over a few
+kilometers if a true bearing were walked on a compass. Bearings never
+use the phone's own compass or heading, which are not trusted.
 
 ## Visual
 

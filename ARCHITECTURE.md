@@ -115,7 +115,7 @@ enforceable.
 
     app/                 the Flutter app
       lib/map/           the engine behind the map widget: style, brightness, picking a tapped waypoint
-      lib/geo/           places on the Earth and the geometry between them
+      lib/geo/           places on the Earth, the geometry between them, magnetic declination
       lib/location/      where the phone is
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/points/        waypoints and their review window

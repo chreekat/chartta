@@ -603,15 +603,21 @@ final class FreeTextPrompt extends Status {
   String toString() => 'FreeTextPrompt($ident)';
 }
 
-/// The status window in [mode], given the [waypoints] on the map and the
-/// phone's position [here], if known; null when the window is not shown.
-Status? status(Mode mode, List<Waypoint> waypoints, {Place? here}) {
+/// The status window in [mode] on [date], given the [waypoints] on the map
+/// and the phone's position [here], if known; null when the window is not
+/// shown.
+Status? status(
+  Mode mode,
+  List<Waypoint> waypoints, {
+  Place? here,
+  required DateTime date,
+}) {
   final index = reviewed(mode);
   if (index != null) {
     final waypoint = waypoints.where((w) => w.index == index).firstOrNull;
     return waypoint == null
         ? null
-        : PointReview(reviewLines(waypoint, here: here).join('\n'));
+        : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));
   }
   return switch (mode) {
     MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(

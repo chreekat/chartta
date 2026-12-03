@@ -2,6 +2,7 @@
 /// Pure Dart.
 library;
 
+import '../geo/declination.dart';
 import '../geo/geo.dart';
 import '../points/waypoint.dart';
 
@@ -58,15 +59,16 @@ Navigation arrive(
   };
 }
 
-/// The true bearing from [here] to navigation's destination, in degrees;
-/// null without either.
+/// The magnetic bearing on [date] from [here] to navigation's destination,
+/// in degrees; null without either.
 double? commandHeading(
   Navigation navigation,
   List<int> route,
   List<Waypoint> waypoints,
   Place? here,
+  DateTime date,
 ) => switch ((here, _destinationIn(navigation, route, waypoints))) {
-  (final here?, final target?) => bearingDegrees(here, target.position),
+  (final here?, final target?) => magneticBearing(here, target.position, date),
   _ => null,
 };
 

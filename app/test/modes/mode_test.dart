@@ -6,6 +6,8 @@ import 'package:chartta/routes/navigation.dart';
 import 'package:test/test.dart';
 
 void main() {
+  final date = DateTime.utc(2026);
+
   group('MAP mode soft keys', () {
     test('N-UP is boxed while north is up and plain while free', () {
       final up = softKeys(const MapMode(orientation: MapOrientation.northUp))
@@ -189,10 +191,13 @@ void main() {
       const here = Place(lon: 24.1, lat: 68.0);
       const one = [Waypoint(index: 1, position: here)];
       expect(
-        status(const MapMode(subPage: PointAdd()), one),
+        status(const MapMode(subPage: PointAdd()), one, date: date),
         const StatusLine('W02'),
       );
-      expect(status(const MapMode(subPage: PointSubPage()), one), isNull);
+      expect(
+        status(const MapMode(subPage: PointSubPage()), one, date: date),
+        isNull,
+      );
     });
   });
 
@@ -294,8 +299,8 @@ void main() {
       expect(reviewing, const MapMode(subPage: PointDelete(reviewing: 1)));
       expect(reviewed(reviewing), 1);
       expect(
-        status(reviewing, [lunch]),
-        PointReview(reviewLines(lunch, here: null).join('\n')),
+        status(reviewing, [lunch], date: date),
+        PointReview(reviewLines(lunch, here: null, date: date).join('\n')),
       );
       expect(review(reviewing, 1), deleting);
     });
@@ -484,8 +489,10 @@ void main() {
       final reviewing = review(add, 3);
       expect(reviewed(reviewing), 3);
       expect(
-        status(reviewing, waypoints),
-        PointReview(reviewLines(waypoints[2], here: null).join('\n')),
+        status(reviewing, waypoints, date: date),
+        PointReview(
+          reviewLines(waypoints[2], here: null, date: date).join('\n'),
+        ),
       );
     });
 
@@ -599,10 +606,13 @@ void main() {
     test('shows it in the status window', () {
       const here = Place(lon: 24.0921, lat: 68.0921);
       expect(
-        status(const MapMode(subPage: PointSubPage(reviewing: 1)), [
-          lunch,
-        ], here: here),
-        PointReview(reviewLines(lunch, here: here).join('\n')),
+        status(
+          const MapMode(subPage: PointSubPage(reviewing: 1)),
+          [lunch],
+          here: here,
+          date: date,
+        ),
+        PointReview(reviewLines(lunch, here: here, date: date).join('\n')),
       );
     });
 
@@ -633,7 +643,10 @@ void main() {
       );
       expect(waypoints.map((w) => w.ident), ['W01', 'W02']);
       expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
-      expect(status(mode, waypoints), const FreeTextPrompt(ident: 'W02'));
+      expect(
+        status(mode, waypoints, date: date),
+        const FreeTextPrompt(ident: 'W02'),
+      );
     });
 
     test('arms no tap while the prompt is up', () {

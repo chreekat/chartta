@@ -192,7 +192,12 @@ class _MapPageState extends State<MapPage> {
           }
           return Shell(
             mode: _mode,
-            status: status(_mode, _waypoints, here: _here),
+            status: status(
+              _mode,
+              _waypoints,
+              here: _here,
+              date: DateTime.now(),
+            ),
             map: MapView(
               archivePath: path,
               brightness: _brightness,
@@ -243,6 +248,7 @@ class _MapPageState extends State<MapPage> {
               _route,
               _waypoints,
               _here,
+              DateTime.now(),
             ),
             onRouteSlot: (position) {
               final (mode, route, navigation) = pressRouteSlot(

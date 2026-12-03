@@ -1,6 +1,7 @@
 /// The review window's text for a waypoint. Pure Dart.
 library;
 
+import '../geo/declination.dart';
 import '../geo/geo.dart';
 import 'waypoint.dart';
 
@@ -8,12 +9,16 @@ import 'waypoint.dart';
 const int _width = 38;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
-/// columns, with its bearing and distance from [here] if known. Columns for data not
-/// kept yet stay blank.
-List<String> reviewLines(Waypoint waypoint, {required Place? here}) {
+/// columns, with its magnetic bearing on [date] and distance from [here]
+/// if known. Columns for data not kept yet stay blank.
+List<String> reviewLines(
+  Waypoint waypoint, {
+  required Place? here,
+  required DateTime date,
+}) {
   final (bearing, distance) = switch (here) {
     final here? => (
-      '${headingText(bearingDegrees(here, waypoint.position))}°',
+      '${headingText(magneticBearing(here, waypoint.position, date))}°M',
       '${distanceKm(here, waypoint.position).toStringAsFixed(1)} KM',
     ),
     null => ('', ''),
@@ -21,8 +26,8 @@ List<String> reviewLines(Waypoint waypoint, {required Place? here}) {
   return [
     // Index, identification, free text; ETE and ETA.
     '${waypoint.ident}    ${waypoint.freeText ?? ''}'.padRight(_width),
-    // Datum and MGRS; bearing, from [here]; distance.
-    '${''.padRight(24)}${bearing.padLeft(4)}${distance.padLeft(_width - 28)}',
+    // Datum and MGRS; magnetic bearing, from [here]; distance.
+    '${''.padRight(24)}${bearing.padLeft(5)}${distance.padLeft(_width - 29)}',
     // Latitude and longitude; altitude and distance in NM.
     '${_angle(waypoint.position.lat, 'N', 'S', 2)} '
             '${_angle(waypoint.position.lon, 'E', 'W', 3)}'

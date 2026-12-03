@@ -48,15 +48,19 @@ void main() {
     );
   });
 
-  test('the command heading is the true bearing to the destination, '
+  test('the command heading is the magnetic bearing to the destination, '
       'unknown without a position or a destination', () {
+    final date = DateTime.utc(2026);
     expect(
-      commandHeading(const Navigation(), route, waypoints, at(4)),
-      closeTo(180, 1e-9),
+      commandHeading(const Navigation(), route, waypoints, at(4), date),
+      closeTo(166.76, 0.01),
     );
-    expect(commandHeading(const Navigation(), route, waypoints, null), isNull);
     expect(
-      commandHeading(const Navigation(leg: 3), route, waypoints, at(4)),
+      commandHeading(const Navigation(), route, waypoints, null, date),
+      isNull,
+    );
+    expect(
+      commandHeading(const Navigation(leg: 3), route, waypoints, at(4), date),
       isNull,
     );
   });
