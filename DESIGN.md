@@ -36,12 +36,13 @@ a column of six slots on each side, filled top down and ending a little
 above a row of four slots across the bottom, B1 to B4, bare text with no
 strip behind them, as on the TSD. The TSD's top row, T1 to T4, sits just
 above L1 and R1 rather than at the top of the display, in reach of a
-thumb on a phone held in one hand. Both rows keep a fixed gap in their
-middle, between the second and third slots, which end at its edges: the
-command heading's place in the bottom row, kept whether it shows or not
-so no key moves; empty in the top row, for symmetry. Each label is
-centered in its slot, so the second and third sit outward, as on the
-TSD. A key
+thumb on a phone held in one hand. Like the MPD's buttons, every slot
+sits in the same place on every page: the side columns as wide as their
+widest label, and each row four equal slots side by side between them.
+Each label is centered in its slot, except on the map page, where the
+second and third of each row sit against their outer edges, clear of
+the command heading centered between them in the bottom row, as on the
+TSD; the heading takes the taps that land on it. A key
 is at least 56 dp tall, and its whole cell takes the touch. A sub-page's
 status window, a boxed line of text, sits just above the bottom row.
 Advisories show as the EUFD's do, in a black strip across the top of

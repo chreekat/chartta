@@ -93,16 +93,12 @@ class Shell extends StatelessWidget {
   /// CLR in the EUFD strip.
   final VoidCallback? onClearAdvisories;
 
-  /// The width of a soft key's cell.
-  static const double keyWidth = 104;
+  /// The width of a side column's cell: its widest label, `REVERSE`, and
+  /// the key's margins.
+  static const double keyWidth = 88;
 
   /// The number of key slots in each side column.
   static const int columnSlots = 6;
-
-  /// The width kept in the middle of the top and bottom rows, between
-  /// their second and third slots: the command heading's in the bottom
-  /// row, whether it shows or not.
-  static const double headingGap = 64;
 
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
@@ -164,39 +160,61 @@ class Shell extends StatelessWidget {
     child: child,
   );
 
-  /// The column of [keys] at [edge], an empty slot for each null.
-  /// A row of four key slots across [width], with [headingGap] kept in
-  /// its middle, between the second and third, holding [middle] if any.
+  /// A row of four key slots across the display's [width], between the
+  /// side columns, with [middle], if any, centered over its second and
+  /// third.
   Widget _row(
     List<SoftKeySpec?> keys, {
     required double width,
     Widget? middle,
-  }) => Row(
-    children: [
-      for (final (slot, key) in keys.indexed) ...[
-        if (slot == 2)
-          SizedBox(width: headingGap, height: SoftKey.minHeight, child: middle),
-        SizedBox(
-          width: _rowSlotWidth(slot, width),
-          child: switch (key) {
-            final key? => SoftKey(
-              label: key.label,
-              opens: key.opens,
-              display: key.display,
-              alignment: Alignment.bottomCenter,
-              onPressed: () => onKey(key.action),
-            ),
-            null => const SizedBox(height: SoftKey.minHeight),
-          },
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: keyWidth),
+    child: Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        Row(
+          children: [
+            for (final (slot, key) in keys.indexed)
+              SizedBox(
+                width: rowSlotWidth(width),
+                child: switch (key) {
+                  final key? => SoftKey(
+                    label: key.label,
+                    opens: key.opens,
+                    display: key.display,
+                    alignment: rowLabelAlignment(mode, slot),
+                    margin: rowKeyMargin,
+                    onPressed: () => onKey(key.action),
+                  ),
+                  null => const SizedBox(height: SoftKey.minHeight),
+                },
+              ),
+          ],
         ),
+        ?middle,
       ],
-    ],
+    ),
   );
 
-  /// The width of a row's [slot] across [width], [headingGap] kept in its
-  /// middle.
-  static double _rowSlotWidth(int slot, double width) =>
-      width / 4 - (slot == 1 || slot == 2 ? headingGap / 2 : 0);
+  /// The width of each of a row's four slots, across the display's
+  /// [width] between the side columns.
+  static double rowSlotWidth(double width) => (width - 2 * keyWidth) / 4;
+
+  /// Where a row's [slot] puts its label on [page]: centered, but on the
+  /// map, the middle two against their outer edges, clear of the command
+  /// heading between them, the TSD's exception.
+  static Alignment rowLabelAlignment(Mode page, int slot) =>
+      switch ((page, slot)) {
+        (MapMode(), 1) => Alignment.bottomLeft,
+        (MapMode(), 2) => Alignment.bottomRight,
+        _ => Alignment.bottomCenter,
+      };
+
+  /// A row key's margins: slim at the sides, for `POINT` to fit its slot.
+  static const rowKeyMargin = EdgeInsets.symmetric(
+    horizontal: SoftKey.boxMargin,
+    vertical: SoftKey.edgeMargin,
+  );
 
   Widget _column(_Edge edge, List<SoftKeySpec?> keys) => _onSlots(
     edge,
@@ -274,8 +292,8 @@ class Shell extends StatelessWidget {
             if (routeMenu case final columns?)
               // The routes' names are the top row's keys, T1 to T4.
               Positioned(
-                left: 0,
-                right: 0,
+                left: keyWidth,
+                right: keyWidth,
                 top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
                 child: _RouteMenuBand(
                   columns: columns,
@@ -450,11 +468,11 @@ class Shell extends StatelessWidget {
                 keys.bottom,
                 width: constraints.maxWidth,
                 middle: switch (mode is RouteMenuMode ? null : commandHeading) {
-                  final heading? => IgnorePointer(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: _Readout(headingText(heading), fontSize: 16),
-                    ),
+                  // Over B2 and B3, it takes the taps that land on it.
+                  final heading? => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: _Readout(headingText(heading), fontSize: 16),
                   ),
                   null => null,
                 },
@@ -850,8 +868,7 @@ class _RouteMenuBand extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
     final style = labelText(ink: ink, paper: scheme.surface);
-    // A slot's pitch; the middle two are narrower by the heading gap.
-    final columnWidth = width / routeMenuColumns;
+    final columnWidth = Shell.rowSlotWidth(width);
     return _RouteSwipe(
       axis: Axis.horizontal,
       step: columnWidth,
@@ -865,16 +882,16 @@ class _RouteMenuBand extends StatelessWidget {
           scroll: columns.firstOrNull?.index,
           child: Row(
             children: [
-              for (final (slot, column) in columns.indexed) ...[
-                if (slot == 2) const SizedBox(width: Shell.headingGap),
+              for (final column in columns) ...[
                 SizedBox(
-                  width: Shell._rowSlotWidth(slot, width),
+                  width: columnWidth,
                   child: Column(
                     children: [
                       SoftKey(
                         label: column.name,
                         display: column.display,
                         alignment: Alignment.bottomCenter,
+                        margin: Shell.rowKeyMargin,
                         onPressed: () => onPress(column.index),
                       ),
                       // Smaller than the names, as on the TSD.

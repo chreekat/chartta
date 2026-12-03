@@ -60,7 +60,8 @@ void main() {
     );
   });
 
-  testWidgets('the bottom row ends at the bottom right corner', (tester) async {
+  testWidgets('the bottom row ends at the bottom, where the right column '
+      'begins', (tester) async {
     await tester.pumpWidget(
       host(
         Shell(
@@ -73,7 +74,10 @@ void main() {
     final screen = tester.getRect(find.byType(Shell));
     const mode = MapMode();
     final b4 = tester.getRect(slot(mode, (k) => k.bottom, 3));
-    expect(b4.bottomRight, screen.bottomRight);
+    expect(
+      b4.bottomRight,
+      screen.bottomRight - const Offset(Shell.keyWidth, 0),
+    );
     final lowest = softKeys(mode).right.lastIndexWhere((k) => k != null);
     expect(
       tester.getRect(slot(mode, (k) => k.right, lowest)).bottom,
@@ -303,8 +307,10 @@ void main() {
     expect(keys, isEmpty);
   });
 
-  testWidgets('B2 and B3 end at a fixed gap in the middle of the bottom '
-      'row, kept for the command heading, with or without it', (tester) async {
+  testWidgets('the top and bottom rows are four equal slots, touching, '
+      'between the side columns, with or without the command heading', (
+    tester,
+  ) async {
     for (final heading in [null, 123.0]) {
       await tester.pumpWidget(
         host(
@@ -317,25 +323,15 @@ void main() {
         ),
       );
       final screen = tester.getRect(find.byType(Shell));
-      final b3 = tester.getRect(slot(const MapMode(), (k) => k.bottom, 2));
-      expect(b3.left, screen.center.dx + Shell.headingGap / 2);
-      expect(b3.right, screen.left + screen.width * 3 / 4);
+      final width = (screen.width - 2 * Shell.keyWidth) / 4;
+      for (final row in <List<SoftKeySpec?> Function(SoftKeyLayout)>[
+        (k) => k.top,
+        (k) => k.bottom,
+      ]) {
+        final third = tester.getRect(slot(const MapMode(), row, 2));
+        expect(third.left, screen.center.dx);
+        expect(third.width, width);
+      }
     }
-  });
-
-  testWidgets('the top row keeps the same gap in its middle', (tester) async {
-    await tester.pumpWidget(
-      host(
-        Shell(
-          mode: const MapMode(),
-          map: const ColoredBox(color: Colors.green),
-          onKey: (_) {},
-        ),
-      ),
-    );
-    final screen = tester.getRect(find.byType(Shell));
-    final t3 = tester.getRect(slot(const MapMode(), (k) => k.top, 2));
-    expect(t3.left, screen.center.dx + Shell.headingGap / 2);
-    expect(t3.right, screen.left + screen.width * 3 / 4);
   });
 }
