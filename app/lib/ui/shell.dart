@@ -73,6 +73,11 @@ class Shell extends StatelessWidget {
   /// The space between a side column's last slot and the bottom row.
   static const double columnGap = 32;
 
+  /// The top row's height above the display's bottom: just above L1 and
+  /// R1.
+  static const double _topRowBottom =
+      SoftKey.minHeight + columnGap + columnSlots * SoftKey.minHeight;
+
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
@@ -161,12 +166,17 @@ class Shell extends StatelessWidget {
                 child: CustomPaint(painter: _GridPainter(square: square)),
               ),
             ),
+            // At the top row's right end, as on the TSD.
             if (metersPerPixel case final metersPerPixel?)
               Positioned(
-                top: 0,
                 right: 0,
+                bottom: _topRowBottom,
+                height: SoftKey.minHeight,
                 child: IgnorePointer(
-                  child: _Readout(gridStatus(square * metersPerPixel / 1000)),
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: _Readout(gridStatus(square * metersPerPixel / 1000)),
+                  ),
                 ),
               ),
             if (routeWindow case (:final title, :final rows))
@@ -262,10 +272,7 @@ class Shell extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              bottom:
-                  SoftKey.minHeight +
-                  columnGap +
-                  columnSlots * SoftKey.minHeight,
+              bottom: _topRowBottom,
               child: Row(
                 children: [
                   for (final key in keys.top)

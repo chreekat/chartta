@@ -207,8 +207,8 @@ use the phone's own compass or heading, which are not trusted.
   the command heading and grid status do not.
 - A grid fixed to the display, not the map, divides it into squares,
   three across its narrow side, with lines crossing at its center: thin,
-  translucent dark lines, as on the TSD. The grid status at the top right
-  gives a square's side at the current zoom (`3.7KM`, or `850M` under a
+  translucent dark lines, as on the TSD. The grid status at the top row's
+  right end, as on the TSD, gives a square's side at the current zoom (`3.7KM`, or `850M` under a
   kilometer), in a rounded box.
 - No animation. Nothing slides, fades, or bounces; the map jumps to where
   a key sends it.
