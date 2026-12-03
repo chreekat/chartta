@@ -49,3 +49,6 @@ app.*.map.json
 
 # Patched pub packages, copied in by the flake's shellHook
 /vendor/
+
+# Machine-local dev shell settings; see .envrc
+.envrc.local
