@@ -514,6 +514,15 @@ void main() {
       expect(routeWindow(add, [1], const Navigation())!.rows[2]?.label, 'END');
     });
 
+    test('entering ADD format with the last point in view scrolls to END', () {
+      const route = [1, 2, 3, 4];
+      String? top(Mode mode) =>
+          routeWindow(mode, route, const Navigation())!.rows.first?.label;
+      expect(top(step(rte, Action.toggleAdd, route: route).$1), 'END');
+      const back = MapMode(subPage: RouteSubPage(scroll: 0));
+      expect(top(step(back, Action.toggleAdd, route: [...route, 5]).$1), 'W04');
+    });
+
     test('swipes scroll the window through the route, no further', () {
       const route = [1, 2, 3, 4, 5];
       final (forward, _) = step(rte, Action.scrollRouteForward, route: route);

@@ -510,11 +510,10 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   (MapMode(subPage: final RouteSubPage page) && final map, Action.toggleAdd) =>
     (
       map.copyWith(
-        subPage: page.copyWith(
-          format: page.format == RouteFormat.add
-              ? RouteFormat.plain
-              : RouteFormat.add,
-        ),
+        subPage: switch (page.format) {
+          RouteFormat.add => page.copyWith(format: RouteFormat.plain),
+          _ => _withEnd(page.copyWith(format: RouteFormat.add), page, route),
+        },
       ),
       null,
     ),
@@ -863,6 +862,16 @@ int _entries(RouteSubPage page, List<int> route) =>
 
 int _maxScroll(RouteSubPage page, List<int> route) =>
     max(0, _entries(page, route) - _windowSlots);
+
+/// [adding] scrolled to show its END if [page] showed the route's last
+/// point.
+RouteSubPage _withEnd(
+  RouteSubPage adding,
+  RouteSubPage page,
+  List<int> route,
+) => _scrollOf(page, route) + _windowSlots >= route.length
+    ? adding.copyWith(scroll: _maxScroll(adding, route))
+    : adding;
 
 /// [page]'s scroll, kept within [route] as it is now.
 int _scrollOf(RouteSubPage page, List<int> route) =>

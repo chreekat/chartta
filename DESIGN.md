@@ -155,7 +155,8 @@ ends. R1 and R6 are empty.
 The RTE sub-page's left column:
 
 - `ADD` at L2, maintained: the ADD format, for putting waypoints into the
-  route. `END` follows the last point in the window. A tap on a waypoint
+  route. `END` follows the last point in the window, which scrolls to
+  show it when the last point was in view. A tap on a waypoint
   selects it for review, then a press on a window slot puts it there,
   the point in that place and those after it moving one later, and ends
   the review and ADD format.
