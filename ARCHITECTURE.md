@@ -73,8 +73,7 @@ enforceable.
    what a tap on the map does (`mapTap`), and the route window
    (`routeWindow`). A key's action is a pure transition, `step`, from the
    mode and the route to the next mode and an `Effect?`, a description
-   of what the map must do; an effect that takes time names the action to
-   send when it ends. An edit that changes data as well as the mode
+   of what the map must do. An edit that changes data as well as the mode
    (dropping, naming or deleting a waypoint, editing the route) is a pure
    function from the mode and that data to both, next to `step`. This is
    where muscle memory is enforceable: the functions are testable and

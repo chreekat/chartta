@@ -40,6 +40,7 @@ class MapView extends StatefulWidget {
     required this.onTap,
     required this.onMapCreated,
     required this.onScale,
+    required this.onPanned,
     super.key,
   });
 
@@ -73,6 +74,9 @@ class MapView extends StatefulWidget {
   /// The map's scale at the display's center, in meters per logical
   /// pixel, each time it changes.
   final void Function(double metersPerPixel) onScale;
+
+  /// The user starting to move the map by a gesture.
+  final VoidCallback onPanned;
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -126,6 +130,9 @@ class _MapViewState extends State<MapView> {
       widget.onMapCreated(controller);
     },
     onCameraMove: (event) => _reportScale(event.camera.center),
+    onCameraMoveStart: (event) {
+      if (event.reason == CameraChangeReason.gesture) widget.onPanned();
+    },
     onStyleLoaded: (style) {
       if (_controller case final map?) _reportScale(map.getCamera().center);
       _loaded = style;
@@ -233,11 +240,13 @@ Future<void> perform(
     case modes.Effect.faceNorth:
       await map.moveCamera(const CameraUpdate.position(bearing: 0));
     case modes.Effect.centerOnPosition:
-      final position = await locate();
-      if (position == null) return;
-      await map.moveCamera(CameraUpdate.position(center: position.geographic));
+      if (await locate() case final position?) await centerOn(map, position);
   }
 }
+
+/// Moves the map's center to [place], zoom and orientation kept.
+Future<void> centerOn(MapController map, Place place) =>
+    map.moveCamera(CameraUpdate.position(center: place.geographic));
 
 /// Zooms the map in by [levels], or out when they are negative.
 Future<void> zoomBy(MapController map, double levels) =>

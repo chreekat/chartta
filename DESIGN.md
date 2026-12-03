@@ -53,8 +53,10 @@ Advisories.
 The right column, top down, on every sub-page but RTE:
 
 - `N-UP`, maintained: holds north up.
-- `CTR`, momentary: centers the map on the phone's position. Zoom and
-  orientation stay as they were.
+- `CTR`, maintained: the map follows the phone's position, centered on
+  it at once and at each fix after, as the TSD's center mode keeps the
+  map on the aircraft. Moving the map by a gesture ends it; ZOOM and
+  N-UP do not. Zoom and orientation stay as they were.
 - `ZOOM`: the zoom selection menu, a bar that takes the right
   column's place while open, boxed on three sides and open to the
   screen's edge, its title `ZOOM` written down its inner border, one
@@ -194,7 +196,7 @@ The EUFD strip shows what the display does not otherwise say:
 - `NO GPS FIX`: the fix is lost. Fixes come each second while chartta
   is open, standing still too; after 10 s without one, chartta asks the
   phone for a fix outright, and only if none comes is the fix lost. Any
-  fix, CTR's included, ends it.
+  fix ends it.
 
 `CLR` clears those showing. A cleared advisory stays cleared while it is
 in force, and shows again if it clears up and later returns. Tracking

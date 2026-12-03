@@ -30,22 +30,19 @@ void main() {
       ));
     });
 
-    test('CTR sits below N-UP, inverse while the position is sought', () {
-      final idle = softKeys(const MapMode()).right;
-      final seeking = softKeys(const MapMode(centering: Centering.seeking))
-          .right;
-      expect(idle[1], (
+    test('CTR sits below N-UP, boxed while the map follows the position', () {
+      expect(softKeys(const MapMode()).right[1], (
         label: 'CTR',
         opens: Opens.nothing,
         display: KeyDisplay.plain,
-        action: Action.centerOnMe,
+        action: Action.toggleCenter,
       ));
-      expect(seeking[1], (
-        label: 'CTR',
-        opens: Opens.nothing,
-        display: KeyDisplay.inverse,
-        action: Action.centerOnMe,
-      ));
+      expect(
+        softKeys(const MapMode(centering: Centering.following))
+            .right[1]
+            ?.display,
+        KeyDisplay.boxed,
+      );
     });
   });
 
@@ -68,48 +65,48 @@ void main() {
       expect(effect, isNull);
     });
 
-    test('leaves a search for the position running', () {
+    test('leaves the map following the position', () {
       final (mode, _) = step(
-        const MapMode(centering: Centering.seeking),
+        const MapMode(centering: Centering.following),
         Action.toggleNorthUp,
       );
-      expect((mode as MapMode).centering, Centering.seeking);
+      expect((mode as MapMode).centering, Centering.following);
     });
   });
 
-  group('pressing CTR', () {
-    test('starts seeking the position and asks the map to center on it', () {
-      final (mode, effect) = step(
-        const MapMode(orientation: MapOrientation.free),
-        Action.centerOnMe,
-      );
-      expect(
-        mode,
-        const MapMode(
-          orientation: MapOrientation.free,
-          centering: Centering.seeking,
-        ),
-      );
-      expect(effect, Effect.centerOnPosition);
-    });
-
-    test('while already seeking does nothing', () {
-      const seeking = MapMode(centering: Centering.seeking);
-      expect(step(seeking, Action.centerOnMe), (seeking, null));
-    });
-
-    test('is over once the centering has ended, found or not', () {
-      expect(after(Effect.centerOnPosition), Action.centeringEnded);
+  group('CTR', () {
+    test('starts the map following the position, centered on it now', () {
       expect(
         step(
+          const MapMode(orientation: MapOrientation.free),
+          Action.toggleCenter,
+        ),
+        (
           const MapMode(
             orientation: MapOrientation.free,
-            centering: Centering.seeking,
+            centering: Centering.following,
           ),
-          Action.centeringEnded,
+          Effect.centerOnPosition,
         ),
-        (const MapMode(orientation: MapOrientation.free), null),
       );
+    });
+
+    test('again stops it following', () {
+      expect(
+        step(
+          const MapMode(centering: Centering.following),
+          Action.toggleCenter,
+        ),
+        (const MapMode(), null),
+      );
+    });
+
+    test('panning the map stops it following', () {
+      expect(
+        step(const MapMode(centering: Centering.following), Action.panned),
+        (const MapMode(), null),
+      );
+      expect(step(const MapMode(), Action.panned), (const MapMode(), null));
     });
   });
 
@@ -714,10 +711,6 @@ void main() {
       expect(softKeys(opened).right, isEmpty);
       expect(step(opened, Action.closeMenu), (const MapMode(), null));
     });
-  });
-
-  test('facing north has no follow-up', () {
-    expect(after(Effect.faceNorth), isNull);
   });
 }
 

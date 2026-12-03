@@ -134,12 +134,19 @@ class _MapPageState extends State<MapPage> {
     if (mounted) _follow(checked(_tracking, fix, DateTime.now()));
   }
 
-  /// Takes [next] as the tracked position, navigation following a move,
-  /// and the cleared advisories still in force.
+  /// Takes [next] as the tracked position, navigation and, under CTR, the
+  /// map following a move, and the cleared advisories still in force.
   void _follow(Tracking next) => setState(() {
     if ((_tracking.here, next.here) case (final from, final to?)
         when next.lastFix != _tracking.lastFix) {
       _navigation = arrive(_navigation, _route, _waypoints, from, to);
+      // CTR: the map follows the position.
+      if ((_mode, _map) case (
+        MapMode(centering: Centering.following),
+        final map?,
+      )) {
+        centerOn(map, to);
+      }
     }
     _tracking = next;
     _cleared = stillCleared(_cleared, activeAdvisories(_tracking));
@@ -237,8 +244,7 @@ class _MapPageState extends State<MapPage> {
     if (effect != null) _run(effect);
   }
 
-  /// Performs [effect], then sends its follow-up action however it ended:
-  /// done, failed, or skipped for want of a map.
+  /// Performs [effect], if there is a map to perform it on.
   Future<void> _run(Effect effect) async {
     final map = _map;
     try {
@@ -248,8 +254,6 @@ class _MapPageState extends State<MapPage> {
         FlutterErrorDetails(exception: exception, stack: stack),
       );
     }
-    final next = after(effect);
-    if (next != null && mounted) _send(next);
   }
 
   @override
@@ -301,6 +305,7 @@ class _MapPageState extends State<MapPage> {
               onMapCreated: (controller) => _map = controller,
               onScale: (metersPerPixel) =>
                   setState(() => _metersPerPixel = metersPerPixel),
+              onPanned: () => _send(Action.panned),
             ),
             onKey: _send,
             brightness: _brightness,
