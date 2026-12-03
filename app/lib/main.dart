@@ -304,9 +304,9 @@ class _MapPageState extends State<MapPage> {
             ),
             onKey: _send,
             brightness: _brightness,
-            onBrightness: (delta) {
+            onBrightness: (fraction) {
               setState(
-                () => _brightness = adjustBrightness(_brightness, delta),
+                () => _brightness = adjustBrightness(_brightness, fraction),
               );
             },
             onConfirmDelete: () {

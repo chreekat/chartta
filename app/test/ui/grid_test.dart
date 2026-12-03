@@ -1,4 +1,4 @@
-import 'package:chartta/map/grid.dart';
+import 'package:chartta/ui/grid.dart';
 import 'package:test/test.dart';
 
 void main() {

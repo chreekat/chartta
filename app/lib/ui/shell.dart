@@ -3,8 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
-import '../map/brightness.dart';
-import '../map/grid.dart';
+import 'grid.dart';
 import '../modes/mode.dart';
 import '../points/waypoint.dart' show freeTextLimit;
 import 'label_text.dart';
@@ -27,7 +26,7 @@ class Shell extends StatelessWidget {
     this.status,
     this.onFreeText,
     this.onZoom,
-    this.brightness = initialBrightness,
+    this.brightness = 1,
     this.onBrightness,
     this.onConfirmDelete,
     this.routeWindow,
@@ -53,8 +52,9 @@ class Shell extends StatelessWidget {
   /// The map's brightness, shown in the brightness menu.
   final double brightness;
 
-  /// How much brighter to draw the map; negative is darker.
-  final void Function(double delta)? onBrightness;
+  /// How much brighter to draw the map, as a fraction of its whole range;
+  /// negative is darker.
+  final void Function(double fraction)? onBrightness;
   final VoidCallback? onConfirmDelete;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
@@ -104,7 +104,7 @@ class Shell extends StatelessWidget {
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
 
-  /// How far a drag in the brightness menu goes from the dimmest to full.
+  /// How far a drag in the brightness menu goes for the whole range.
   static const double dragPerBrightness = columnSlots * SoftKey.minHeight;
 
   /// A drag menu over the whole right column, titled [title], its face
@@ -296,9 +296,7 @@ class Shell extends StatelessWidget {
                       middle: '${(brightness * 100).round()}%',
                       bottom: 'LO',
                     ),
-                    onDrag: (up) => onBrightness?.call(
-                      up / dragPerBrightness * (1 - minBrightness),
-                    ),
+                    onDrag: (up) => onBrightness?.call(up / dragPerBrightness),
                   ),
                 ],
               },

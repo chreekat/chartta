@@ -1,4 +1,3 @@
-import 'package:chartta/map/brightness.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/routes/navigation.dart';
 import 'package:chartta/ui/shell.dart';
@@ -218,8 +217,8 @@ void main() {
   });
 
   testWidgets('the brightness menu shows the brightness, and a drag up its '
-      'whole height brightens from the dimmest to full', (tester) async {
-    final deltas = <double>[];
+      'whole height asks for the whole range', (tester) async {
+    final changes = <double>[];
     await tester.pumpWidget(
       host(
         Shell(
@@ -227,7 +226,7 @@ void main() {
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
           brightness: 0.7,
-          onBrightness: deltas.add,
+          onBrightness: changes.add,
         ),
       ),
     );
@@ -236,10 +235,7 @@ void main() {
       tester.getCenter(find.text('70%')),
       const Offset(0, -Shell.dragPerBrightness / 2 - kTouchSlop),
     );
-    expect(
-      deltas.fold(0.0, (a, b) => a + b),
-      closeTo((1 - minBrightness) / 2, 0.02),
-    );
+    expect(changes.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
   });
 
   testWidgets('the top row sits just above R1, and PP\'s window shows the '
