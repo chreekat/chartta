@@ -111,10 +111,10 @@ class Shell extends StatelessWidget {
   /// The bottom of the side columns' last slot above the display's bottom.
   static const double columnBottom = (_rowsBelow - 0.5) * SoftKey.minHeight;
 
-  /// The height of a row's label baseline above the row's bottom: the
-  /// key's margins and box, and the label's descent.
+  /// The depth of the top row's label baseline below the row's top: the
+  /// key's margins and box, and the label's line less its descent.
   static const double _labelBaseline =
-      SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 3;
+      SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 16.1 - 3;
 
   /// The top row's height above the display's bottom: just above L1 and
   /// R1.
@@ -188,7 +188,11 @@ class Shell extends StatelessWidget {
                     label: key.label,
                     opens: key.opens,
                     display: key.display,
-                    alignment: Alignment.bottomCenter,
+                    // Against the edge its buttons are on.
+                    alignment: switch (edge) {
+                      _RowEdge.top => Alignment.topCenter,
+                      _RowEdge.bottom => Alignment.bottomCenter,
+                    },
                     anchor: _rowLabelAnchor(edge, slot),
                     margin: rowKeyMargin,
                     onPressed: () => onKey(key.action),
@@ -276,22 +280,15 @@ class Shell extends StatelessWidget {
             if (metersPerPixel case final metersPerPixel?)
               Positioned(
                 right: 0,
-                bottom: _topRowBottom,
-                height: SoftKey.minHeight,
+                bottom: _topRowBottom + SoftKey.minHeight - _labelBaseline,
                 child: IgnorePointer(
-                  child: Align(
-                    alignment: Alignment.bottomRight,
-                    // Smaller than the labels, its line resting on their
-                    // baseline, as on the TSD.
-                    child: _Readout(
-                      gridStatus(square * metersPerPixel / 1000),
-                      fontSize: 11.5,
-                      margin: const EdgeInsets.fromLTRB(
-                        SoftKey.edgeMargin,
-                        0,
-                        SoftKey.edgeMargin,
-                        _labelBaseline,
-                      ),
+                  // Smaller than the labels, its line resting on their
+                  // baseline, as on the TSD.
+                  child: _Readout(
+                    gridStatus(square * metersPerPixel / 1000),
+                    fontSize: 11.5,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: SoftKey.edgeMargin,
                     ),
                   ),
                 ),
@@ -871,6 +868,11 @@ class _RouteMenuBand extends StatelessWidget {
   final void Function(int index) onPress;
   final void Function(Action action) onScroll;
 
+  /// How far a route's name reaches down its cell: the key's margin, the
+  /// label's box and its line.
+  static const double _nameHeight =
+      SoftKey.edgeMargin + 2 * (SoftKey.boxWidth + SoftKey.boxMargin) + 16.1;
+
   /// The height of a route's box of points: six lines, its margins and
   /// its border.
   static const double _pointsHeight =
@@ -898,49 +900,58 @@ class _RouteMenuBand extends StatelessWidget {
               for (final column in columns) ...[
                 SizedBox(
                   width: columnWidth,
-                  child: Column(
+                  // The route's points start just under its name, over the
+                  // lower part of the name's cell, which still picks it.
+                  child: Stack(
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: _nameHeight),
+                        child: Column(
+                          children: [
+                            // Smaller than the names, as on the TSD.
+                            SizedBox(
+                              height: 14,
+                              child: column.current
+                                  ? Text(
+                                      'CURRENT',
+                                      style: style.copyWith(fontSize: 10),
+                                    )
+                                  : null,
+                            ),
+                            Container(
+                              width: double.infinity,
+                              height: _pointsHeight,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: SoftKey.boxMargin,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: SoftKey.edgeMargin,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: ink,
+                                  width: SoftKey.boxWidth,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  _StatusWindow.cornerRadius,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  for (final point in column.points)
+                                    Text(point, style: style, softWrap: false),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SoftKey(
                         label: column.name,
                         display: column.display,
-                        alignment: Alignment.bottomCenter,
+                        alignment: Alignment.topCenter,
                         margin: Shell.rowKeyMargin,
                         onPressed: () => onPress(column.index),
-                      ),
-                      // Smaller than the names, as on the TSD.
-                      SizedBox(
-                        height: 14,
-                        child: column.current
-                            ? Text(
-                                'CURRENT',
-                                style: style.copyWith(fontSize: 10),
-                              )
-                            : null,
-                      ),
-                      Container(
-                        width: double.infinity,
-                        height: _pointsHeight,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: SoftKey.boxMargin,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: SoftKey.edgeMargin,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: ink,
-                            width: SoftKey.boxWidth,
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            _StatusWindow.cornerRadius,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            for (final point in column.points)
-                              Text(point, style: style, softWrap: false),
-                          ],
-                        ),
                       ),
                     ],
                   ),
