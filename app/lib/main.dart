@@ -103,8 +103,33 @@ class _MapPageState extends State<MapPage> {
   @override
   void reassemble() {
     super.reassemble();
+    _renewStale();
     _stopListening();
     _listen();
+  }
+
+  /// Rebuilds from its default each piece of state a hot reload left
+  /// stale, its class having gained a field the old object lacks, so a
+  /// new field needs no hot restart.
+  void _renewStale() {
+    T renewed<T>(String name, T value, int Function(T) hash, T fresh) {
+      try {
+        hash(value);
+        return value;
+        // A field the object lacks reads as null, failing its type.
+        // ignore: avoid_catching_errors
+      } on TypeError {
+        debugPrint('hot reload: renewed stale $name');
+        return fresh;
+      }
+    }
+
+    int hash(Object value) => value.hashCode;
+    _mode = renewed('mode', _mode, hash, const MapMode());
+    _waypoints = renewed('waypoints', _waypoints, Object.hashAll, const []);
+    _routes = renewed('routes', _routes, hash, Routes());
+    _navigation = renewed('navigation', _navigation, hash, const Navigation());
+    _tracking = renewed('tracking', _tracking, hash, const Tracking());
   }
 
   /// Starts following the phone's location, the clock, and the app's
