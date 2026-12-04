@@ -485,15 +485,18 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           },
           action: Action.toggleShow,
         ),
-        (
-          label: 'PP',
-          opens: Opens.nothing,
-          display: switch (presentPosition) {
-            PresentPosition.shown => KeyDisplay.boxed,
-            PresentPosition.hidden => KeyDisplay.plain,
-          },
-          action: Action.togglePresentPosition,
-        ),
+        if (subPage is ShowSubPage)
+          null
+        else
+          (
+            label: 'PP',
+            opens: Opens.nothing,
+            display: switch (presentPosition) {
+              PresentPosition.shown => KeyDisplay.boxed,
+              PresentPosition.hidden => KeyDisplay.plain,
+            },
+            action: Action.togglePresentPosition,
+          ),
         if (subPage is ShowSubPage)
           (
             label: 'GRID',

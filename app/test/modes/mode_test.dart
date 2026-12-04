@@ -1283,6 +1283,11 @@ void showTests() {
       expect(softKeys(const MapMode()).top[3], isNull);
     });
 
+    test('PP is not on it', () {
+      expect(softKeys(show).top[2], isNull);
+      expect(softKeys(const MapMode()).top[2]?.label, 'PP');
+    });
+
     test(
       'the waypoint status shows on it, and only while WAYPOINT DATA is on',
       () {

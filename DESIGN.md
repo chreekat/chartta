@@ -85,7 +85,7 @@ The right column, top down, on every sub-page but RTE:
 The top row:
 
 - `SHOW` at T2, maintained: the SHOW sub-page, for what the map shows.
-- `PP` at T3, maintained: the present position window, centered just
+- `PP` at T3, but on the SHOW sub-page, maintained: the present position window, centered just
   above the status window in the review window's rounded box. In the
   TSD's layout: datum and MGRS, then latitude and longitude and
   altitude; of those, only latitude and longitude are shown. At the end
