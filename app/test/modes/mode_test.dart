@@ -543,17 +543,30 @@ void main() {
       ]);
     });
 
-    test('END follows the last point, disabled outside ADD format', () {
+    test('END follows the last point, disabled but in ADD format with a '
+        'point under review', () {
       expect(
         routeWindow(rte, [], const Navigation(), name: 'A')!.rows.last?.display,
         KeyDisplay.disabled,
       );
-      expect(routeWindow(add, [], const Navigation(), name: 'A')!.rows.last, (
-        label: 'END',
-        display: KeyDisplay.plain,
-        underline: Underline.none,
-        position: 0,
-      ));
+      expect(
+        routeWindow(add, [], const Navigation(), name: 'A')!.rows.last?.display,
+        KeyDisplay.disabled,
+      );
+      expect(
+        routeWindow(
+          review(add, 1),
+          [],
+          const Navigation(),
+          name: 'A',
+        )!.rows.last,
+        (
+          label: 'END',
+          display: KeyDisplay.plain,
+          underline: Underline.none,
+          position: 0,
+        ),
+      );
       expect(
         routeWindow(add, [1], const Navigation(), name: 'A')!.rows[2]?.label,
         'END',

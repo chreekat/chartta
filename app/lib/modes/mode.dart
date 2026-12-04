@@ -1247,8 +1247,8 @@ typedef RouteRow = ({
 /// The route window on the RTE sub-page, over slots R2 to R5: the route's
 /// name, and its rows top down, the route running from the bottom up to
 /// its END, null where a slot is empty. The reviewed point is boxed, the
-/// point [navigation] heads to underlined, and END disabled outside ADD
-/// format. Null off the RTE sub-page.
+/// point [navigation] heads to underlined, and END disabled but in ADD
+/// format with a point to put there. Null off the RTE sub-page.
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
@@ -1276,9 +1276,11 @@ typedef RouteRow = ({
           ),
           final position when position < _entries(page, route) => (
             label: 'END',
-            display: page.format == RouteFormat.add
-                ? KeyDisplay.plain
-                : KeyDisplay.disabled,
+            display: switch (page) {
+              RouteSubPage(format: RouteFormat.add, reviewing: int()) =>
+                KeyDisplay.plain,
+              _ => KeyDisplay.disabled,
+            },
             underline: Underline.none,
             position: position,
           ),
