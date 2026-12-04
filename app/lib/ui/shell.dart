@@ -314,13 +314,17 @@ class Shell extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(child: map),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _GridPainter(square: square)),
+            if (mapOf(mode).grid == Grid.shown)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _GridPainter(square: square)),
+                ),
               ),
-            ),
             // At the top row's right end, as on the TSD.
-            if (metersPerPixel case final metersPerPixel?)
+            if ((mapOf(mode).grid, metersPerPixel) case (
+              Grid.shown,
+              final metersPerPixel?,
+            ))
               Positioned(
                 right: 0,
                 bottom: _topRowBottom + SoftKey.minHeight - _labelBaseline,

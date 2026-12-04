@@ -95,6 +95,9 @@ The top row:
   ownpos. While PP is on and the position current, a faint blue disc of
   that radius surrounds ownpos on the map. The window shows once the
   phone's position is known.
+- `GRID` at T4, on the SHOW sub-page only, maintained: the grid and
+  its status window, on at first, boxed while shown. The TSD keeps it at
+  T5 of its MAP sub-page.
 
 The SHOW sub-page's left column, each key maintained, boxed while what
 it names shows:

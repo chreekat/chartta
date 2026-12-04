@@ -1268,6 +1268,21 @@ void showTests() {
       expect(step(bare, Action.toggleBezel).$1, show);
     });
 
+    test('GRID at T4, on at first, boxed while shown, and toggling it; off '
+        'the SHOW sub-page, T4 is empty', () {
+      expect(softKeys(show).top[3], (
+        label: 'GRID',
+        opens: Opens.nothing,
+        display: KeyDisplay.boxed,
+        action: Action.toggleGrid,
+      ));
+      final (bare, _) = step(show, Action.toggleGrid);
+      expect((bare as MapMode).grid, Grid.hidden);
+      expect(softKeys(bare).top[3]?.display, KeyDisplay.plain);
+      expect(step(bare, Action.toggleGrid).$1, show);
+      expect(softKeys(const MapMode()).top[3], isNull);
+    });
+
     test(
       'the waypoint status shows on it, and only while WAYPOINT DATA is on',
       () {

@@ -193,6 +193,7 @@ final class MapMode extends Mode {
     this.presentPosition = PresentPosition.hidden,
     this.waypointData = WaypointData.hidden,
     this.bezel = Bezel.shown,
+    this.grid = Grid.shown,
   });
 
   final MapOrientation orientation;
@@ -202,6 +203,7 @@ final class MapMode extends Mode {
   final PresentPosition presentPosition;
   final WaypointData waypointData;
   final Bezel bezel;
+  final Grid grid;
 
   MapMode copyWith({
     MapOrientation? orientation,
@@ -211,6 +213,7 @@ final class MapMode extends Mode {
     PresentPosition? presentPosition,
     WaypointData? waypointData,
     Bezel? bezel,
+    Grid? grid,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
@@ -219,6 +222,7 @@ final class MapMode extends Mode {
     presentPosition: presentPosition ?? this.presentPosition,
     waypointData: waypointData ?? this.waypointData,
     bezel: bezel ?? this.bezel,
+    grid: grid ?? this.grid,
   );
 
   @override
@@ -230,7 +234,8 @@ final class MapMode extends Mode {
       other.menu == menu &&
       other.presentPosition == presentPosition &&
       other.waypointData == waypointData &&
-      other.bezel == bezel;
+      other.bezel == bezel &&
+      other.grid == grid;
 
   @override
   int get hashCode => Object.hash(
@@ -241,12 +246,13 @@ final class MapMode extends Mode {
     presentPosition,
     waypointData,
     bezel,
+    grid,
   );
 
   @override
   String toString() =>
       'MapMode($orientation, $centering, $subPage, $menu, $presentPosition, '
-      '$waypointData, $bezel)';
+      '$waypointData, $bezel, $grid)';
 }
 
 /// What a press on a route does in the route menu.
@@ -319,6 +325,9 @@ enum WaypointData { shown, hidden }
 /// (SHOW's BEZEL).
 enum Bezel { shown, hidden }
 
+/// Whether the grid and its status window show (SHOW's GRID).
+enum Grid { shown, hidden }
+
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
   toggleNorthUp,
@@ -344,6 +353,7 @@ enum Action {
 
   /// BEZEL on the SHOW sub-page.
   toggleBezel,
+  toggleGrid,
 
   /// DEL on the RTE sub-page.
   toggleRouteDelete,
@@ -461,6 +471,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     :final presentPosition,
     :final waypointData,
     :final bezel,
+    :final grid,
   ) =>
     (
       top: [
@@ -483,7 +494,18 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
           },
           action: Action.togglePresentPosition,
         ),
-        null,
+        if (subPage is ShowSubPage)
+          (
+            label: 'GRID',
+            opens: Opens.nothing,
+            display: switch (grid) {
+              Grid.shown => KeyDisplay.boxed,
+              Grid.hidden => KeyDisplay.plain,
+            },
+            action: Action.toggleGrid,
+          )
+        else
+          null,
       ],
       left: switch (subPage) {
         NoSubPage() || PointDelete() => [],
@@ -731,6 +753,15 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       waypointData: switch (map.waypointData) {
         WaypointData.shown => WaypointData.hidden,
         WaypointData.hidden => WaypointData.shown,
+      },
+    ),
+    null,
+  ),
+  (final MapMode map, Action.toggleGrid) => (
+    map.copyWith(
+      grid: switch (map.grid) {
+        Grid.shown => Grid.hidden,
+        Grid.hidden => Grid.shown,
       },
     ),
     null,
