@@ -459,8 +459,8 @@ void main() {
           route,
           const Navigation(),
           name: 'A',
-        )!.rows.first?.label,
-        'W05',
+        )!.rows.take(2).map((row) => row?.label),
+        ['END', 'W05'],
       );
     });
 
@@ -488,7 +488,12 @@ void main() {
       expect(window.title, 'B');
       expect(window.rows, [
         null,
-        null,
+        (
+          label: 'END',
+          display: KeyDisplay.disabled,
+          underline: Underline.none,
+          position: 2,
+        ),
         (
           label: 'W02',
           display: KeyDisplay.boxed,
@@ -519,26 +524,30 @@ void main() {
           row?.underline,
       ];
       expect(underlines(const Navigation(leg: 1)), [
-        null,
+        Underline.none,
         Underline.none,
         Underline.underlined,
         Underline.none,
       ]);
       expect(underlines(const Navigation(direct: 3)), [
-        null,
+        Underline.none,
         Underline.underlined,
         Underline.none,
         Underline.none,
       ]);
       expect(underlines(const Navigation(direct: 4)), [
-        null,
+        Underline.none,
         Underline.none,
         Underline.none,
         Underline.none,
       ]);
     });
 
-    test('in ADD format, END follows the last point', () {
+    test('END follows the last point, disabled outside ADD format', () {
+      expect(
+        routeWindow(rte, [], const Navigation(), name: 'A')!.rows.last?.display,
+        KeyDisplay.disabled,
+      );
       expect(routeWindow(add, [], const Navigation(), name: 'A')!.rows.last, (
         label: 'END',
         display: KeyDisplay.plain,
@@ -576,16 +585,16 @@ void main() {
         )!.rows.map((r) => r?.label),
         ['W05', 'W04', 'W03', 'W02'],
       );
-      expect(
-        step(forward, Action.scrollRouteForward, route: route).$1,
-        forward,
-      );
       expect(step(forward, Action.scrollRouteBack, route: route).$1, rte);
       expect(step(rte, Action.scrollRouteBack, route: route).$1, rte);
       final (withEnd, _) = step(
-        step(add, Action.scrollRouteForward, route: route).$1,
+        forward,
         Action.scrollRouteForward,
         route: route,
+      );
+      expect(
+        step(withEnd, Action.scrollRouteForward, route: route).$1,
+        withEnd,
       );
       expect(
         routeWindow(
@@ -639,10 +648,15 @@ void main() {
     });
 
     test('in DEL format, a route slot or a tap on a route point takes the '
-        'point out of the route and leaves DEL format', () {
+        'point out of the route, leaving DEL format; END does nothing', () {
       expectEdit(
         edit(pressRouteSlot(del, [1, 2, 1], const Navigation(), 2)),
         rte,
+        [1, 2],
+      );
+      expectEdit(
+        edit(pressRouteSlot(del, [1, 2], const Navigation(), 2)),
+        del,
         [1, 2],
       );
       expect(mapTap(del), MapTap.leaveRoute);

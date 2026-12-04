@@ -19,6 +19,7 @@ class SoftKey extends StatelessWidget {
     this.marker = KeyMarker.none,
     this.margin = const EdgeInsets.all(SoftKey.edgeMargin),
     this.anchor = LabelAnchor.aligned,
+    this.bar = DisabledBar.none,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class SoftKey extends StatelessWidget {
 
   /// Where the label sits against the cell's center, its button's line.
   final LabelAnchor anchor;
+
+  /// Where the label keeps room for the bar of [KeyDisplay.disabled].
+  final DisabledBar bar;
   final VoidCallback onPressed;
 
   /// The minimum height a gloved thumb can hit without looking (DESIGN.md).
@@ -74,12 +78,45 @@ class SoftKey extends StatelessWidget {
     ),
   );
 
+  /// [box] with the room [bar] asks for beside it, the bar drawn in [ink]
+  /// there when [barred].
+  Widget _withBar({
+    required Color ink,
+    required bool barred,
+    required Widget box,
+  }) {
+    final drawn = Container(
+      width: boxWidth,
+      color: barred ? ink : Colors.transparent,
+    );
+    return switch (bar) {
+      DisabledBar.none => box,
+      DisabledBar.left || DisabledBar.right => IntrinsicHeight(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (bar == DisabledBar.left) ...[
+              drawn,
+              const SizedBox(width: boxMargin),
+            ],
+            box,
+            if (bar == DisabledBar.right) ...[
+              const SizedBox(width: boxMargin),
+              drawn,
+            ],
+          ],
+        ),
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final boxed = switch (display) {
       KeyDisplay.boxed || KeyDisplay.partial => true,
-      KeyDisplay.plain || KeyDisplay.inverse => false,
+      KeyDisplay.plain || KeyDisplay.inverse || KeyDisplay.disabled => false,
     };
     final inverse = display == KeyDisplay.inverse;
     final (ink, paper) = switch ((inverse, display)) {
@@ -129,61 +166,65 @@ class SoftKey extends StatelessWidget {
                 LabelAnchor.endsAtCenter => const Offset(-0.5, 0),
                 LabelAnchor.startsAtCenter => const Offset(0.5, 0),
               },
-              child: Container(
-                padding: switch (opens) {
-                  Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
-                  Opens.subPage => EdgeInsets.zero,
-                },
-                decoration: BoxDecoration(
-                  // A box leaves the map showing around the label's own backdrop.
-                  color: inverse ? paper : Colors.transparent,
-                  // Present but invisible when unboxed, so a box never moves the label.
-                  border: Border.all(
-                    color: boxed ? ink : Colors.transparent,
-                    width: SoftKey.boxWidth,
+              child: _withBar(
+                ink: ink,
+                barred: display == KeyDisplay.disabled,
+                box: Container(
+                  padding: switch (opens) {
+                    Opens.nothing => const EdgeInsets.all(SoftKey.boxMargin),
+                    Opens.subPage => EdgeInsets.zero,
+                  },
+                  decoration: BoxDecoration(
+                    // A box leaves the map showing around the label's own backdrop.
+                    color: inverse ? paper : Colors.transparent,
+                    // Present but invisible when unboxed, so a box never moves the label.
+                    border: Border.all(
+                      color: boxed ? ink : Colors.transparent,
+                      width: SoftKey.boxWidth,
+                    ),
                   ),
-                ),
-                child: switch (opens) {
-                  Opens.nothing => switch (marker) {
-                    KeyMarker.none => face,
-                    KeyMarker.press => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _PressChevron(ink: ink),
-                        const SizedBox(width: SoftKey.boxMargin),
-                        face,
-                      ],
+                  child: switch (opens) {
+                    Opens.nothing => switch (marker) {
+                      KeyMarker.none => face,
+                      KeyMarker.press => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _PressChevron(ink: ink),
+                          const SizedBox(width: SoftKey.boxMargin),
+                          face,
+                        ],
+                      ),
+                    },
+                    Opens.subPage => IntrinsicWidth(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              SoftKey.boxMargin,
+                              SoftKey.boxMargin,
+                              SoftKey.boxMargin,
+                              0,
+                            ),
+                            child: PageArrow(ink: ink),
+                          ),
+                          // The map shows between arrow and label.
+                          const SizedBox(height: SoftKey.boxMargin),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              SoftKey.boxMargin,
+                              0,
+                              SoftKey.boxMargin,
+                              SoftKey.boxMargin,
+                            ),
+                            child: face,
+                          ),
+                        ],
+                      ),
                     ),
                   },
-                  Opens.subPage => IntrinsicWidth(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            SoftKey.boxMargin,
-                            SoftKey.boxMargin,
-                            SoftKey.boxMargin,
-                            0,
-                          ),
-                          child: PageArrow(ink: ink),
-                        ),
-                        // The map shows between arrow and label.
-                        const SizedBox(height: SoftKey.boxMargin),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            SoftKey.boxMargin,
-                            0,
-                            SoftKey.boxMargin,
-                            SoftKey.boxMargin,
-                          ),
-                          child: face,
-                        ),
-                      ],
-                    ),
-                  ),
-                },
+                ),
               ),
             ),
           ),
@@ -204,6 +245,10 @@ enum LabelAnchor {
   /// Right of the center, its text's left edge on it.
   startsAtCenter,
 }
+
+/// The side of a key's label that keeps room for the bar marking it
+/// disabled, its screen edge's.
+enum DisabledBar { none, left, right }
 
 /// A mark beside a key's label.
 enum KeyMarker {

@@ -181,16 +181,18 @@ left out. Without a point to head to, the window does not show.
 The RTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the
 right edge, listing the
-route's points by ident from the bottom up, the first at R5. The
-reviewed point is boxed, and the point navigation heads to underlined. A swipe in the window scrolls it a slot per
+route's points by ident from the bottom up, the first at R5, then `END`.
+The reviewed point is boxed, and the point navigation heads to
+underlined. `END` is disabled outside ADD format: a bar beside it on
+the edge's side, in room every row keeps for one. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
 ends. R1 and R6 are empty.
 
 The RTE sub-page's left column:
 
 - `ADD` at L2, maintained: the ADD format, for putting waypoints into the
-  route. `END` follows the last point in the window, which scrolls to
-  show it when the last point was in view. A tap on a waypoint
+  route. Entering it scrolls the window to show `END` when the last
+  point was in view. A tap on a waypoint
   selects it for review, then a press on a window slot puts it there,
   the point in that place and those after it moving one later, and ends
   the review and ADD format.

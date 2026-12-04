@@ -445,6 +445,7 @@ class Shell extends StatelessWidget {
                                     display: display,
                                     underline: underline,
                                     alignment: Alignment.center,
+                                    bar: DisabledBar.right,
                                     onPressed: () =>
                                         onRouteSlot?.call(position),
                                   ),

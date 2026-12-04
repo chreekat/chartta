@@ -415,6 +415,9 @@ enum KeyDisplay {
   /// Boxed at partial intensity: the page the key opens has a page of its
   /// own open over it.
   partial,
+
+  /// Barred beside its label: the key can't be pressed now.
+  disabled,
 }
 
 /// Whether a label is underlined: the route window's mark for the point
@@ -1212,10 +1215,8 @@ Iterable<int> _visits(List<int> route, int index) => [
 /// The route window's slots, R2 to R5.
 const _windowSlots = 4;
 
-/// The route window's entries in [page]: the route's points, then, in ADD
-/// format, its END.
-int _entries(RouteSubPage page, List<int> route) =>
-    route.length + (page.format == RouteFormat.add ? 1 : 0);
+/// The route window's entries: the route's points, then its END.
+int _entries(RouteSubPage page, List<int> route) => route.length + 1;
 
 int _maxScroll(RouteSubPage page, List<int> route) =>
     math.max(0, _entries(page, route) - _windowSlots);
@@ -1244,9 +1245,10 @@ typedef RouteRow = ({
 });
 
 /// The route window on the RTE sub-page, over slots R2 to R5: the route's
-/// name, and its rows top down, the route running from the bottom up, null
-/// where a slot is empty. The reviewed point is boxed, and the point
-/// [navigation] heads to underlined. Null off the RTE sub-page.
+/// name, and its rows top down, the route running from the bottom up to
+/// its END, null where a slot is empty. The reviewed point is boxed, the
+/// point [navigation] heads to underlined, and END disabled outside ADD
+/// format. Null off the RTE sub-page.
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
@@ -1274,7 +1276,9 @@ typedef RouteRow = ({
           ),
           final position when position < _entries(page, route) => (
             label: 'END',
-            display: KeyDisplay.plain,
+            display: page.format == RouteFormat.add
+                ? KeyDisplay.plain
+                : KeyDisplay.disabled,
             underline: Underline.none,
             position: position,
           ),
@@ -1288,9 +1292,8 @@ typedef RouteRow = ({
 /// A press on the route window slot for [position] in [route]: in ADD
 /// format, the reviewed waypoint goes there, ending the review; in DEL
 /// format, the point there leaves the route, [navigation] following either
-/// edit; in DIR format, [navigation]
-/// takes a direct route to it; each ends the format. Otherwise its point
-/// is reviewed.
+/// edit; in DIR format, [navigation] takes a direct route to it; each ends
+/// the format. Otherwise its point is reviewed. END does only ADD's.
 (Mode, List<int>, Navigation) pressRouteSlot(
   Mode mode,
   List<int> route,
@@ -1310,11 +1313,13 @@ typedef RouteRow = ({
     route,
     navigation,
   ),
-  MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) => (
-    _unformatted(mode),
-    [...route.take(position), ...route.skip(position + 1)],
-    afterRemoval(navigation, [position]),
-  ),
+  MapMode(subPage: RouteSubPage(format: RouteFormat.delete))
+      when position < route.length =>
+    (
+      _unformatted(mode),
+      [...route.take(position), ...route.skip(position + 1)],
+      afterRemoval(navigation, [position]),
+    ),
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct))
       when position < route.length =>
     switch (directTo(mode, navigation, route[position])) {
