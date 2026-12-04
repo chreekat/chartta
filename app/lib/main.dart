@@ -265,7 +265,12 @@ class _MapPageState extends State<MapPage> {
       });
       return;
     }
-    final (mode, effect) = step(_mode, action, route: _route);
+    final (mode, effect) = step(
+      _mode,
+      action,
+      route: _route,
+      active: destination(_navigation, _route),
+    );
     setState(() => _mode = mode);
     if (effect != null) _run(effect);
   }

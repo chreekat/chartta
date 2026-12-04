@@ -142,6 +142,21 @@ void main() {
       expect(step(free, Action.togglePoint), (open, null));
       expect(step(open, Action.togglePoint), (free, null));
     });
+
+    test('POINT opens with the active waypoint under review', () {
+      expect(
+        step(const MapMode(), Action.togglePoint, active: 3).$1,
+        const MapMode(subPage: PointSubPage(reviewing: 3)),
+      );
+      expect(
+        step(
+          const MapMode(subPage: RouteSubPage()),
+          Action.togglePoint,
+          active: 3,
+        ).$1,
+        const MapMode(subPage: PointSubPage(reviewing: 3)),
+      );
+    });
   });
 
   group('the ADD format', () {

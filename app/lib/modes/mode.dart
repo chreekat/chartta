@@ -679,10 +679,16 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   ),
 };
 
-/// The mode after [action], given the [route], and what the map must do
-/// for it. Changing page or sub-page closes an open selection menu.
-(Mode, Effect?) step(Mode mode, Action action, {List<int> route = const []}) {
-  final (next, effect) = _step(mode, action, route: route);
+/// The mode after [action], given the [route] and the [active] waypoint
+/// navigation heads to, and what the map must do for it. Changing page or
+/// sub-page closes an open selection menu.
+(Mode, Effect?) step(
+  Mode mode,
+  Action action, {
+  List<int> route = const [],
+  int? active,
+}) {
+  final (next, effect) = _step(mode, action, route: route, active: active);
   return (_samePage(mode, next) ? next : _menuClosed(next), effect);
 }
 
@@ -707,6 +713,7 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   Mode mode,
   Action action, {
   List<int> route = const [],
+  int? active,
 }) => switch ((mode, action)) {
   (MapMode(subPage: ShowSubPage()) && final map, Action.toggleShow) => (
     map.copyWith(subPage: const NoSubPage()),
@@ -816,7 +823,7 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   ) =>
     (map.copyWith(subPage: const NoSubPage()), null),
   (final MapMode map, Action.togglePoint) => (
-    map.copyWith(subPage: const PointSubPage()),
+    map.copyWith(subPage: PointSubPage(reviewing: active)),
     null,
   ),
   (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRoute) => (
