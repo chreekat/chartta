@@ -269,7 +269,7 @@ class _MapPageState extends State<MapPage> {
       _mode,
       action,
       route: _route,
-      active: destination(_navigation, _route),
+      toReview: pointToReview(_navigation, _route, _waypoints),
     );
     setState(() => _mode = mode);
     if (effect != null) _run(effect);

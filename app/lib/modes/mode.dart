@@ -682,16 +682,16 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
   ),
 };
 
-/// The mode after [action], given the [route] and the [active] waypoint
-/// navigation heads to, and what the map must do for it. Changing page or
+/// The mode after [action], given the [route] and the waypoint POINT
+/// opens [toReview], and what the map must do for it. Changing page or
 /// sub-page closes an open selection menu.
 (Mode, Effect?) step(
   Mode mode,
   Action action, {
   List<int> route = const [],
-  int? active,
+  int? toReview,
 }) {
-  final (next, effect) = _step(mode, action, route: route, active: active);
+  final (next, effect) = _step(mode, action, route: route, toReview: toReview);
   return (_samePage(mode, next) ? next : _menuClosed(next), effect);
 }
 
@@ -716,7 +716,7 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   Mode mode,
   Action action, {
   List<int> route = const [],
-  int? active,
+  int? toReview,
 }) => switch ((mode, action)) {
   (MapMode(subPage: ShowSubPage()) && final map, Action.toggleShow) => (
     map.copyWith(subPage: const NoSubPage()),
@@ -826,7 +826,7 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   ) =>
     (map.copyWith(subPage: const NoSubPage()), null),
   (final MapMode map, Action.togglePoint) => (
-    map.copyWith(subPage: PointSubPage(reviewing: active)),
+    map.copyWith(subPage: PointSubPage(reviewing: toReview)),
     null,
   ),
   (MapMode(subPage: RouteSubPage()) && final map, Action.toggleRoute) => (
@@ -1021,6 +1021,22 @@ Status? status(
     _ => null,
   };
 }
+
+/// The waypoint POINT opens reviewing: the one [navigation] heads to
+/// along [route], or else the lowest-numbered of [waypoints]; none
+/// without waypoints.
+int? pointToReview(
+  Navigation navigation,
+  List<int> route,
+  List<Waypoint> waypoints,
+) =>
+    waypointNumbered(waypoints, destination(navigation, route))?.index ??
+    waypoints
+        .map((w) => w.index)
+        .fold<int?>(
+          null,
+          (lowest, index) => lowest == null ? index : math.min(lowest, index),
+        );
 
 /// The waypoint status window in [mode]: on the main page and the SHOW
 /// sub-page, while WAYPOINT DATA is on, the point [navigation] heads to

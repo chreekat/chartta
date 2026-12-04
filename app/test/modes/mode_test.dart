@@ -145,17 +145,36 @@ void main() {
 
     test('POINT opens with the active waypoint under review', () {
       expect(
-        step(const MapMode(), Action.togglePoint, active: 3).$1,
+        step(const MapMode(), Action.togglePoint, toReview: 3).$1,
         const MapMode(subPage: PointSubPage(reviewing: 3)),
       );
       expect(
         step(
           const MapMode(subPage: RouteSubPage()),
           Action.togglePoint,
-          active: 3,
+          toReview: 3,
         ).$1,
         const MapMode(subPage: PointSubPage(reviewing: 3)),
       );
+    });
+
+    test('POINT reviews the waypoint navigation heads to, or else the '
+        'lowest-numbered one, or else none', () {
+      List<Waypoint> numbered(List<int> indices) => [
+        for (final index in indices)
+          Waypoint(index: index, position: const Place(lon: 24, lat: 68)),
+      ];
+      expect(
+        pointToReview(const Navigation(leg: 1), [3, 2], numbered([3, 2])),
+        2,
+      );
+      expect(
+        pointToReview(const Navigation(direct: 3), [], numbered([2, 3])),
+        3,
+      );
+      expect(pointToReview(const Navigation(), [], numbered([4, 2, 3])), 2);
+      expect(pointToReview(const Navigation(direct: 5), [], numbered([4])), 4);
+      expect(pointToReview(const Navigation(), [], []), isNull);
     });
   });
 

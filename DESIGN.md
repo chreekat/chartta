@@ -109,7 +109,8 @@ The bottom row selects a sub-page, as the TSD's does:
 
 - `RTE` at B3, maintained: the RTE sub-page, for the route.
 - `POINT` at B4, maintained: the POINT sub-page, for the points on the
-  map, opening with the waypoint navigation heads to under review. On the RTE sub-page, `RTM` takes its place: the route menu.
+  map, opening with the waypoint navigation heads to under review, or
+  else the lowest-numbered waypoint. On the RTE sub-page, `RTM` takes its place: the route menu.
 
 The POINT sub-page's left column:
 
