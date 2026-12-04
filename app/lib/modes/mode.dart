@@ -1292,7 +1292,7 @@ typedef RouteRow = ({
 /// A press on the route window slot for [position] in [route]: in ADD
 /// format, the reviewed waypoint goes there, ending the review; in DEL
 /// format, the point there leaves the route, [navigation] following either
-/// edit; in DIR format, [navigation] takes a direct route to it; each ends
+/// edit; in DIR format, [navigation] takes a direct route to it, ending
 /// the format. Otherwise its point is reviewed. END does only ADD's.
 (Mode, List<int>, Navigation) pressRouteSlot(
   Mode mode,
@@ -1304,7 +1304,7 @@ typedef RouteRow = ({
     subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
   ) =>
     (
-      _unformatted(review(mode, index)),
+      review(mode, index),
       insertIntoRoute(route, position, index),
       afterInsert(navigation, position),
     ),
@@ -1316,7 +1316,7 @@ typedef RouteRow = ({
   MapMode(subPage: RouteSubPage(format: RouteFormat.delete))
       when position < route.length =>
     (
-      _unformatted(mode),
+      mode,
       [...route.take(position), ...route.skip(position + 1)],
       afterRemoval(navigation, [position]),
     ),
@@ -1339,7 +1339,7 @@ typedef RouteRow = ({
     (_unformatted(mode), Navigation(leg: navigation.leg, direct: index));
 
 /// A tap on the waypoint at [index] in DEL format: [route] without it,
-/// [navigation] following, out of DEL format if it was on the route.
+/// [navigation] following.
 (Mode, List<int>, Navigation) leaveRouteAt(
   Mode mode,
   List<int> route,
@@ -1347,7 +1347,7 @@ typedef RouteRow = ({
   int index,
 ) => route.contains(index)
     ? (
-        _unformatted(mode),
+        mode,
         leaveRoute(route, index),
         afterRemoval(navigation, _visits(route, index)),
       )

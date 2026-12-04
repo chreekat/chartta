@@ -195,7 +195,8 @@ The RTE sub-page's left column:
   point was in view. A tap on a waypoint
   selects it for review, then a press on a window slot puts it there,
   the point in that place and those after it moving one later, and ends
-  the review and ADD format.
+  the review. ADD format lasts until ADD is pressed again or another
+  format is entered.
 - `DRAW` at L3, maintained: the DRAW format, for drawing the route out
   point by point. Its status window shows the ident the next waypoint
   gets, as in the POINT sub-page's ADD format. A tap on a waypoint puts
@@ -205,8 +206,8 @@ The RTE sub-page's left column:
   or another format is entered. Entering it ends the review.
 - `DEL` at L4, maintained: the DEL format, for taking points out of the
   route. A press on a window slot takes its point out; a tap on a
-  waypoint on the map takes every visit to it out. Either ends DEL
-  format.
+  waypoint on the map takes every visit to it out. DEL format lasts
+  until DEL is pressed again or another format is entered.
 - `DIR` at L5, maintained: the DIR format, for a direct route. A tap on
   any waypoint, or a press on a window slot, sets a direct route to its
   point and ends DIR format. Navigation then heads straight there: a

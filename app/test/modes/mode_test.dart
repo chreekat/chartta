@@ -621,16 +621,16 @@ void main() {
     });
 
     test('in ADD format, a route slot takes the reviewed waypoint, the '
-        'point there moving one later, and leaves ADD format', () {
+        'point there moving one later, staying in ADD format', () {
       final reviewing = review(add, 3);
       expectEdit(
         edit(pressRouteSlot(reviewing, [1, 2], const Navigation(), 2)),
-        rte,
+        add,
         [1, 2, 3],
       );
       expectEdit(
         edit(pressRouteSlot(reviewing, [1, 2], const Navigation(), 0)),
-        rte,
+        add,
         [3, 1, 2],
       );
       expectEdit(
@@ -648,10 +648,10 @@ void main() {
     });
 
     test('in DEL format, a route slot or a tap on a route point takes the '
-        'point out of the route, leaving DEL format; END does nothing', () {
+        'point out of the route, staying in DEL format; END does nothing', () {
       expectEdit(
         edit(pressRouteSlot(del, [1, 2, 1], const Navigation(), 2)),
-        rte,
+        del,
         [1, 2],
       );
       expectEdit(
@@ -662,7 +662,7 @@ void main() {
       expect(mapTap(del), MapTap.leaveRoute);
       expectEdit(
         edit(leaveRouteAt(del, [1, 2, 1], const Navigation(), 1)),
-        rte,
+        del,
         [2],
       );
     });
