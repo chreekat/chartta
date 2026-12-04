@@ -183,8 +183,8 @@ selection menu titled with the current route's name, attached to the
 right edge, listing the
 route's points by ident from the bottom up, the first at R5, then `END`.
 The reviewed point is boxed, and the point navigation heads to
-underlined. `END` is disabled outside ADD format: a bar beside it on
-the edge's side, in room every row keeps for one. A swipe in the window scrolls it a slot per
+underlined. `END` is disabled outside ADD format: a bar as tall as its
+label, flush with the screen edge. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
 ends. R1 and R6 are empty.
 
