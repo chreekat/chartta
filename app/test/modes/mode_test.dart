@@ -1253,8 +1253,7 @@ void showTests() {
         display: display,
         action: action,
       );
-      expect(softKeys(show).left, [
-        null,
+      expect(softKeys(show).left.skip(1), [
         key('WAYPOINT DATA', KeyDisplay.plain, Action.toggleWaypointData),
         key('BEZEL', KeyDisplay.boxed, Action.toggleBezel),
       ]);
@@ -1268,9 +1267,8 @@ void showTests() {
       expect(step(bare, Action.toggleBezel).$1, show);
     });
 
-    test('GRID at T4, on at first, boxed while shown, and toggling it; off '
-        'the SHOW sub-page, T4 is empty', () {
-      expect(softKeys(show).top[3], (
+    test('GRID at L1, on at first, boxed while shown, and toggling it', () {
+      expect(softKeys(show).left[0], (
         label: 'GRID',
         opens: Opens.nothing,
         display: KeyDisplay.boxed,
@@ -1278,9 +1276,9 @@ void showTests() {
       ));
       final (bare, _) = step(show, Action.toggleGrid);
       expect((bare as MapMode).grid, Grid.hidden);
-      expect(softKeys(bare).top[3]?.display, KeyDisplay.plain);
+      expect(softKeys(bare).left[0]?.display, KeyDisplay.plain);
       expect(step(bare, Action.toggleGrid).$1, show);
-      expect(softKeys(const MapMode()).top[3], isNull);
+      expect(softKeys(show).top[3], isNull);
     });
 
     test('PP is not on it', () {

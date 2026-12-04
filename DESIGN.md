@@ -95,13 +95,12 @@ The top row:
   ownpos. While PP is on and the position current, a faint blue disc of
   that radius surrounds ownpos on the map. The window shows once the
   phone's position is known.
-- `GRID` at T4, on the SHOW sub-page only, maintained: the grid and
-  its status window, on at first, boxed while shown. The TSD keeps it at
-  T5 of its MAP sub-page.
 
 The SHOW sub-page's left column, each key maintained, boxed while what
 it names shows:
 
+- `GRID` at L1: the grid and its status window, on at first. The TSD
+  keeps it at T5 of its MAP sub-page.
 - `WAYPOINT DATA` at L2: the waypoint status window, off at first.
 - `BEZEL` at L3: the bezel, on at first: a short white tick where each
   key's line meets the display's edge, as the MPD's bezel marks its

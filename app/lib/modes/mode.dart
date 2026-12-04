@@ -497,7 +497,11 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             },
             action: Action.togglePresentPosition,
           ),
-        if (subPage is ShowSubPage)
+        null,
+      ],
+      left: switch (subPage) {
+        NoSubPage() || PointDelete() => [],
+        ShowSubPage() => [
           (
             label: 'GRID',
             opens: Opens.nothing,
@@ -506,14 +510,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
               Grid.hidden => KeyDisplay.plain,
             },
             action: Action.toggleGrid,
-          )
-        else
-          null,
-      ],
-      left: switch (subPage) {
-        NoSubPage() || PointDelete() => [],
-        ShowSubPage() => [
-          null,
+          ),
           (
             label: 'WAYPOINT DATA',
             opens: Opens.nothing,
