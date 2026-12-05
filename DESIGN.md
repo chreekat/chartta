@@ -54,7 +54,10 @@ texts sit at one height, a key without a page arrow keeping the arrow's
 room empty, as on the TSD. A key is at least 56 dp tall, and its whole
 cell takes the touch; a side key's cell widens to its label, so all of
 a long label does too. A sub-page's
-status window, a boxed line of text, sits just above the bottom row.
+status window, a boxed line of text, sits just above the present
+position window's place, or above the keyboard while one is up. Each
+window has a place of its own, kept whatever else shows, so none moves
+when another opens.
 Advisories show as the EUFD's do, in a black strip across the top of
 the display, one line each, with `CLR` at the strip's right end, a thin
 `<` before it marking it as a key, since no display edge does; see
@@ -90,8 +93,8 @@ The left column:
 - `SHOW` at L1 on the main page and the SHOW and ROUTE sub-pages,
   maintained: the SHOW sub-page, for what the map shows.
 - `POSITION` at L2 with no sub-page open, maintained: the present
-  position window, centered just
-  above the status window in the review window's rounded box. In the
+  position window, centered just above the bottom row, under the status
+  window, in the review window's rounded box. In the
   TSD's layout: datum and MGRS, then latitude and longitude and
   altitude; of those, only latitude and longitude are shown. At the end
   of the first line it gives the fix's accuracy, the radius the phone is

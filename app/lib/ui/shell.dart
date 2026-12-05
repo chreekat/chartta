@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
 
@@ -143,9 +145,22 @@ class Shell extends StatelessWidget {
   static const double _topRowBottom =
       columnBottom + columnSlots * SoftKey.minHeight;
 
-  /// How far the waypoint status window drops behind the present position window's place: its gap,
-  /// and its lower border and margin.
-  static const double _waypointTuck = 2 * SoftKey.edgeMargin;
+  /// How far the waypoint status window drops behind the present position
+  /// window's place.
+  static const double _waypointTuck = SoftKey.edgeMargin;
+
+  /// The present position window's bottom above the display's: just above
+  /// the bottom row.
+  static const double _positionWindowBottom =
+      SoftKey.minHeight + SoftKey.edgeMargin;
+
+  /// The present position window's top above the display's bottom: its
+  /// two lines of label text in its padding and border.
+  static const double _positionWindowTop =
+      _positionWindowBottom +
+      2 * labelFontSize * labelLineHeight +
+      2 * SoftKey.edgeMargin +
+      2 * SoftKey.boxWidth;
 
   /// How far a drag in the zoom menu goes for one zoom level.
   static const double dragPerZoomLevel = 64;
@@ -589,72 +604,37 @@ class Shell extends StatelessWidget {
                 },
               ),
             ),
-            Positioned(
-              left: SoftKey.edgeMargin,
-              right: SoftKey.edgeMargin,
-              bottom:
-                  SoftKey.minHeight + MediaQuery.viewInsetsOf(context).bottom,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Above the present position window, as on the TSD, its lower edge tucked behind
-                  // that window, which is drawn over it.
-                  if (waypointStatus case (:final ident, :final distance))
-                    Transform.translate(
-                      offset: const Offset(0, _waypointTuck),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        // Just inside B1's slot, as on the TSD.
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            left: rowInset(constraints.maxWidth),
-                          ),
-                          child: _WaypointStatus(
-                            ident: ident,
-                            distance: distance,
-                          ),
-                        ),
-                      ),
-                    ),
-                  // While the waypoint status shows, the present position window keeps its
-                  // place closed too, so the waypoint status never moves.
-                  if (presentPosition ??
-                          (waypointStatus == null ? null : const ['', ''])
-                      case final lines?)
-                    Opacity(
-                      opacity: presentPosition == null ? 0 : 1,
-                      child: Center(
-                        heightFactor: 1,
-                        child: Container(
-                          margin: const EdgeInsets.only(
-                            bottom: SoftKey.edgeMargin,
-                          ),
-                          padding: const EdgeInsets.all(SoftKey.edgeMargin),
-                          decoration: _infoWindow(
-                            Theme.of(context).colorScheme,
-                          ),
-                          child: Text(
-                            lines.join('\n'),
-                            style: labelText(
-                              ink: switch (presentPositionFreshness) {
-                                Freshness.live => Theme.of(
-                                  context,
-                                ).colorScheme.onSurface,
-                                Freshness.stale => Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.5),
-                              },
-                              paper: Theme.of(context).colorScheme.surface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (status case final status?)
-                    _StatusWindow(status: status, onText: onText ?? (_) {}),
-                ],
+            // Each window at a place of its own, whatever else shows.
+            if (presentPosition case final lines?)
+              Positioned(
+                left: SoftKey.edgeMargin,
+                right: SoftKey.edgeMargin,
+                bottom: _positionWindowBottom,
+                child: _PositionWindow(
+                  lines: lines,
+                  freshness: presentPositionFreshness,
+                ),
               ),
-            ),
+            // Just inside B1's slot, as on the TSD, at the present position
+            // window's top, its lower edge tucked behind that window's place.
+            if (waypointStatus case (:final ident, :final distance))
+              Positioned(
+                left: rowInset(constraints.maxWidth),
+                bottom: _positionWindowTop - _waypointTuck,
+                child: _WaypointStatus(ident: ident, distance: distance),
+              ),
+            // Above the present position window's place, or the keyboard
+            // while one is up.
+            if (status case final status?)
+              Positioned(
+                left: SoftKey.edgeMargin,
+                right: SoftKey.edgeMargin,
+                bottom: math.max(
+                  _positionWindowTop + SoftKey.edgeMargin,
+                  MediaQuery.viewInsetsOf(context).bottom + SoftKey.edgeMargin,
+                ),
+                child: _StatusWindow(status: status, onText: onText ?? (_) {}),
+              ),
             if (advisories.isNotEmpty)
               Positioned(
                 top: 0,
@@ -732,6 +712,37 @@ const _windowShadow = [
   BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
 ];
 
+/// The present position window: [lines] in the review window's rounded
+/// box, centered, faded once the position is [Freshness.stale].
+class _PositionWindow extends StatelessWidget {
+  const _PositionWindow({required this.lines, required this.freshness});
+
+  final List<String> lines;
+  final Freshness freshness;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      heightFactor: 1,
+      child: Container(
+        padding: const EdgeInsets.all(SoftKey.edgeMargin),
+        decoration: _infoWindow(scheme),
+        child: Text(
+          lines.join('\n'),
+          style: labelText(
+            ink: switch (freshness) {
+              Freshness.live => scheme.onSurface,
+              Freshness.stale => scheme.onSurface.withValues(alpha: 0.5),
+            },
+            paper: scheme.surface,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The waypoint status window, as the TSD's: the point [ident] and its
 /// [distance] in kilometers, the number larger than the rest.
 class _WaypointStatus extends StatelessWidget {
@@ -745,7 +756,6 @@ class _WaypointStatus extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     return Container(
-      margin: const EdgeInsets.only(bottom: SoftKey.edgeMargin),
       padding: const EdgeInsets.symmetric(
         horizontal: SoftKey.edgeMargin,
         vertical: 2,
