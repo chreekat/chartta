@@ -34,9 +34,10 @@ void main() {
       ));
     });
 
-    test('CTR sits below N-UP, boxed while the map follows the position', () {
+    test('the crosshairs sit below N-UP, boxed while the map follows the '
+        'position', () {
       expect(softKeys(const MapMode()).right[1], (
-        label: 'CTR',
+        label: centerMark,
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.toggleCenter,
@@ -78,7 +79,7 @@ void main() {
     });
   });
 
-  group('CTR', () {
+  group('the crosshairs', () {
     test('starts the map following the position, centered on it now', () {
       expect(
         step(
@@ -114,19 +115,16 @@ void main() {
         display: KeyDisplay.boxed,
         action: Action.togglePoint,
       );
-      expect(softKeys(const MapMode()).bottom.last, (
+      expect(softKeys(const MapMode()).bottom[1], (
         label: 'POINT',
         opens: Opens.subPage,
         display: KeyDisplay.plain,
         action: Action.togglePoint,
       ));
-      expect(
-        softKeys(const MapMode(subPage: PointSubPage())).bottom.last,
-        point,
-      );
+      expect(softKeys(const MapMode(subPage: PointSubPage())).bottom[1], point);
     });
 
-    test('keeps N-UP and CTR where they are', () {
+    test('keeps N-UP and the crosshairs where they are', () {
       expect(
         softKeys(const MapMode(subPage: PointSubPage())).right,
         softKeys(const MapMode()).right,
@@ -179,25 +177,23 @@ void main() {
   });
 
   group('the ADD format', () {
-    test('ADD shows on the POINT sub-page only, boxed in ADD format', () {
+    test('ADD shows at L2 on the POINT sub-page, boxed in ADD format', () {
       const add = (label: 'ADD', action: Action.toggleAdd);
-      expect(softKeys(const MapMode()).left, isEmpty);
-      expect(softKeys(const MapMode(subPage: PointSubPage())).left.first, (
+      expect(softKeys(const MapMode()).left[1]?.label, isNot('ADD'));
+      expect(softKeys(const MapMode(subPage: PointSubPage())).left[1], (
         label: add.label,
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: add.action,
       ));
-      expect(softKeys(const MapMode(subPage: PointAdd())).left, [
-        (
-          label: add.label,
-          opens: Opens.nothing,
-          display: KeyDisplay.boxed,
-          action: add.action,
-        ),
-      ]);
+      expect(softKeys(const MapMode(subPage: PointAdd())).left[1], (
+        label: add.label,
+        opens: Opens.nothing,
+        display: KeyDisplay.boxed,
+        action: add.action,
+      ));
       expect(
-        softKeys(const MapMode(subPage: PointAdd())).bottom.last!.display,
+        softKeys(const MapMode(subPage: PointAdd())).bottom[1]!.display,
         KeyDisplay.boxed,
       );
     });
@@ -262,10 +258,9 @@ void main() {
         final left = softKeys(
           MapMode(subPage: PointSubPage(reviewing: reviewing)),
         ).left;
-        expect(left.length, 4);
-        expect(left[1], isNull);
         expect(left[2], isNull);
         expect(left[3], del);
+        expect(left[4], isNull);
       }
     });
 
@@ -346,7 +341,7 @@ void main() {
     });
   });
 
-  group('the RTE sub-page', () {
+  group('the ROUTE sub-page', () {
     const rte = MapMode(subPage: RouteSubPage());
     const add = MapMode(subPage: RouteSubPage(format: RouteFormat.add));
     const del = MapMode(subPage: RouteSubPage(format: RouteFormat.delete));
@@ -366,21 +361,21 @@ void main() {
         Waypoint(index: i, position: const Place(lon: 24, lat: 68)),
     ];
 
-    test('RTE at B3 and POINT at B4 in the bottom row, RTE boxed while open, '
-        'and pressing it switches between them', () {
+    test('POINT at B2 and ROUTE at B3 in the bottom row, ROUTE boxed while '
+        'open, and pressing it switches between them', () {
       expect(softKeys(const MapMode()).bottom.map((k) => k?.label), [
         null,
-        null,
-        'RTE',
         'POINT',
+        'ROUTE',
+        null,
       ]);
       expect(softKeys(rte).bottom[2], (
-        label: 'RTE',
+        label: 'ROUTE',
         opens: Opens.subPage,
         display: KeyDisplay.boxed,
         action: Action.toggleRoute,
       ));
-      expect(softKeys(rte).bottom.last!.display, KeyDisplay.plain);
+      expect(softKeys(rte).bottom[1]!.display, KeyDisplay.plain);
       expect(step(const MapMode(), Action.toggleRoute), (rte, null));
       expect(step(rte, Action.toggleRoute), (const MapMode(), null));
       expect(step(const MapMode(subPage: PointSubPage()), Action.toggleRoute), (
@@ -401,8 +396,7 @@ void main() {
         display: display,
         action: action,
       );
-      expect(softKeys(rte).left, [
-        null,
+      expect(softKeys(rte).left.sublist(1, 5), [
         key('ADD', KeyDisplay.plain, Action.toggleAdd),
         key('DRAW', KeyDisplay.plain, Action.toggleRouteDraw),
         key('DEL', KeyDisplay.plain, Action.toggleRouteDelete),
@@ -833,7 +827,7 @@ void main() {
   });
 
   group('the zoom menu', () {
-    test('ZOOM sits below CTR', () {
+    test('ZOOM sits below the crosshairs', () {
       expect(softKeys(const MapMode()).right[2], (
         label: 'ZOOM',
         opens: Opens.nothing,
@@ -857,48 +851,47 @@ void main() {
   });
 
   group('the brightness menu', () {
-    test('BRT sits at R4 on the SHOW sub-page, and nowhere else', () {
-      expect(softKeys(const MapMode(subPage: ShowSubPage())).right[3], (
-        label: 'BRT',
+    test('BRIGHT sits at L2 on the SHOW sub-page, and nowhere else', () {
+      expect(softKeys(const MapMode(subPage: ShowSubPage())).left[1], (
+        label: 'BRIGHT',
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.openBrightnessMenu,
       ));
       for (final subPage in [const NoSubPage(), const PointSubPage()]) {
+        final keys = softKeys(MapMode(subPage: subPage));
         expect(
-          softKeys(MapMode(subPage: subPage)).right.map((k) => k?.label),
-          isNot(contains('BRT')),
+          [...keys.left, ...keys.right].map((k) => k?.label),
+          isNot(contains('BRIGHT')),
         );
       }
     });
 
-    test('pressing BRT opens it in place of the right column, and a tap in '
-        'it closes it', () {
-      final (opened, _) = step(const MapMode(), Action.openBrightnessMenu);
-      expect(opened, const MapMode(menu: OpenMenu.brightness));
-      expect(softKeys(opened).right, isEmpty);
-      expect(step(opened, Action.closeMenu), (const MapMode(), null));
+    test('pressing BRIGHT opens it in place of the left column, and a tap '
+        'in it closes it', () {
+      const show = MapMode(subPage: ShowSubPage());
+      final (opened, _) = step(show, Action.openBrightnessMenu);
+      expect(opened, show.copyWith(menu: OpenMenu.brightness));
+      expect(softKeys(opened).left, isEmpty);
+      expect(softKeys(opened).right, softKeys(show).right);
+      expect(step(opened, Action.closeMenu), (show, null));
     });
   });
 }
 
 void presentPositionTests() {
-  group('PP', () {
+  group('POSITION', () {
     const shown = MapMode(presentPosition: PresentPosition.shown);
 
-    test('PP sits at T3, boxed while on, and toggles it', () {
-      expect(softKeys(const MapMode()).top, [
-        null,
-        softKeys(const MapMode()).top[1],
-        (
-          label: 'PP',
-          opens: Opens.nothing,
-          display: KeyDisplay.plain,
-          action: Action.togglePresentPosition,
-        ),
-        null,
-      ]);
-      expect(softKeys(shown).top[2]?.display, KeyDisplay.boxed);
+    test('POSITION sits at L2 on the main page, boxed while on, and toggles '
+        'it', () {
+      expect(softKeys(const MapMode()).left[1], (
+        label: 'POSITION',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.togglePresentPosition,
+      ));
+      expect(softKeys(shown).left[1]?.display, KeyDisplay.boxed);
       expect(step(const MapMode(), Action.togglePresentPosition), (
         shown,
         null,
@@ -909,31 +902,34 @@ void presentPositionTests() {
       ));
     });
 
-    test('the present position window shows ownpos in the TSD\'s layout '
-        'while PP is on and a fix is known, blank where data is not kept', () {
-      const here = Place(lat: 68.17315, lon: 24.0921);
-      final now = DateTime.utc(2026, 12, 3, 12);
-      List<String>? lines(
-        Mode mode,
-        Place? here, {
-        double? accuracy,
-        Freshness freshness = Freshness.live,
-        DateTime? lastFix,
-      }) => presentPositionLines(
-        mode,
-        here,
-        accuracyM: accuracy,
-        freshness: freshness,
-        lastFix: lastFix,
-        now: now,
-      );
-      expect(lines(shown, here), [
-        '                               ',
-        'N68 10.39 E024 5.53            ',
-      ]);
-      expect(lines(shown, null), isNull);
-      expect(lines(const MapMode(), here), isNull);
-    });
+    test(
+      'the present position window shows ownpos in the TSD\'s layout '
+      'while POSITION is on and a fix is known, blank where data is not kept',
+      () {
+        const here = Place(lat: 68.17315, lon: 24.0921);
+        final now = DateTime.utc(2026, 12, 3, 12);
+        List<String>? lines(
+          Mode mode,
+          Place? here, {
+          double? accuracy,
+          Freshness freshness = Freshness.live,
+          DateTime? lastFix,
+        }) => presentPositionLines(
+          mode,
+          here,
+          accuracyM: accuracy,
+          freshness: freshness,
+          lastFix: lastFix,
+          now: now,
+        );
+        expect(lines(shown, here), [
+          '                               ',
+          'N68 10.39 E024 5.53            ',
+        ]);
+        expect(lines(shown, null), isNull);
+        expect(lines(const MapMode(), here), isNull);
+      },
+    );
 
     test('the present position window gives the fix\'s accuracy while it '
         'is current, and its age once it is not', () {
@@ -1025,36 +1021,36 @@ void routeMenuTests() {
     );
     const rtm = RouteMenuMode(map: rte);
 
-    test('RTM at B4 on the RTE sub-page opens it, a page of its own', () {
+    test('RTM at B4 on the ROUTE sub-page opens it, a page of its own', () {
       expect(softKeys(rte).bottom[3], (
         label: 'RTM',
         opens: Opens.subPage,
         display: KeyDisplay.plain,
         action: Action.toggleRouteMenu,
       ));
-      expect(softKeys(const MapMode()).bottom[3]?.label, 'POINT');
+      expect(softKeys(const MapMode()).bottom[3], isNull);
       expect(step(rte, Action.toggleRouteMenu), (rtm, null));
     });
 
-    test('its keys: the page arrows at B1 and B2, RTE boxed at partial '
+    test('its keys: the page arrows at B1 and B2, ROUTE boxed at partial '
         'intensity, RTM boxed, REVERSE ROUTE at R5, no others', () {
       final keys = softKeys(rtm);
       expect(keys.bottom.take(2), [
         (
-          label: '⇦',
+          label: pagingBack,
           opens: Opens.nothing,
           display: KeyDisplay.plain,
           action: Action.pageRoutesBack,
         ),
         (
-          label: '⇨',
+          label: pagingForward,
           opens: Opens.nothing,
           display: KeyDisplay.plain,
           action: Action.pageRoutesForward,
         ),
       ]);
       expect(keys.bottom[2], (
-        label: 'RTE',
+        label: 'ROUTE',
         opens: Opens.subPage,
         display: KeyDisplay.partial,
         action: Action.toggleRoute,
@@ -1076,14 +1072,17 @@ void routeMenuTests() {
       ]);
     });
 
-    test('RTM returns to the RTE sub-page, and RTE to the main page, the map '
-        'as it was', () {
-      expect(step(rtm, Action.toggleRouteMenu), (rte, null));
-      expect(step(rtm, Action.toggleRoute), (
-        const MapMode(orientation: MapOrientation.free),
-        null,
-      ));
-    });
+    test(
+      'RTM returns to the ROUTE sub-page, and ROUTE to the main page, the map '
+      'as it was',
+      () {
+        expect(step(rtm, Action.toggleRouteMenu), (rte, null));
+        expect(step(rtm, Action.toggleRoute), (
+          const MapMode(orientation: MapOrientation.free),
+          null,
+        ));
+      },
+    );
 
     test('NEW and DELETE choose what a press on a route does, NEW first', () {
       expect(rtm.select, RouteSelect.newRoute);
@@ -1226,26 +1225,32 @@ void showTests() {
   group('the SHOW sub-page', () {
     const show = MapMode(subPage: ShowSubPage());
 
-    test(
-      'SHOW at T2 opens it over the map, boxed while open, and closes it',
-      () {
-        expect(softKeys(const MapMode()).top[1], (
-          label: 'SHOW',
-          opens: Opens.subPage,
-          display: KeyDisplay.plain,
-          action: Action.toggleShow,
-        ));
-        expect(softKeys(show).top[1]?.display, KeyDisplay.boxed);
-        expect(step(const MapMode(), Action.toggleShow), (show, null));
-        expect(step(show, Action.toggleShow), (const MapMode(), null));
-        expect(
-          step(const MapMode(subPage: RouteSubPage()), Action.toggleShow).$1,
-          show,
-        );
-      },
-    );
+    test('SHOW at L1 opens it over the map from every map page, boxed while '
+        'open, and closes it', () {
+      for (final subPage in [
+        const PointSubPage(),
+        const PointAdd(),
+        const RouteSubPage(),
+      ]) {
+        expect(softKeys(MapMode(subPage: subPage)).left[0]?.label, 'SHOW');
+      }
+      expect(softKeys(const MapMode()).top.nonNulls, isEmpty);
+      expect(softKeys(const MapMode()).left[0], (
+        label: 'SHOW',
+        opens: Opens.subPage,
+        display: KeyDisplay.plain,
+        action: Action.toggleShow,
+      ));
+      expect(softKeys(show).left[0]?.display, KeyDisplay.boxed);
+      expect(step(const MapMode(), Action.toggleShow), (show, null));
+      expect(step(show, Action.toggleShow), (const MapMode(), null));
+      expect(
+        step(const MapMode(subPage: RouteSubPage()), Action.toggleShow).$1,
+        show,
+      );
+    });
 
-    test('WAYPOINT DATA at L2, off at first, and BEZEL at L3, on at first, '
+    test('FRAME at L3, on at first, and WAYPOINT DATA at L5, off at first, '
         'each boxed while shown, and toggling it', () {
       SoftKeySpec key(String label, KeyDisplay display, Action action) => (
         label: label,
@@ -1253,13 +1258,17 @@ void showTests() {
         display: display,
         action: action,
       );
-      expect(softKeys(show).left.skip(1), [
+      expect(
+        softKeys(show).left[2],
+        key('FRAME', KeyDisplay.boxed, Action.toggleBezel),
+      );
+      expect(
+        softKeys(show).left[4],
         key('WAYPOINT DATA', KeyDisplay.plain, Action.toggleWaypointData),
-        key('BEZEL', KeyDisplay.boxed, Action.toggleBezel),
-      ]);
+      );
       final (shown, _) = step(show, Action.toggleWaypointData);
       expect((shown as MapMode).waypointData, WaypointData.shown);
-      expect(softKeys(shown).left[1]?.display, KeyDisplay.boxed);
+      expect(softKeys(shown).left[4]?.display, KeyDisplay.boxed);
       expect(step(shown, Action.toggleWaypointData).$1, show);
       final (bare, _) = step(show, Action.toggleBezel);
       expect((bare as MapMode).bezel, Bezel.hidden);
@@ -1267,8 +1276,8 @@ void showTests() {
       expect(step(bare, Action.toggleBezel).$1, show);
     });
 
-    test('GRID at L1, on at first, boxed while shown, and toggling it', () {
-      expect(softKeys(show).left[0], (
+    test('GRID at L4, on at first, boxed while shown, and toggling it', () {
+      expect(softKeys(show).left[3], (
         label: 'GRID',
         opens: Opens.nothing,
         display: KeyDisplay.boxed,
@@ -1276,14 +1285,15 @@ void showTests() {
       ));
       final (bare, _) = step(show, Action.toggleGrid);
       expect((bare as MapMode).grid, Grid.hidden);
-      expect(softKeys(bare).left[0]?.display, KeyDisplay.plain);
+      expect(softKeys(bare).left[3]?.display, KeyDisplay.plain);
       expect(step(bare, Action.toggleGrid).$1, show);
-      expect(softKeys(show).top[3], isNull);
     });
 
-    test('PP is not on it', () {
-      expect(softKeys(show).top[2], isNull);
-      expect(softKeys(const MapMode()).top[2]?.label, 'PP');
+    test('POSITION is not on it', () {
+      expect(
+        softKeys(show).left.map((k) => k?.label),
+        isNot(contains('POSITION')),
+      );
     });
 
     test(
@@ -1302,7 +1312,7 @@ void showTests() {
       },
     );
 
-    test('changing sub-page or page closes an open ZOOM or BRT bar', () {
+    test('changing sub-page or page closes an open ZOOM or BRIGHT bar', () {
       final brightness = show.copyWith(menu: OpenMenu.brightness);
       expect(step(brightness, Action.toggleShow).$1, const MapMode());
       const zoom = MapMode(menu: OpenMenu.zoom);

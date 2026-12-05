@@ -16,7 +16,11 @@ Finder slot(
   Mode mode,
   List<SoftKeySpec?> Function(SoftKeyLayout layout) row,
   int slot,
-) => find.widgetWithText(SoftKey, row(softKeys(mode))[slot]!.label);
+) => keyLabeled(row(softKeys(mode))[slot]!.label);
+
+/// The soft key labeled [label], whether its face is text or an icon.
+Finder keyLabeled(String label) =>
+    find.byWidgetPredicate((w) => w is SoftKey && w.label == label);
 
 void main() {
   showTests();
@@ -59,7 +63,7 @@ void main() {
     final window = tester.getRect(find.text('W01'));
     expect(
       window.bottom,
-      lessThan(tester.getRect(slot(mode, (k) => k.bottom, 3)).top),
+      lessThan(tester.getRect(slot(mode, (k) => k.bottom, 2)).top),
     );
   });
 
@@ -68,22 +72,22 @@ void main() {
     await tester.pumpWidget(
       host(
         Shell(
-          mode: const MapMode(),
+          mode: const MapMode(subPage: RouteSubPage()),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
         ),
       ),
     );
     final screen = tester.getRect(find.byType(Shell));
-    const mode = MapMode();
+    const mode = MapMode(subPage: RouteSubPage());
     final b4 = tester.getRect(slot(mode, (k) => k.bottom, 3));
     final b3 = tester.getRect(slot(mode, (k) => k.bottom, 2));
     final b1Left = b3.left - 2 * b3.width;
     expect(b4.bottom, screen.bottom);
     expect(screen.right - b4.right, closeTo(b1Left - screen.left, 1e-9));
-    final lowest = softKeys(mode).right.lastIndexWhere((k) => k != null);
+    final lowest = softKeys(mode).left.lastIndexWhere((k) => k != null);
     expect(
-      tester.getRect(slot(mode, (k) => k.right, lowest)).bottom,
+      tester.getRect(slot(mode, (k) => k.left, lowest)).bottom,
       lessThan(b4.top),
     );
   });
@@ -113,7 +117,7 @@ void main() {
         ...layout.right,
         ...layout.bottom,
       ].nonNulls) {
-        final key = find.widgetWithText(SoftKey, spec.label);
+        final key = keyLabeled(spec.label);
         expect(tester.widget<SoftKey>(key).display, spec.display);
         await tester.tap(key);
         expect(presses.last, spec.action);
@@ -245,27 +249,19 @@ void main() {
     expect(changes.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
   });
 
-  testWidgets('the top row sits just above R1, and PP\'s window shows the '
-      'present position above the status window', (tester) async {
-    final keys = <Action>[];
+  testWidgets('the present position window shows above the status '
+      'window', (tester) async {
     await tester.pumpWidget(
       host(
         Shell(
           mode: const MapMode(),
           map: const ColoredBox(color: Colors.green),
-          onKey: keys.add,
+          onKey: (_) {},
           status: const StatusLine('W01'),
           presentPosition: const ['', 'N68 10.39 E024 5.53'],
         ),
       ),
     );
-    const mode = MapMode();
-    final t3 = tester.getRect(slot(mode, (k) => k.top, 2));
-    final r1 = tester.getRect(slot(mode, (k) => k.right, 0));
-    expect(t3.bottom, lessThanOrEqualTo(r1.top + 1e-9));
-    expect(r1.top - t3.bottom, lessThan(SoftKey.minHeight));
-    await tester.tap(slot(mode, (k) => k.top, 2));
-    expect(keys, [softKeys(mode).top[2]!.action]);
     expect(
       tester.getRect(find.textContaining('N68 10.39')).bottom,
       lessThan(tester.getRect(find.text('W01')).top),
@@ -310,9 +306,10 @@ void main() {
     expect(keys, isEmpty);
   });
 
-  testWidgets('the top and bottom rows are four equal slots, touching, '
-      'their lines as far apart as the MPD\'s, with or without the command '
-      'heading', (tester) async {
+  testWidgets('the bottom row is four equal slots, touching, its lines as '
+      'far apart as the MPD\'s, with or without the command heading', (
+    tester,
+  ) async {
     for (final heading in [null, 123.0]) {
       await tester.pumpWidget(
         host(
@@ -327,37 +324,14 @@ void main() {
       final screen = tester.getRect(find.byType(Shell));
       // Four lines, with 1.4 of their pitches beside the first and last.
       final width = screen.width / (2 * 1.4 + 3);
-      for (final row in <List<SoftKeySpec?> Function(SoftKeyLayout)>[
-        (k) => k.top,
-        (k) => k.bottom,
-      ]) {
-        final third = tester.getRect(slot(const MapMode(), row, 2));
-        expect(third.left, closeTo(screen.center.dx, 1e-9));
-        expect(third.width, closeTo(width, 1e-9));
-      }
+      final third = tester.getRect(slot(const MapMode(), (k) => k.bottom, 2));
+      expect(third.left, closeTo(screen.center.dx, 1e-9));
+      expect(third.width, closeTo(width, 1e-9));
     }
   });
 }
 
 void showTests() {
-  testWidgets('the top row\'s texts line up, with or without a page arrow', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      host(
-        Shell(
-          mode: const MapMode(),
-          map: const ColoredBox(color: Colors.green),
-          onKey: (_) {},
-        ),
-      ),
-    );
-    expect(
-      tester.getRect(find.text('SHOW')).top,
-      closeTo(tester.getRect(find.text('PP')).top, 0.5),
-    );
-  });
-
   testWidgets('a tap anywhere on a long side label presses its key', (
     tester,
   ) async {

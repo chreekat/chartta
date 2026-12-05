@@ -16,7 +16,8 @@ Chartta borrows from it:
 1. **Text soft keys on the edges.** Short text labels along the screen
    edge, not icons. Text is unambiguous and can be read without learning a
    symbol set. Labels are uppercase, fixed-width, and abbreviated the same
-   way everywhere (`N-UP`, `CTR`).
+   way everywhere (`N-UP`, `ZOOM`). The only symbols are the paging
+   arrows and the centering crosshairs.
 2. **A box means on.** A maintained key, one that toggles an option,
    draws a box around its label while the option is on.
 3. **Inverse video means in progress.** A momentary key, one that
@@ -60,10 +61,11 @@ Advisories.
 
 ## Soft keys
 
-The right column, top down, on every sub-page but RTE:
+The right column, top down, on every sub-page but ROUTE:
 
 - `N-UP`, maintained: holds north up.
-- `CTR`, maintained: the map follows the phone's position, centered on
+- Crosshairs, a ring with a tick out from it on each side, at R2,
+  maintained: the map follows the phone's position, centered on
   it at once and at each fix after, as the TSD's center mode keeps the
   map on the aircraft. While it does, gestures never move the map off
   the position: a pinch zooms about it, and a one-finger swipe turns the
@@ -76,47 +78,51 @@ The right column, top down, on every sub-page but RTE:
   zooms in, about the map's center. A tap in it closes it, as does
   changing page or sub-page. The map
   outside it works as usual.
-- `BRT`, at R4 on the SHOW sub-page only: the brightness selection
-  menu, drawn and closed like ZOOM's,
-  showing the map's brightness in percent between `HI` and `LO`. A drag
-  up in it brightens the map, down dims it, the menu's height for the
-  whole range, from 20% to full.
 
-The top row:
+The left column, on every map page but the POINT sub-page's DEL format:
 
-- `SHOW` at T2, maintained: the SHOW sub-page, for what the map shows.
-- `PP` at T3, but on the SHOW sub-page, maintained: the present position window, centered just
+- `SHOW` at L1, maintained: the SHOW sub-page, for what the map shows.
+- `POSITION` at L2 with no sub-page open, maintained: the present
+  position window, centered just
   above the status window in the review window's rounded box. In the
   TSD's layout: datum and MGRS, then latitude and longitude and
   altitude; of those, only latitude and longitude are shown. At the end
   of the first line it gives the fix's accuracy, the radius the phone is
   likely within (`±12M`), and once the position is no longer current,
   how old the last fix is instead (`LAST 4 MIN`), the window faded like
-  ownpos. While PP is on and the position current, a faint blue disc of
+  ownpos. While POSITION is on and the position current, a faint blue disc of
   that radius surrounds ownpos on the map. The window shows once the
   phone's position is known.
+
+The top row is empty on the map pages.
 
 The SHOW sub-page's left column, each key maintained, boxed while what
 it names shows:
 
-- `GRID` at L1: the grid and its status window, on at first. The TSD
-  keeps it at T5 of its MAP sub-page.
-- `WAYPOINT DATA` at L2: the waypoint status window, off at first.
-- `BEZEL` at L3: the bezel, on at first: a short white tick where each
+- `BRIGHT` at L2, momentary: the brightness selection menu, drawn and
+  closed like ZOOM's but over the left column, showing the map's
+  brightness in percent between `HI` and `LO`. A drag up in it brightens
+  the map, down dims it, the menu's height for the whole range, from 20%
+  to full.
+- `FRAME` at L3: the bezel, on at first: a short white tick where each
   key's line meets the display's edge, as the MPD's bezel marks its
   buttons, and a thin cyan frame around the keys' area, over every
   page.
+- `GRID` at L4: the grid and its status window, on at first. The TSD
+  keeps it at T5 of its MAP sub-page.
+- `WAYPOINT DATA` at L5: the waypoint status window, off at first.
 
 The bottom row selects a sub-page, as the TSD's does:
 
-- `RTE` at B3, maintained: the RTE sub-page, for the route.
-- `POINT` at B4, maintained: the POINT sub-page, for the points on the
+- `POINT` at B2, maintained: the POINT sub-page, for the points on the
   map, opening with the waypoint navigation heads to under review, or
-  else the lowest-numbered waypoint. On the RTE sub-page, `RTM` takes its place: the route menu.
+  else the lowest-numbered waypoint.
+- `ROUTE` at B3, maintained: the ROUTE sub-page, for the route.
+- `RTM` at B4, on the ROUTE sub-page only: the route menu.
 
 The POINT sub-page's left column:
 
-- `ADD`, maintained: the ADD format, for adding a waypoint. Its status
+- `ADD` at L2, maintained: the ADD format, for adding a waypoint. Its status
   window shows the ident the next waypoint gets: `W` and the lowest
   number no waypoint holds, `W01` first. A tap on the map drops the
   waypoint there, and the status window turns into the prompt
@@ -150,7 +156,7 @@ its text, centered, with rounded corners.
 
 There are twelve routes, `A` to `L`, each waypoints in the order they are
 to be walked; one at a time is current, `A` at first. The current route
-is the one navigation follows and the RTE sub-page edits, drawn on the
+is the one navigation follows and the ROUTE sub-page edits, drawn on the
 map as a straight green line from each point to the next, on every
 sub-page. (Paths, which follow trails and streets, are another thing,
 not built.) Deleting a waypoint takes it out of every route too.
@@ -173,15 +179,16 @@ larger than the keys' labels, in a rounded box whose border rests on
 the labels' baseline, as on the TSD, whenever both are known.
 
 With no sub-page open, or SHOW's, and `WAYPOINT DATA` on, the waypoint
-status window sits just inside B1's slot, above PP's window's place, its lower edge tucked
-behind it, and stays there whether PP is on or off, as on the TSD; in a
+status window sits just inside B1's slot, above the present position
+window's place, its lower edge tucked
+behind it, and stays there whether POSITION is on or off, as on the TSD; in a
 rounded box like the review window's:
 the ident of the point navigation heads to, then its distance from the
 phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
 The distance shows once the phone's position is known; the TSD's ETE is
 left out. Without a point to head to, the window does not show.
 
-The RTE sub-page's right column is the route window, over R2 to R5: a
+The ROUTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the
 right edge, listing the
 route's points by ident from the bottom up, the first at R5, then `END`.
@@ -192,7 +199,7 @@ label, flush with the screen edge. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
 ends. R1 and R6 are empty.
 
-The RTE sub-page's left column:
+The ROUTE sub-page's left column:
 
 - `ADD` at L2, maintained: the ADD format, for putting waypoints into the
   route. Entering it scrolls the window to show `END` when the last
@@ -226,8 +233,8 @@ on a waypoint reviews it, as on the POINT sub-page.
 
 `RTM` opens the route menu, a page of its own: the map gives way to the
 display's background, and comes back as it was. Pressing `RTM` again
-returns to the RTE sub-page; pressing `RTE` closes both, back to the main
-page. The bottom row keeps `RTE` at B3,
+returns to the ROUTE sub-page; pressing `ROUTE` closes both, back to the main
+page. The bottom row keeps `ROUTE` at B3,
 boxed at partial intensity, and `RTM` boxed at B4; no other key of the
 map shows.
 
@@ -263,10 +270,10 @@ Exactly these:
 
 | Gesture | Effect |
 |---|---|
-| one-finger drag | pan; under `CTR`, turn the map about the position while `N-UP` is off, nothing while it is on |
-| pinch | zoom, about the pinch center, scale only; under `CTR`, about the position |
-| two-finger twist | turn the map, only while `N-UP` is off; nothing under `CTR` |
-| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the RTE sub-page outside DEL, DIR and DRAW formats, review the waypoint it touched; in the RTE sub-page's DRAW format, put the waypoint it touched, or else a new one where it touched, on the route's end; in its DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
+| one-finger drag | pan; under the crosshairs, turn the map about the position while `N-UP` is off, nothing while it is on |
+| pinch | zoom, about the pinch center, scale only; under the crosshairs, about the position |
+| two-finger twist | turn the map, only while `N-UP` is off; nothing under the crosshairs |
+| tap | in the POINT sub-page's ADD format before its free text prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the ROUTE sub-page outside DEL, DIR and DRAW formats, review the waypoint it touched; in the ROUTE sub-page's DRAW format, put the waypoint it touched, or else a new one where it touched, on the route's end; in its DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
@@ -305,7 +312,7 @@ use the phone's own compass or heading, which are not trusted.
   symbology green on black; white vanished against the pale map, green
   does not.
 - The map is drawn dimmed, its brightest white at 70% to start, so thin
-  green strokes read over it; `BRT` changes it.
+  green strokes read over it; `BRIGHT` changes it.
 - Fixed-width typeface for soft keys; the map's own labels are the map's.
 - Text drawn over the map sits on a backdrop in the background color
   exactly the size of its glyphs, with no margin, as on the TSD; that is

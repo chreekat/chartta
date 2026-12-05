@@ -108,6 +108,7 @@ class SoftKey extends StatelessWidget {
         ink: ink,
         paper: paper,
       ),
+      centerMark => Crosshairs(ink: ink, paper: paper),
       _ => _text(ink, paper),
     };
     final style = labelText(ink: ink, paper: paper);
@@ -290,9 +291,56 @@ class _ChevronPainter extends CustomPainter {
   bool shouldRepaint(_ChevronPainter old) => old.ink != ink;
 }
 
-/// A paging key's label, drawn as the MPD's hollow arrow; see
-/// [PagingArrow].
-const pagingBack = '⇦', pagingForward = '⇨';
+/// A centering key's face: a ring with a tick out from it on each side,
+/// in [ink] on a backdrop of [paper], as a label's text is.
+class Crosshairs extends StatelessWidget {
+  const Crosshairs({required this.ink, required this.paper, super.key});
+
+  final Color ink;
+  final Color paper;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: paper,
+    child: CustomPaint(
+      size: const Size.square(24),
+      painter: _CrosshairsPainter(ink),
+    ),
+  );
+}
+
+class _CrosshairsPainter extends CustomPainter {
+  const _CrosshairsPainter(this.ink);
+
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final outer = size.shortestSide / 2;
+    final ring = outer * 0.55;
+    final paint = Paint()
+      ..color = ink
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    canvas.drawCircle(center, ring, paint);
+    for (final direction in [
+      const Offset(1, 0),
+      const Offset(-1, 0),
+      const Offset(0, 1),
+      const Offset(0, -1),
+    ]) {
+      canvas.drawLine(
+        center + direction * (ring * 0.4),
+        center + direction * outer,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CrosshairsPainter old) => old.ink != ink;
+}
 
 /// The MPD's paging arrow: a hollow arrow pointing [direction], about as
 /// tall as a label's capitals, its outline in [ink] around [paper].

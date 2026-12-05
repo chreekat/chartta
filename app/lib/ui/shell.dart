@@ -132,7 +132,7 @@ class Shell extends StatelessWidget {
   static const double _topRowBottom =
       columnBottom + columnSlots * SoftKey.minHeight;
 
-  /// How far the waypoint status window drops behind PP's place: its gap,
+  /// How far the waypoint status window drops behind the present position window's place: its gap,
   /// and its lower border and margin.
   static const double _waypointTuck = 2 * SoftKey.edgeMargin;
 
@@ -142,21 +142,22 @@ class Shell extends StatelessWidget {
   /// How far a drag in the brightness menu goes for the whole range.
   static const double dragPerBrightness = columnSlots * SoftKey.minHeight;
 
-  /// A drag menu over the whole right column, titled [title], its face
+  /// A drag menu over the whole column at [edge], titled [title], its face
   /// [scale], sending each vertical drag, up positive, to [onDrag].
   Widget _dragMenu({
+    required _Edge edge,
     required String title,
     required _Scale scale,
     required void Function(double up) onDrag,
   }) => _onSlots(
-    _Edge.right,
+    edge,
     first: 0,
     count: columnSlots,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) => onDrag(-details.delta.dy),
       onTap: () => onKey(Action.closeMenu),
-      child: _SelectionMenu(edge: _Edge.right, title: title, child: scale),
+      child: _SelectionMenu(edge: edge, title: title, child: scale),
     ),
   );
 
@@ -248,7 +249,7 @@ class Shell extends StatelessWidget {
   /// Where the [edge] row's [slot] puts its label on [page]: centered on
   /// its button's line, but in the bottom row the middle two beside
   /// theirs, on the outer side, clear of the command heading between them:
-  /// the TSD's exception. B3 keeps it on every page so RTE never moves; B2
+  /// the TSD's exception. B3 keeps it on every page so ROUTE never moves; B2
   /// holds a key only on RTM, whose page indicator wants it centered.
   static LabelAnchor _rowLabelAnchor(Mode page, _RowEdge edge, int slot) =>
       switch ((page, edge, slot)) {
@@ -467,14 +468,17 @@ class Shell extends StatelessWidget {
                 OpenMenu.none => [],
                 OpenMenu.zoom => [
                   _dragMenu(
+                    edge: _Edge.right,
                     title: 'ZOOM',
                     scale: const _Scale(top: 'OUT', bottom: 'IN'),
                     onDrag: (up) => onZoom?.call(-up / dragPerZoomLevel),
                   ),
                 ],
                 OpenMenu.brightness => [
+                  // Beside BRIGHT, which opens it.
                   _dragMenu(
-                    title: 'BRT',
+                    edge: _Edge.left,
+                    title: 'BRIGHT',
                     scale: _Scale(
                       top: 'HI',
                       middle: '${(brightness * 100).round()}%',
@@ -565,8 +569,8 @@ class Shell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Above PP, as on the TSD, its lower edge tucked behind
-                  // PP's window, which is drawn over it.
+                  // Above the present position window, as on the TSD, its lower edge tucked behind
+                  // that window, which is drawn over it.
                   if (waypointStatus case (:final ident, :final distance))
                     Transform.translate(
                       offset: const Offset(0, _waypointTuck),
@@ -584,7 +588,7 @@ class Shell extends StatelessWidget {
                         ),
                       ),
                     ),
-                  // While the waypoint status shows, PP's window keeps its
+                  // While the waypoint status shows, the present position window keeps its
                   // place closed too, so the waypoint status never moves.
                   if (presentPosition ??
                           (waypointStatus == null ? null : const ['', ''])

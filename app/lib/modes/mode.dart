@@ -21,7 +21,7 @@ enum MapOrientation {
   free,
 }
 
-/// Whether the map follows the phone's position (CTR), or the user moves
+/// Whether the map follows the phone's position (the crosshairs), or the user moves
 /// it freely.
 enum Centering { free, following }
 
@@ -32,7 +32,7 @@ enum OpenMenu {
   /// ZOOM's: a drag in it zooms the map.
   zoom,
 
-  /// BRT's: a drag in it sets the map's brightness.
+  /// BRIGHT's: a drag in it sets the map's brightness.
   brightness,
 }
 
@@ -122,7 +122,7 @@ final class ShowSubPage extends SubPage {
   String toString() => 'ShowSubPage';
 }
 
-/// What the RTE sub-page's left keys have it doing.
+/// What the ROUTE sub-page's left keys have it doing.
 enum RouteFormat {
   /// Reviewing the route.
   plain,
@@ -140,7 +140,7 @@ enum RouteFormat {
   direct,
 }
 
-/// The RTE sub-page: the route.
+/// The ROUTE sub-page: the route.
 final class RouteSubPage extends SubPage {
   const RouteSubPage({
     this.format = RouteFormat.plain,
@@ -315,14 +315,14 @@ MapMode mapOf(Mode mode) => switch (mode) {
   RouteMenuMode(:final map) => map,
 };
 
-/// Whether the present position window shows (PP).
+/// Whether the present position window shows (POSITION).
 enum PresentPosition { hidden, shown }
 
 /// Whether the waypoint status window shows (SHOW's WAYPOINT DATA).
 enum WaypointData { shown, hidden }
 
 /// Whether the bezel's button lines and the control area's frame show
-/// (SHOW's BEZEL).
+/// (SHOW's FRAME).
 enum Bezel { shown, hidden }
 
 /// Whether the grid and its status window show (SHOW's GRID).
@@ -332,7 +332,7 @@ enum Grid { shown, hidden }
 enum Action {
   toggleNorthUp,
 
-  /// CTR.
+  /// The crosshairs.
   toggleCenter,
   togglePoint,
   toggleAdd,
@@ -342,7 +342,7 @@ enum Action {
   abortDelete,
   toggleRoute,
 
-  /// PP.
+  /// POSITION.
   togglePresentPosition,
 
   /// SHOW.
@@ -351,17 +351,17 @@ enum Action {
   /// WAYPOINT DATA on the SHOW sub-page.
   toggleWaypointData,
 
-  /// BEZEL on the SHOW sub-page.
+  /// FRAME on the SHOW sub-page.
   toggleBezel,
   toggleGrid,
 
-  /// DEL on the RTE sub-page.
+  /// DEL on the ROUTE sub-page.
   toggleRouteDelete,
 
-  /// DRAW on the RTE sub-page.
+  /// DRAW on the ROUTE sub-page.
   toggleRouteDraw,
 
-  /// DIR on the RTE sub-page.
+  /// DIR on the ROUTE sub-page.
   toggleRouteDirect,
 
   /// A swipe down the route window: toward the route's end.
@@ -370,7 +370,7 @@ enum Action {
   /// A swipe up the route window: toward the route's start.
   scrollRouteBack,
 
-  /// RTM on the RTE sub-page, and on the route menu.
+  /// RTM on the ROUTE sub-page, and on the route menu.
   toggleRouteMenu,
 
   /// NEW in the route menu.
@@ -451,6 +451,12 @@ typedef SoftKeySpec = ({
   Action action,
 });
 
+/// A paging key's label, drawn as the MPD's hollow arrow.
+const pagingBack = '⇦', pagingForward = '⇨';
+
+/// The centering key's label, drawn as crosshairs.
+const centerMark = '⌖';
+
 /// A mode's soft keys: the left and right columns' slots top down, and
 /// the top and bottom rows' four slots left to right; null where a slot
 /// is empty.
@@ -474,127 +480,140 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     :final grid,
   ) =>
     (
-      top: [
-        null,
-        (
-          label: 'SHOW',
-          opens: Opens.subPage,
-          display: switch (subPage) {
-            ShowSubPage() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
+      top: [null, null, null, null],
+      left: switch ((menu, subPage)) {
+        // The brightness bar takes the left column.
+        (OpenMenu.brightness, _) => [],
+        (_, PointDelete()) => [],
+        (_, _) => [
+          (
+            label: 'SHOW',
+            opens: Opens.subPage,
+            display: switch (subPage) {
+              ShowSubPage() => KeyDisplay.boxed,
+              _ => KeyDisplay.plain,
+            },
+            action: Action.toggleShow,
+          ),
+          ...switch (subPage) {
+            NoSubPage() || PointDelete() => [
+              (
+                label: 'POSITION',
+                opens: Opens.nothing,
+                display: switch (presentPosition) {
+                  PresentPosition.shown => KeyDisplay.boxed,
+                  PresentPosition.hidden => KeyDisplay.plain,
+                },
+                action: Action.togglePresentPosition,
+              ),
+              null,
+              null,
+              null,
+            ],
+            ShowSubPage() => [
+              (
+                label: 'BRIGHT',
+                opens: Opens.nothing,
+                display: KeyDisplay.plain,
+                action: Action.openBrightnessMenu,
+              ),
+              (
+                label: 'FRAME',
+                opens: Opens.nothing,
+                display: switch (bezel) {
+                  Bezel.shown => KeyDisplay.boxed,
+                  Bezel.hidden => KeyDisplay.plain,
+                },
+                action: Action.toggleBezel,
+              ),
+              (
+                label: 'GRID',
+                opens: Opens.nothing,
+                display: switch (grid) {
+                  Grid.shown => KeyDisplay.boxed,
+                  Grid.hidden => KeyDisplay.plain,
+                },
+                action: Action.toggleGrid,
+              ),
+              (
+                label: 'WAYPOINT DATA',
+                opens: Opens.nothing,
+                display: switch (waypointData) {
+                  WaypointData.shown => KeyDisplay.boxed,
+                  WaypointData.hidden => KeyDisplay.plain,
+                },
+                action: Action.toggleWaypointData,
+              ),
+            ],
+            RouteSubPage(:final format) => [
+              (
+                label: 'ADD',
+                opens: Opens.nothing,
+                display: format == RouteFormat.add
+                    ? KeyDisplay.boxed
+                    : KeyDisplay.plain,
+                action: Action.toggleAdd,
+              ),
+              (
+                label: 'DRAW',
+                opens: Opens.nothing,
+                display: format == RouteFormat.draw
+                    ? KeyDisplay.boxed
+                    : KeyDisplay.plain,
+                action: Action.toggleRouteDraw,
+              ),
+              (
+                label: 'DEL',
+                opens: Opens.nothing,
+                display: format == RouteFormat.delete
+                    ? KeyDisplay.boxed
+                    : KeyDisplay.plain,
+                action: Action.toggleRouteDelete,
+              ),
+              (
+                label: 'DIR',
+                opens: Opens.nothing,
+                display: format == RouteFormat.direct
+                    ? KeyDisplay.boxed
+                    : KeyDisplay.plain,
+                action: Action.toggleRouteDirect,
+              ),
+            ],
+            PointSubPage() => [
+              (
+                label: 'ADD',
+                opens: Opens.nothing,
+                display: KeyDisplay.plain,
+                action: Action.toggleAdd,
+              ),
+              null,
+              (
+                label: 'DEL',
+                opens: Opens.nothing,
+                display: KeyDisplay.plain,
+                action: Action.openDelete,
+              ),
+              null,
+            ],
+            PointAdd() => [
+              (
+                label: 'ADD',
+                opens: Opens.nothing,
+                display: KeyDisplay.boxed,
+                action: Action.toggleAdd,
+              ),
+              null,
+              null,
+              null,
+            ],
           },
-          action: Action.toggleShow,
-        ),
-        if (subPage is ShowSubPage)
-          null
-        else
-          (
-            label: 'PP',
-            opens: Opens.nothing,
-            display: switch (presentPosition) {
-              PresentPosition.shown => KeyDisplay.boxed,
-              PresentPosition.hidden => KeyDisplay.plain,
-            },
-            action: Action.togglePresentPosition,
-          ),
-        null,
-      ],
-      left: switch (subPage) {
-        NoSubPage() || PointDelete() => [],
-        ShowSubPage() => [
-          (
-            label: 'GRID',
-            opens: Opens.nothing,
-            display: switch (grid) {
-              Grid.shown => KeyDisplay.boxed,
-              Grid.hidden => KeyDisplay.plain,
-            },
-            action: Action.toggleGrid,
-          ),
-          (
-            label: 'WAYPOINT DATA',
-            opens: Opens.nothing,
-            display: switch (waypointData) {
-              WaypointData.shown => KeyDisplay.boxed,
-              WaypointData.hidden => KeyDisplay.plain,
-            },
-            action: Action.toggleWaypointData,
-          ),
-          (
-            label: 'BEZEL',
-            opens: Opens.nothing,
-            display: switch (bezel) {
-              Bezel.shown => KeyDisplay.boxed,
-              Bezel.hidden => KeyDisplay.plain,
-            },
-            action: Action.toggleBezel,
-          ),
-        ],
-        RouteSubPage(:final format) => [
-          null,
-          (
-            label: 'ADD',
-            opens: Opens.nothing,
-            display: format == RouteFormat.add
-                ? KeyDisplay.boxed
-                : KeyDisplay.plain,
-            action: Action.toggleAdd,
-          ),
-          (
-            label: 'DRAW',
-            opens: Opens.nothing,
-            display: format == RouteFormat.draw
-                ? KeyDisplay.boxed
-                : KeyDisplay.plain,
-            action: Action.toggleRouteDraw,
-          ),
-          (
-            label: 'DEL',
-            opens: Opens.nothing,
-            display: format == RouteFormat.delete
-                ? KeyDisplay.boxed
-                : KeyDisplay.plain,
-            action: Action.toggleRouteDelete,
-          ),
-          (
-            label: 'DIR',
-            opens: Opens.nothing,
-            display: format == RouteFormat.direct
-                ? KeyDisplay.boxed
-                : KeyDisplay.plain,
-            action: Action.toggleRouteDirect,
-          ),
-        ],
-        PointSubPage() => [
-          (
-            label: 'ADD',
-            opens: Opens.nothing,
-            display: KeyDisplay.plain,
-            action: Action.toggleAdd,
-          ),
-          null,
-          null,
-          (
-            label: 'DEL',
-            opens: Opens.nothing,
-            display: KeyDisplay.plain,
-            action: Action.openDelete,
-          ),
-        ],
-        PointAdd() => [
-          (
-            label: 'ADD',
-            opens: Opens.nothing,
-            display: KeyDisplay.boxed,
-            action: Action.toggleAdd,
-          ),
         ],
       },
       right: switch ((menu, subPage)) {
-        (OpenMenu.zoom || OpenMenu.brightness, _) => [],
+        (OpenMenu.zoom, _) => [],
         // The route window takes R2 to R5; see routeWindow.
-        (OpenMenu.none, RouteSubPage()) => [],
-        (OpenMenu.none, _) => [
+        (_, RouteSubPage()) => [],
+        (_, _) => [
           (
             label: 'N-UP',
             opens: Opens.nothing,
@@ -605,7 +624,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             action: Action.toggleNorthUp,
           ),
           (
-            label: 'CTR',
+            label: centerMark,
             opens: Opens.nothing,
             display: switch (centering) {
               Centering.free => KeyDisplay.plain,
@@ -619,20 +638,21 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             display: KeyDisplay.plain,
             action: Action.openZoomMenu,
           ),
-          if (subPage is ShowSubPage)
-            (
-              label: 'BRT',
-              opens: Opens.nothing,
-              display: KeyDisplay.plain,
-              action: Action.openBrightnessMenu,
-            ),
         ],
       },
       bottom: [
         null,
-        null,
         (
-          label: 'RTE',
+          label: 'POINT',
+          opens: Opens.subPage,
+          display: switch (subPage) {
+            PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
+            _ => KeyDisplay.plain,
+          },
+          action: Action.togglePoint,
+        ),
+        (
+          label: 'ROUTE',
           opens: Opens.subPage,
           display: switch (subPage) {
             RouteSubPage() => KeyDisplay.boxed,
@@ -647,15 +667,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
             display: KeyDisplay.plain,
             action: Action.toggleRouteMenu,
           ),
-          _ => (
-            label: 'POINT',
-            opens: Opens.subPage,
-            display: switch (subPage) {
-              PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
-              _ => KeyDisplay.plain,
-            },
-            action: Action.togglePoint,
-          ),
+          _ => null,
         },
       ],
     ),
@@ -677,19 +689,19 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     ],
     bottom: [
       (
-        label: '⇦', // See PagingArrow.
+        label: pagingBack,
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.pageRoutesBack,
       ),
       (
-        label: '⇨', // See PagingArrow.
+        label: pagingForward,
         opens: Opens.nothing,
         display: KeyDisplay.plain,
         action: Action.pageRoutesForward,
       ),
       (
-        label: 'RTE',
+        label: 'ROUTE',
         opens: Opens.subPage,
         display: KeyDisplay.partial,
         action: Action.toggleRoute,
@@ -1101,7 +1113,7 @@ int? pointToReview(
 const int _presentPositionWidth = 31;
 
 /// The present position window's two lines for the phone at [here], laid
-/// out in the TSD's columns, while [mode] has PP on; null otherwise or
+/// out in the TSD's columns, while [mode] has POSITION on; null otherwise or
 /// without a fix. While the position is [Freshness.live], it gives the
 /// fix's accuracy, [accuracyM], the radius in meters it is likely within;
 /// once stale, how long ago at [now] the [lastFix] was. Columns for data
@@ -1291,11 +1303,11 @@ typedef RouteRow = ({
   int position,
 });
 
-/// The route window on the RTE sub-page, over slots R2 to R5: the route's
+/// The route window on the ROUTE sub-page, over slots R2 to R5: the route's
 /// name, and its rows top down, the route running from the bottom up to
 /// its END, null where a slot is empty. The reviewed point is boxed, the
 /// point [navigation] heads to underlined, and END disabled but in ADD
-/// format with a point to put there. Null off the RTE sub-page.
+/// format with a point to put there. Null off the ROUTE sub-page.
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
@@ -1433,7 +1445,7 @@ typedef RouteRow = ({
   );
 }
 
-/// [mode] out of the RTE sub-page's format.
+/// [mode] out of the ROUTE sub-page's format.
 Mode _unformatted(Mode mode) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
     subPage: page.copyWith(format: RouteFormat.plain),

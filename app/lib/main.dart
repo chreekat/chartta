@@ -150,7 +150,7 @@ class _MapPageState extends State<MapPage> {
       _follow(track(_tracking, event, DateTime.now()));
 
   /// Checks for a fix if the regular ones have stopped, and redraws, as
-  /// what is shown ages with the clock (PP's age of the last fix).
+  /// what is shown ages with the clock (the present position window's age of the last fix).
   void _onTick() {
     setState(() {});
     if (checkDue(_tracking, DateTime.now())) _checkFix();
@@ -164,13 +164,13 @@ class _MapPageState extends State<MapPage> {
     if (mounted) _follow(checked(_tracking, fix, DateTime.now()));
   }
 
-  /// Takes [next] as the tracked position, navigation and, under CTR, the
+  /// Takes [next] as the tracked position, navigation and, under the crosshairs, the
   /// map following a move, and the cleared advisories still in force.
   void _follow(Tracking next) => setState(() {
     if ((_tracking.here, next.here) case (final from, final to?)
         when next.lastFix != _tracking.lastFix) {
       _navigation = arrive(_navigation, _route, _waypoints, from, to);
-      // CTR: the map follows the position.
+      // Crosshairs: the map follows the position.
       if ((mapOf(_mode), _map) case (
         MapMode(centering: Centering.following),
         final map?,

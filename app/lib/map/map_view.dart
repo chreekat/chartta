@@ -77,7 +77,7 @@ class MapView extends StatefulWidget {
   /// pixel, each time it changes.
   final void Function(double metersPerPixel) onScale;
 
-  /// Whether the map follows the phone's position (CTR). While it does,
+  /// Whether the map follows the phone's position (the crosshairs). While it does,
   /// gestures never move it off its center; see _MapViewState._move.
   final modes.Centering centering;
 
