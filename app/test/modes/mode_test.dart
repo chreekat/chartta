@@ -693,10 +693,29 @@ void main() {
       );
     });
 
-    test('DIR toggles the DIR format', () {
-      expect(softKeys(dir).left[4]?.display, KeyDisplay.boxed);
-      expect(step(rte, Action.toggleRouteDirect), (dir, null));
-      expect(step(dir, Action.toggleRouteDirect), (rte, null));
+    test('DIR shows inverse in DIR format, boxed while a direct route is '
+        'set, and plain otherwise', () {
+      expect(softKeys(dir).left[4]?.display, KeyDisplay.inverse);
+      expect(softKeys(rte, direct: 3).left[4]?.display, KeyDisplay.boxed);
+      expect(softKeys(rte).left[4]?.display, KeyDisplay.plain);
+    });
+
+    test('pressing DIR without a direct route enters DIR format, and again '
+        'leaves it', () {
+      const navigation = Navigation(leg: 1);
+      expect(pressDirect(rte, navigation), (dir, navigation));
+      expect(pressDirect(dir, navigation), (rte, navigation));
+    });
+
+    test('pressing DIR with a direct route ends it, navigation going on '
+        'along the route', () {
+      expect(
+        pressDirect(
+          rte,
+          const Navigation(leg: 1, direct: 3, origin: Place(lon: 24, lat: 68)),
+        ),
+        (rte, const Navigation(leg: 1)),
+      );
     });
 
     test('in DIR format, a tap on any waypoint, or a route slot, sets a '

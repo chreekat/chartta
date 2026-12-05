@@ -231,12 +231,16 @@ The ROUTE sub-page's left column:
   route. A press on a window slot takes its point out; a tap on a
   waypoint on the map takes every visit to it out. DEL format lasts
   until DEL is pressed again or another format is entered.
-- `DIR` at L5, maintained: the DIR format, for a direct route. A tap on
-  any waypoint, or a press on a window slot, sets a direct route to its
-  point and ends DIR format. Navigation then heads straight there: a
-  full-intensity line from the phone to the point, the route line at
-  partial intensity. Passing the point ends the direct route; if the
-  route visits it, it goes on from the point after.
+- `DIR` at L5, momentary and maintained at once (p.169): for a direct
+  route. Without one, a press enters the DIR format, the key in inverse
+  video, and another press, or leaving the sub-page, leaves it. In DIR
+  format a tap on any waypoint, or a press on a window slot, sets a
+  direct route to its point and ends DIR format. Navigation then heads
+  straight there: a full-intensity line from the phone to the point,
+  the route line at partial intensity. While the direct route is set
+  the key is boxed, and a press on it ends the direct route, navigation
+  going on along the route. Passing the point ends it too; if the route
+  visits it, it goes on from the point after.
 
 Outside a format, a press on a window slot reviews its point, and a tap
 on a waypoint reviews it, as on the POINT sub-page.

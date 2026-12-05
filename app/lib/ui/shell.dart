@@ -31,6 +31,7 @@ class Shell extends StatelessWidget {
     this.hue = 0,
     this.onHue,
     this.onConfirmDelete,
+    this.direct,
     this.routeWindow,
     this.routeMenu,
     this.onRouteMenu,
@@ -68,6 +69,9 @@ class Shell extends StatelessWidget {
   /// Takes a drag in the hue menu, as a fraction of the whole wheel.
   final void Function(double fraction)? onHue;
   final VoidCallback? onConfirmDelete;
+
+  /// The waypoint a direct route goes to, if one is set.
+  final int? direct;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
 
@@ -317,7 +321,7 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = softKeys(mode);
+    final keys = softKeys(mode, direct: direct);
     return LayoutBuilder(
       builder: (context, constraints) {
         final square = gridSquare(

@@ -481,8 +481,9 @@ typedef SoftKeyLayout = ({
   List<SoftKeySpec?> bottom,
 });
 
-/// The soft keys of [mode].
-SoftKeyLayout softKeys(Mode mode) => switch (mode) {
+/// The soft keys of [mode], with a direct route to the waypoint [direct],
+/// if any.
+SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
   MapMode(
     :final orientation,
     :final centering,
@@ -594,9 +595,11 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
               (
                 label: 'DIR',
                 opens: Opens.nothing,
-                display: format == RouteFormat.direct
-                    ? KeyDisplay.boxed
-                    : KeyDisplay.plain,
+                display: switch ((format, direct)) {
+                  (RouteFormat.direct, _) => KeyDisplay.inverse,
+                  (_, int()) => KeyDisplay.boxed,
+                  (_, null) => KeyDisplay.plain,
+                },
                 action: Action.toggleRouteDirect,
               ),
             ],
@@ -1439,6 +1442,16 @@ typedef RouteRow = ({
   ),
   _ => (mode, route, navigation),
 };
+
+/// A press on DIR: with a direct route set, [navigation] without it,
+/// going on along the route; otherwise [mode] into DIR format, or out of
+/// it.
+(Mode, Navigation) pressDirect(Mode mode, Navigation navigation) =>
+    switch ((mode, navigation.direct)) {
+      (MapMode(subPage: RouteSubPage(format: RouteFormat.direct)), _) ||
+      (_, null) => (step(mode, Action.toggleRouteDirect).$1, navigation),
+      (_, int()) => (mode, Navigation(leg: navigation.leg)),
+    };
 
 /// DIR format's choice of the waypoint at [index]: [navigation] with a
 /// direct route to it, and [mode] out of DIR format.
