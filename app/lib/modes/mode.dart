@@ -25,7 +25,7 @@ enum MapOrientation {
 /// it freely.
 enum Centering { free, following }
 
-/// The selection menu open over the right column, if any.
+/// The selection menu open over a side column, if any.
 enum OpenMenu {
   none,
 
@@ -34,6 +34,9 @@ enum OpenMenu {
 
   /// BRIGHT's: a drag in it sets the map's brightness.
   brightness,
+
+  /// HUE's: a drag in it turns the chrome's hue.
+  hue,
 }
 
 /// The sub-page shown over the map, as the TSD's bottom-row keys select.
@@ -398,6 +401,7 @@ enum Action {
   pageRoutesBack,
   openZoomMenu,
   openBrightnessMenu,
+  openHueMenu,
 
   /// A tap in the open selection menu.
   closeMenu,
@@ -482,8 +486,8 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
     (
       top: [null, null, null, null],
       left: switch ((menu, subPage)) {
-        // The brightness bar takes the left column.
-        (OpenMenu.brightness, _) => [],
+        // The brightness and hue bars take the left column.
+        (OpenMenu.brightness || OpenMenu.hue, _) => [],
         (_, PointDelete()) => [],
         (_, _) => [
           (
@@ -543,6 +547,12 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
                   WaypointData.hidden => KeyDisplay.plain,
                 },
                 action: Action.toggleWaypointData,
+              ),
+              (
+                label: 'HUE',
+                opens: Opens.nothing,
+                display: KeyDisplay.plain,
+                action: Action.openHueMenu,
               ),
             ],
             RouteSubPage(:final format) => [
@@ -972,6 +982,10 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   ),
   (final MapMode map, Action.openBrightnessMenu) => (
     map.copyWith(menu: OpenMenu.brightness),
+    null,
+  ),
+  (final MapMode map, Action.openHueMenu) => (
+    map.copyWith(menu: OpenMenu.hue),
     null,
   ),
   (final MapMode map, Action.closeMenu) => (

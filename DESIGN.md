@@ -96,8 +96,8 @@ The left column, on every map page but the POINT sub-page's DEL format:
 
 The top row is empty on the map pages.
 
-The SHOW sub-page's left column, each key maintained, boxed while what
-it names shows:
+The SHOW sub-page's left column below SHOW, each key but BRIGHT and HUE
+maintained, boxed while what it names shows:
 
 - `BRIGHT` at L2, momentary: the brightness selection menu, drawn and
   closed like ZOOM's but over the left column, showing the map's
@@ -111,6 +111,10 @@ it names shows:
 - `GRID` at L4: the grid and its status window, on at first. The TSD
   keeps it at T5 of its MAP sub-page.
 - `WAYPOINT DATA` at L5: the waypoint status window, off at first.
+- `HUE` at L6, momentary: the hue selection menu, drawn and closed like
+  BRIGHT's, showing the chrome's hue in degrees. A drag in it turns the
+  hue of all the green the display draws, the menu's height for the
+  whole wheel, its saturation and lightness kept: MPD green at first.
 
 The bottom row selects a sub-page, as the TSD's does:
 

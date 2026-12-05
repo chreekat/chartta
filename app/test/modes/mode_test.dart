@@ -1289,6 +1289,21 @@ void showTests() {
       expect(step(bare, Action.toggleGrid).$1, show);
     });
 
+    test('HUE at L6 opens the hue bar in place of the left column, and a '
+        'tap in it closes it', () {
+      expect(softKeys(show).left[5], (
+        label: 'HUE',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.openHueMenu,
+      ));
+      final (opened, _) = step(show, Action.openHueMenu);
+      expect(opened, show.copyWith(menu: OpenMenu.hue));
+      expect(softKeys(opened).left, isEmpty);
+      expect(softKeys(opened).right, softKeys(show).right);
+      expect(step(opened, Action.closeMenu), (show, null));
+    });
+
     test('POSITION is not on it', () {
       expect(
         softKeys(show).left.map((k) => k?.label),

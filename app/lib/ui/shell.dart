@@ -28,6 +28,8 @@ class Shell extends StatelessWidget {
     this.onZoom,
     this.brightness = 1,
     this.onBrightness,
+    this.hue = 0,
+    this.onHue,
     this.onConfirmDelete,
     this.routeWindow,
     this.routeMenu,
@@ -56,9 +58,15 @@ class Shell extends StatelessWidget {
   /// The map's brightness, shown in the brightness menu.
   final double brightness;
 
+  /// The chrome's hue, in degrees, shown in the hue menu.
+  final double hue;
+
   /// How much brighter to draw the map, as a fraction of its whole range;
   /// negative is darker.
   final void Function(double fraction)? onBrightness;
+
+  /// Takes a drag in the hue menu, as a fraction of the whole wheel.
+  final void Function(double fraction)? onHue;
   final VoidCallback? onConfirmDelete;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
@@ -141,6 +149,9 @@ class Shell extends StatelessWidget {
 
   /// How far a drag in the brightness menu goes for the whole range.
   static const double dragPerBrightness = columnSlots * SoftKey.minHeight;
+
+  /// How far a drag in the hue menu goes for the whole wheel.
+  static const double dragPerHue = columnSlots * SoftKey.minHeight;
 
   /// A drag menu over the whole column at [edge], titled [title], its face
   /// [scale], sending each vertical drag, up positive, to [onDrag].
@@ -485,6 +496,19 @@ class Shell extends StatelessWidget {
                       bottom: 'LO',
                     ),
                     onDrag: (up) => onBrightness?.call(up / dragPerBrightness),
+                  ),
+                ],
+                OpenMenu.hue => [
+                  // Beside HUE, which opens it.
+                  _dragMenu(
+                    edge: _Edge.left,
+                    title: 'HUE',
+                    scale: _Scale(
+                      top: '',
+                      middle: '${hue.round()}°',
+                      bottom: '',
+                    ),
+                    onDrag: (up) => onHue?.call(up / dragPerHue),
                   ),
                 ],
               },

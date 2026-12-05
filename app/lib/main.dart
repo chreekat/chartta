@@ -18,10 +18,8 @@ import 'modes/mode.dart';
 import 'points/waypoint.dart';
 import 'routes/navigation.dart';
 import 'routes/route.dart';
+import 'ui/hue.dart';
 import 'ui/shell.dart';
-
-/// The AH-64D's MPD symbology green (DESIGN.md, Visual).
-const mpdGreen = Color(0xFF33FF33);
 
 void main() {
   runApp(const CharttaApp());
@@ -74,6 +72,9 @@ class _MapPageState extends State<MapPage> {
 
   /// How bright the map is drawn.
   double _brightness = initialBrightness;
+
+  /// The chrome's hue, in degrees.
+  double _hue = initialHue;
 
   /// The phone's position as tracked.
   Tracking _tracking = const Tracking();
@@ -325,142 +326,155 @@ class _MapPageState extends State<MapPage> {
           if (!File(path).existsSync()) {
             return Center(child: Text('NO MAP AT $path'));
           }
-          return Shell(
-            mode: _mode,
-            status: status(
-              _mode,
-              _waypoints,
-              here: _tracking.here,
-              date: DateTime.now(),
+          // The chrome's ink at the chosen hue; see ui/hue.dart.
+          final theme = Theme.of(context);
+          return Theme(
+            data: theme.copyWith(
+              colorScheme: theme.colorScheme.copyWith(
+                onSurface: chromeInk(_hue),
+              ),
             ),
-            map: MapView(
-              archivePath: path,
-              brightness: _brightness,
-              here: _tracking.here,
-              hereFreshness: freshness(_tracking),
-              accuracyM: switch ((_mode, freshness(_tracking))) {
-                (
-                  MapMode(presentPosition: PresentPosition.shown),
-                  Freshness.live,
-                ) =>
-                  _tracking.accuracyM,
-                _ => null,
-              },
-              orientation: mapOf(_mode).orientation,
-              waypoints: _waypoints,
-              route: [
-                for (final index in _route)
-                  ?waypointNumbered(_waypoints, index),
-              ],
-              direct: waypointNumbered(_waypoints, _navigation.direct),
-              reviewed: reviewed(_mode),
-              tap: mapTap(_mode),
-              onTap: _tap,
-              onMapCreated: (controller) => _map = controller,
-              onScale: (metersPerPixel) =>
-                  setState(() => _metersPerPixel = metersPerPixel),
-              centering: mapOf(_mode).centering,
-            ),
-            onKey: _send,
-            brightness: _brightness,
-            onBrightness: (fraction) {
-              setState(
-                () => _brightness = adjustBrightness(_brightness, fraction),
-              );
-            },
-            onConfirmDelete: () {
-              final (mode, waypoints, routes, navigation) = confirmDelete(
+            child: Shell(
+              mode: _mode,
+              status: status(
                 _mode,
                 _waypoints,
-                _routes,
-                _navigation,
-              );
-              setState(() {
-                _mode = mode;
-                _waypoints = waypoints;
-                _routes = routes;
-                _navigation = navigation;
-              });
-            },
-            routeWindow: routeWindow(
-              _mode,
-              _route,
-              _navigation,
-              name: _routes.name,
-            ),
-            routeMenu: routeMenu(_mode, _routes),
-            onRouteMenu: (index) {
-              final (mode, routes, navigation) = pressRouteMenu(
-                _mode,
-                _routes,
-                _navigation,
-                index,
-              );
-              setState(() {
-                _mode = mode;
-                _routes = routes;
-                _navigation = navigation;
-              });
-            },
-            onConfirmRouteDelete: () {
-              final (mode, routes, navigation) = confirmRouteDelete(
-                _mode,
-                _routes,
-                _navigation,
-              );
-              setState(() {
-                _mode = mode;
-                _routes = routes;
-                _navigation = navigation;
-              });
-            },
-            metersPerPixel: _metersPerPixel,
-            presentPosition: presentPositionLines(
-              _mode,
-              _tracking.here,
-              accuracyM: _tracking.accuracyM,
-              freshness: freshness(_tracking),
-              lastFix: _tracking.lastFix,
-              now: DateTime.now(),
-            ),
-            presentPositionFreshness: freshness(_tracking),
-            waypointStatus: waypointStatus(
-              _mode,
-              _navigation,
-              _route,
-              _waypoints,
-              _tracking.here,
-            ),
-            advisories: [
-              for (final advisory in _shownAdvisories) advisoryText(advisory),
-            ],
-            onClearAdvisories: () =>
-                setState(() => _cleared = {..._cleared, ..._shownAdvisories}),
-            commandHeading: commandHeading(
-              _navigation,
-              _route,
-              _waypoints,
-              _tracking.here,
-              DateTime.now(),
-            ),
-            onRouteSlot: (position) {
-              final (mode, route, navigation) = pressRouteSlot(
+                here: _tracking.here,
+                date: DateTime.now(),
+              ),
+              map: MapView(
+                archivePath: path,
+                brightness: _brightness,
+                here: _tracking.here,
+                hereFreshness: freshness(_tracking),
+                accuracyM: switch ((_mode, freshness(_tracking))) {
+                  (
+                    MapMode(presentPosition: PresentPosition.shown),
+                    Freshness.live,
+                  ) =>
+                    _tracking.accuracyM,
+                  _ => null,
+                },
+                orientation: mapOf(_mode).orientation,
+                waypoints: _waypoints,
+                route: [
+                  for (final index in _route)
+                    ?waypointNumbered(_waypoints, index),
+                ],
+                direct: waypointNumbered(_waypoints, _navigation.direct),
+                reviewed: reviewed(_mode),
+                tap: mapTap(_mode),
+                onTap: _tap,
+                onMapCreated: (controller) => _map = controller,
+                onScale: (metersPerPixel) =>
+                    setState(() => _metersPerPixel = metersPerPixel),
+                centering: mapOf(_mode).centering,
+              ),
+              onKey: _send,
+              brightness: _brightness,
+              onBrightness: (fraction) {
+                setState(
+                  () => _brightness = adjustBrightness(_brightness, fraction),
+                );
+              },
+              hue: _hue,
+              onHue: (fraction) {
+                setState(() => _hue = adjustHue(_hue, fraction));
+              },
+              onConfirmDelete: () {
+                final (mode, waypoints, routes, navigation) = confirmDelete(
+                  _mode,
+                  _waypoints,
+                  _routes,
+                  _navigation,
+                );
+                setState(() {
+                  _mode = mode;
+                  _waypoints = waypoints;
+                  _routes = routes;
+                  _navigation = navigation;
+                });
+              },
+              routeWindow: routeWindow(
                 _mode,
                 _route,
                 _navigation,
-                position,
-              );
-              setState(() {
-                _mode = mode;
-                _route = route;
-                _navigation = navigation;
-              });
-            },
-            onZoom: (levels) {
-              if (_map case final map?) zoomBy(map, levels);
-            },
-            onFreeText: (text) =>
-                _update(enterFreeText(_mode, _waypoints, text)),
+                name: _routes.name,
+              ),
+              routeMenu: routeMenu(_mode, _routes),
+              onRouteMenu: (index) {
+                final (mode, routes, navigation) = pressRouteMenu(
+                  _mode,
+                  _routes,
+                  _navigation,
+                  index,
+                );
+                setState(() {
+                  _mode = mode;
+                  _routes = routes;
+                  _navigation = navigation;
+                });
+              },
+              onConfirmRouteDelete: () {
+                final (mode, routes, navigation) = confirmRouteDelete(
+                  _mode,
+                  _routes,
+                  _navigation,
+                );
+                setState(() {
+                  _mode = mode;
+                  _routes = routes;
+                  _navigation = navigation;
+                });
+              },
+              metersPerPixel: _metersPerPixel,
+              presentPosition: presentPositionLines(
+                _mode,
+                _tracking.here,
+                accuracyM: _tracking.accuracyM,
+                freshness: freshness(_tracking),
+                lastFix: _tracking.lastFix,
+                now: DateTime.now(),
+              ),
+              presentPositionFreshness: freshness(_tracking),
+              waypointStatus: waypointStatus(
+                _mode,
+                _navigation,
+                _route,
+                _waypoints,
+                _tracking.here,
+              ),
+              advisories: [
+                for (final advisory in _shownAdvisories) advisoryText(advisory),
+              ],
+              onClearAdvisories: () =>
+                  setState(() => _cleared = {..._cleared, ..._shownAdvisories}),
+              commandHeading: commandHeading(
+                _navigation,
+                _route,
+                _waypoints,
+                _tracking.here,
+                DateTime.now(),
+              ),
+              onRouteSlot: (position) {
+                final (mode, route, navigation) = pressRouteSlot(
+                  _mode,
+                  _route,
+                  _navigation,
+                  position,
+                );
+                setState(() {
+                  _mode = mode;
+                  _route = route;
+                  _navigation = navigation;
+                });
+              },
+              onZoom: (levels) {
+                if (_map case final map?) zoomBy(map, levels);
+              },
+              onFreeText: (text) =>
+                  _update(enterFreeText(_mode, _waypoints, text)),
+            ),
           );
         },
       ),
