@@ -293,8 +293,8 @@ class _MapViewState extends State<MapView> {
             for (final waypoint in widget.waypoints) ...[
               Marker(
                 point: waypoint.position.geographic,
-                size: const Size.square(WaypointMark.symbolSize),
-                child: const WaypointSymbol(),
+                size: Size.square(WaypointMark.symbolSizeOf(waypoint.type)),
+                child: WaypointSymbol(type: waypoint.type),
               ),
               Marker(
                 point: waypoint.position.geographic,
@@ -303,6 +303,7 @@ class _MapViewState extends State<MapView> {
                 alignment: Alignment.centerLeft,
                 child: WaypointLabel(
                   text: waypoint.mapText,
+                  type: waypoint.type,
                   display: waypoint.index == widget.reviewed
                       ? modes.KeyDisplay.inverse
                       : modes.KeyDisplay.plain,

@@ -15,7 +15,7 @@ import 'soft_key.dart';
 /// a bottom row ending at the bottom right corner. A key press sends the
 /// key's action to [onKey]. [status], if any, shows in a window above the
 /// bottom row, or above the keyboard while one is up; text entered at
-/// its prompt goes to [onText]. While the zoom menu is open, a drag
+/// its prompt goes to [onText], and a choice tapped in it to [onChoice]. While the zoom menu is open, a drag
 /// in it zooms by [onZoom], and a tap in it closes it. In DEL format, YES
 /// calls [onConfirmDelete]. [routeWindow], if any, shows over R2 to R5, a
 /// press on a row sending its route position to [onRouteSlot].
@@ -26,6 +26,7 @@ class Shell extends StatelessWidget {
     required this.onKey,
     this.status,
     this.onText,
+    this.onChoice,
     this.onZoom,
     this.brightness = 1,
     this.onBrightness,
@@ -53,6 +54,7 @@ class Shell extends StatelessWidget {
   final Widget map;
   final void Function(Action action) onKey;
   final void Function(String text)? onText;
+  final void Function(int choice)? onChoice;
 
   /// Zoom levels to zoom in by; negative zooms out.
   final void Function(double levels)? onZoom;
@@ -633,7 +635,11 @@ class Shell extends StatelessWidget {
                   _positionWindowTop + SoftKey.edgeMargin,
                   MediaQuery.viewInsetsOf(context).bottom + SoftKey.edgeMargin,
                 ),
-                child: _StatusWindow(status: status, onText: onText ?? (_) {}),
+                child: _StatusWindow(
+                  status: status,
+                  onText: onText ?? (_) {},
+                  onChoice: onChoice ?? (_) {},
+                ),
               ),
             if (advisories.isNotEmpty)
               Positioned(
@@ -1280,10 +1286,15 @@ class _Scale extends StatelessWidget {
 /// or a prompt with a field to type into. A point review's box fits its
 /// text, centered, with rounded corners.
 class _StatusWindow extends StatelessWidget {
-  const _StatusWindow({required this.status, required this.onText});
+  const _StatusWindow({
+    required this.status,
+    required this.onText,
+    required this.onChoice,
+  });
 
   final Status status;
   final void Function(String text) onText;
+  final void Function(int choice) onChoice;
 
   /// The corner radius of a point review's box.
   static const double cornerRadius = 8;
@@ -1296,7 +1307,7 @@ class _StatusWindow extends StatelessWidget {
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       decoration: switch (status) {
         PointReview() => _infoWindow(scheme),
-        StatusLine() || TextPrompt() => BoxDecoration(
+        StatusLine() || TextPrompt() || ChoicePrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
           boxShadow: _windowShadow,
@@ -1305,6 +1316,24 @@ class _StatusWindow extends StatelessWidget {
       child: switch (status) {
         StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
+        // Each choice a line the height of a key, to take a thumb.
+        ChoicePrompt(:final prompt, :final choices) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, choice) in choices.indexed)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChoice(i),
+                child: Container(
+                  height: SoftKey.minHeight * 0.75,
+                  alignment: Alignment.centerLeft,
+                  child: Text(choice, style: style),
+                ),
+              ),
+            Text(prompt, style: style),
+          ],
+        ),
         TextPrompt(:final prompt, :final limit) => Row(
           children: [
             Text(prompt, style: style),
@@ -1333,7 +1362,7 @@ class _StatusWindow extends StatelessWidget {
     );
     return switch (status) {
       PointReview() => Center(heightFactor: 1, child: window),
-      StatusLine() || TextPrompt() => window,
+      StatusLine() || TextPrompt() || ChoicePrompt() => window,
     };
   }
 }

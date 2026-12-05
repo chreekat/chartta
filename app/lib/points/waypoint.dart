@@ -1,8 +1,31 @@
 import '../geo/geo.dart';
 
+/// What kind of point a waypoint is: the TSD's identifier, but spelled
+/// out, and a flat set.
+enum PointType {
+  waypoint('WAYPOINT'),
+  start('START'),
+
+  /// A lunch, a break, a short stop.
+  rest('BREAK'),
+
+  /// Where a night is spent.
+  night('NIGHT STOP');
+
+  const PointType(this.text);
+
+  /// The type's name as the display writes it.
+  final String text;
+}
+
 /// A point the user put on the map.
 final class Waypoint {
-  const Waypoint({required this.index, required this.position, this.label});
+  const Waypoint({
+    required this.index,
+    required this.position,
+    this.label,
+    this.type = PointType.waypoint,
+  });
 
   /// Its number among the waypoints, from 1; no two share one.
   final int index;
@@ -11,6 +34,7 @@ final class Waypoint {
   /// What the user called it: uppercase, at most [labelLimit]
   /// characters, never blank. Null when unnamed.
   final String? label;
+  final PointType type;
 
   /// The short name the map labels it with: `W` and the index, at least two
   /// digits.
@@ -24,13 +48,14 @@ final class Waypoint {
       other is Waypoint &&
       other.index == index &&
       other.position == position &&
-      other.label == label;
+      other.label == label &&
+      other.type == type;
 
   @override
-  int get hashCode => Object.hash(index, position, label);
+  int get hashCode => Object.hash(index, position, label, type);
 
   @override
-  String toString() => 'Waypoint($ident, $position, $label)';
+  String toString() => 'Waypoint($ident, ${type.name}, $position, $label)';
 }
 
 /// The ident of the waypoint numbered [index].
@@ -85,7 +110,12 @@ List<Waypoint> nameWaypoint(List<Waypoint> waypoints, int index, String text) {
   return [
     for (final w in waypoints)
       w.index == index
-          ? Waypoint(index: w.index, position: w.position, label: label)
+          ? Waypoint(
+              index: w.index,
+              position: w.position,
+              label: label,
+              type: w.type,
+            )
           : w,
   ];
 }
@@ -93,3 +123,20 @@ List<Waypoint> nameWaypoint(List<Waypoint> waypoints, int index, String text) {
 /// The waypoint in [waypoints] numbered [index], if any.
 Waypoint? waypointNumbered(List<Waypoint> waypoints, int? index) =>
     waypoints.where((w) => w.index == index).firstOrNull;
+
+/// [waypoints] with the one numbered [index] of [type].
+List<Waypoint> retypeWaypoint(
+  List<Waypoint> waypoints,
+  int index,
+  PointType type,
+) => [
+  for (final w in waypoints)
+    w.index == index
+        ? Waypoint(
+            index: w.index,
+            position: w.position,
+            label: w.label,
+            type: type,
+          )
+        : w,
+];

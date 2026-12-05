@@ -146,10 +146,13 @@ The POINT sub-page's left column:
   window shows the ident the next waypoint gets: `W` and the lowest
   number no waypoint holds, `W01` first. A tap on the map drops the
   waypoint there, and the status window turns into the prompt
-  `W01 LABEL:` for its label, with the keyboard up: up to 8
-  characters, uppercase. Enter adds the waypoint and leaves ADD format;
-  entered blank, the waypoint has no label. Leaving ADD format at
-  the prompt keeps the waypoint without a label.
+  `W01 TYPE:` for its type, the types listed above it, each a line a
+  tap picks: `WAYPOINT`, `START`, `BREAK` (a lunch, a break, a short
+  stop) and `NIGHT STOP`. A pick turns it into the prompt `W01 LABEL:`
+  for its label, with the keyboard up: up to 8 characters, uppercase.
+  Enter adds the waypoint and leaves ADD format; entered blank, the
+  waypoint has no label. Leaving ADD format at either prompt keeps the
+  waypoint, a plain `WAYPOINT` until a type is picked, without a label.
 - `DEL` at L4, momentary: the DEL format, for deleting the reviewed
   waypoint, whether or not one is under review yet; a tap on a waypoint
   reviews it there too. A selection menu titled `DEL` takes the places
@@ -157,15 +160,15 @@ The POINT sub-page's left column:
   waypoint and leaves DEL format, doing nothing while none is reviewed;
   `NO` leaves DEL format, the review kept. No other left key shows.
 
-On the POINT sub-page outside ADD format, a tap on a waypoint's ring or
+On the POINT sub-page outside ADD format, a tap on a waypoint's symbol or
 label reviews it: its label turns inverse, and the status window shows
 it in the TSD's review layout, three lines in fixed columns:
 
-    W01    LUNCH
+    W01 BREAK      LUNCH
                             347°M   9.0 KM
     N68 10.39 E024 5.53
 
-ident and label; magnetic bearing (marked `M`) and distance from
+ident, type, where the TSD has its identifier, and label; magnetic bearing (marked `M`) and distance from
 the phone's position, blank until a fix arrives; latitude and longitude
 in degrees and
 minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
@@ -345,8 +348,10 @@ use the phone's own compass or heading, which are not trusted.
   what makes it read over any map color without a strip behind it. A box
   hugs its label with a hair of margin; boxing leaves the backdrop as it
   is, and the map shows between backdrop and box.
-- A waypoint is a small, bold green ring around black, about half
-  ownpos's width, at its position with its label beside
+- A plain waypoint is a small, bold green ring around black, about half
+  ownpos's width; the other types are line pictograms on black, twice
+  that size: a flag for `START`, a cup for `BREAK`, a tent for
+  `NIGHT STOP`. Each sits at its position with its label beside
   it, or its ident when it has none, each on the background color like
   the soft keys.
 - The phone's position, ownpos, is a bold ring around black with a dot

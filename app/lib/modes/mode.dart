@@ -102,20 +102,27 @@ final class PointDelete extends SubPage {
 
 /// The POINT sub-page in ADD format: adding a waypoint.
 final class PointAdd extends SubPage {
-  const PointAdd({this.naming});
+  const PointAdd({this.naming, this.field = PointField.type});
 
-  /// The index of the waypoint whose label is being entered, if any.
+  /// The index of the waypoint dropped and being described, if any.
   final int? naming;
 
-  @override
-  bool operator ==(Object other) => other is PointAdd && other.naming == naming;
+  /// What of [naming] is being prompted for.
+  final PointField field;
 
   @override
-  int get hashCode => naming.hashCode;
+  bool operator ==(Object other) =>
+      other is PointAdd && other.naming == naming && other.field == field;
 
   @override
-  String toString() => 'PointAdd(naming: $naming)';
+  int get hashCode => Object.hash(naming, field);
+
+  @override
+  String toString() => 'PointAdd(naming: $naming, $field)';
 }
+
+/// What of a point a prompt asks for, in the order asked.
+enum PointField { type, label }
 
 /// The SHOW sub-page: what the map shows.
 final class ShowSubPage extends SubPage {
@@ -1111,6 +1118,31 @@ final class PointReview extends Status {
   String toString() => 'PointReview($text)';
 }
 
+/// A prompt to choose one of [choices], listed above [prompt]; see
+/// choose.
+final class ChoicePrompt extends Status {
+  const ChoicePrompt({required this.prompt, required this.choices});
+
+  final String prompt;
+  final List<String> choices;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChoicePrompt &&
+      other.prompt == prompt &&
+      _sameList(other.choices, choices);
+
+  @override
+  int get hashCode => Object.hash(prompt, Object.hashAll(choices));
+
+  @override
+  String toString() => 'ChoicePrompt($prompt, $choices)';
+}
+
+bool _sameList(List<String> a, List<String> b) =>
+    a.length == b.length &&
+    [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((same) => same);
+
 /// A prompt for text: [prompt] before a field taking up to [limit]
 /// characters, uppercase; see enterText.
 final class TextPrompt extends Status {
@@ -1150,10 +1182,17 @@ Status? status(
         : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));
   }
   return switch (mode) {
-    MapMode(subPage: PointAdd(naming: final index?)) => TextPrompt(
-      prompt: '${identOf(index)} LABEL:',
-      limit: labelLimit,
-    ),
+    MapMode(subPage: PointAdd(naming: final index?, :final field)) =>
+      switch (field) {
+        PointField.type => ChoicePrompt(
+          prompt: '${identOf(index)} TYPE:',
+          choices: [for (final type in PointType.values) type.text],
+        ),
+        PointField.label => TextPrompt(
+          prompt: '${identOf(index)} LABEL:',
+          limit: labelLimit,
+        ),
+      },
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
       subPage: RouteSubPage(format: RouteFormat.draw),
@@ -1326,6 +1365,24 @@ int? reviewed(Mode mode) => switch (mode) {
   RouteMenuMode() => (mode, waypoints),
 };
 
+/// The [choice]th of [mode]'s choices taken: at ADD's TYPE, [waypoints]
+/// with the prompted-for waypoint of that type, prompting for its label.
+(Mode, List<Waypoint>) choose(
+  Mode mode,
+  List<Waypoint> waypoints,
+  int choice,
+) => switch (mode) {
+  MapMode(subPage: PointAdd(naming: final index?, field: PointField.type)) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointAdd(naming: index, field: PointField.label),
+      ),
+      retypeWaypoint(waypoints, index, PointType.values[choice]),
+    ),
+  _ => (mode, waypoints),
+};
+
 /// [text] entered at [mode]'s prompt, and the prompt closed: at ADD's,
 /// [waypoints] with the prompted-for waypoint called [text], out of ADD
 /// format; at POINT>'s, [mode] reviewing the waypoint [text] names, if
@@ -1335,10 +1392,12 @@ int? reviewed(Mode mode) => switch (mode) {
   List<Waypoint> waypoints,
   String text,
 ) => switch (mode) {
-  MapMode(subPage: PointAdd(naming: final index?)) && final map => (
-    map.copyWith(subPage: const PointSubPage()),
-    nameWaypoint(waypoints, index, text),
-  ),
+  MapMode(subPage: PointAdd(naming: final index?, field: PointField.label)) &&
+      final map =>
+    (
+      map.copyWith(subPage: const PointSubPage()),
+      nameWaypoint(waypoints, index, text),
+    ),
   MapMode(subPage: PointSubPage(prompt: PointPrompt.point, :final reviewing)) &&
       final map =>
     (

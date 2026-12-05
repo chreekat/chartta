@@ -489,6 +489,7 @@ class _MapPageState extends State<MapPage> {
                 if (_map case final map?) zoomBy(map, levels);
               },
               onText: (text) => _update(enterText(_mode, _waypoints, text)),
+              onChoice: (choice) => _update(choose(_mode, _waypoints, choice)),
             ),
           );
         },

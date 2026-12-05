@@ -21,16 +21,21 @@ int? waypointOnScreen(
   ]);
   return waypointAt([
     for (final (i, w) in waypoints.indexed)
-      (index: w.index, at: at[i], labelWidth: _labelWidth(w.mapText)),
+      (
+        index: w.index,
+        at: at[i],
+        symbolSize: WaypointMark.symbolSizeOf(w.type),
+        labelWidth: _labelWidth(w),
+      ),
   ], screen);
 }
 
-/// How far a drawn [label] reaches right of its waypoint; see
+/// How far [waypoint]'s drawn label reaches right of it; see
 /// WaypointLabel.
-double _labelWidth(String label) {
+double _labelWidth(Waypoint waypoint) {
   final painter = TextPainter(
     text: TextSpan(
-      text: label,
+      text: waypoint.mapText,
       style: labelText(
         ink: const Color(0x00000000),
         paper: const Color(0x00000000),
@@ -38,25 +43,26 @@ double _labelWidth(String label) {
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-  final width = WaypointMark.symbolSize / 2 + 2 + painter.width;
+  final width =
+      WaypointMark.symbolSizeOf(waypoint.type) / 2 + 2 + painter.width;
   painter.dispose();
   return width;
 }
 
-/// How far outside a mark's ring or label a finger may land and still
+/// How far outside a mark's symbol or label a finger may land and still
 /// pick it.
 const double touchSlop = 10;
 
 /// The index of the waypoint whose mark the tap at [tap] touches, given
-/// each waypoint's index, screen position and label width in [marks]; the
-/// nearest when it touches several, null when none.
+/// each waypoint's index, screen position, symbol size and label width in
+/// [marks]; the nearest when it touches several, null when none.
 int? waypointAt(
-  List<({int index, Offset at, double labelWidth})> marks,
+  List<({int index, Offset at, double symbolSize, double labelWidth})> marks,
   Offset tap,
 ) {
   final touched = [
-    for (final (:index, :at, :labelWidth) in marks)
-      if ((tap - at).distance <= WaypointMark.symbolSize / 2 + touchSlop ||
+    for (final (:index, :at, :symbolSize, :labelWidth) in marks)
+      if ((tap - at).distance <= symbolSize / 2 + touchSlop ||
           Rect.fromLTRB(
             at.dx,
             at.dy - WaypointMark.labelSize.height / 2,

@@ -54,4 +54,18 @@ void main() {
       expect(nameWaypoint(one, 1, '  ').single.label, isNull);
     });
   });
+
+  test('a new waypoint is a plain waypoint; retyping changes only the '
+      'one numbered', () {
+    final two = addWaypoint(addWaypoint(const [], here), here);
+    expect(two.map((w) => w.type), [PointType.waypoint, PointType.waypoint]);
+    final typed = retypeWaypoint(two, 2, PointType.start);
+    expect(typed.map((w) => w.type), [PointType.waypoint, PointType.start]);
+    expect(PointType.values.map((t) => t.text), [
+      'WAYPOINT',
+      'START',
+      'BREAK',
+      'NIGHT STOP',
+    ]);
+  });
 }

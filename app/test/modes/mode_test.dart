@@ -862,7 +862,7 @@ void main() {
     const here = Place(lon: 24.1, lat: 68.0);
     const one = [Waypoint(index: 1, position: here)];
 
-    test('adds it and prompts for its label', () {
+    test('adds it and prompts for its type, the types listed', () {
       final (mode, waypoints) = drop(
         const MapMode(subPage: PointAdd()),
         one,
@@ -872,7 +872,27 @@ void main() {
       expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
       expect(
         status(mode, waypoints, date: date),
-        const TextPrompt(prompt: 'W02 LABEL:', limit: labelLimit),
+        const ChoicePrompt(
+          prompt: 'W02 TYPE:',
+          choices: ['WAYPOINT', 'START', 'BREAK', 'NIGHT STOP'],
+        ),
+      );
+    });
+
+    test('choosing a type sets it and prompts for the label', () {
+      final (mode, waypoints) = choose(
+        const MapMode(subPage: PointAdd(naming: 1)),
+        one,
+        PointType.night.index,
+      );
+      expect(waypoints.single.type, PointType.night);
+      expect(
+        mode,
+        const MapMode(subPage: PointAdd(naming: 1, field: PointField.label)),
+      );
+      expect(
+        status(mode, waypoints, date: date),
+        const TextPrompt(prompt: 'W01 LABEL:', limit: labelLimit),
       );
     });
 
@@ -882,7 +902,7 @@ void main() {
 
     test('entering the label names it and leaves ADD format', () {
       final (mode, waypoints) = enterText(
-        const MapMode(subPage: PointAdd(naming: 1)),
+        const MapMode(subPage: PointAdd(naming: 1, field: PointField.label)),
         one,
         'lunch',
       );

@@ -11,9 +11,10 @@ void main() {
       index: 1,
       position: const Place(lon: 24.0921, lat: 68.17315),
       label: 'LUNCH',
+      type: PointType.rest,
     );
 
-    test('shows index, label, coordinates, magnetic bearing and '
+    test('shows index, type, label, coordinates, magnetic bearing and '
         'distance, in their columns, blank where data is not kept', () {
       expect(
         reviewLines(
@@ -22,7 +23,7 @@ void main() {
           date: date,
         ),
         [
-          'W01    LUNCH                          ',
+          'W01 BREAK      LUNCH                  ',
           '                        347°M   9.0 KM',
           'N68 10.39 E024 5.53                   ',
         ],
@@ -53,7 +54,10 @@ void main() {
         reviewLines(south, here: null, date: date)[2].trimRight(),
         'S00 15.00 W003 30.00',
       );
-      expect(reviewLines(south, here: null, date: date)[0].trimRight(), 'W12');
+      expect(
+        reviewLines(south, here: null, date: date)[0].trimRight(),
+        'W12 WAYPOINT',
+      );
     });
   });
 }
