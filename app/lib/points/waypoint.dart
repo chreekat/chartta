@@ -46,6 +46,17 @@ int nextIndex(Iterable<Waypoint> waypoints) {
   return index;
 }
 
+/// The most characters an ident typed in holds.
+const identLimit = 4;
+
+/// The index of the waypoint in [waypoints] that [text] names: its ident,
+/// in any case, or just its number; null when it names none.
+int? indexNamed(List<Waypoint> waypoints, String text) {
+  final match = RegExp(r'^W?(\d+)$').firstMatch(text.trim().toUpperCase());
+  final index = match == null ? null : int.parse(match[1]!);
+  return waypointNumbered(waypoints, index)?.index;
+}
+
 /// The ident the next waypoint added to [waypoints] gets.
 String nextIdent(Iterable<Waypoint> waypoints) => identOf(nextIndex(waypoints));
 

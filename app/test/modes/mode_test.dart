@@ -108,6 +108,53 @@ void main() {
   });
 
   group('the POINT sub-page', () {
+    const point = MapMode(subPage: PointSubPage());
+    const asking = MapMode(subPage: PointSubPage(prompt: PointPrompt.point));
+    final waypoints = [
+      for (final i in [1, 3])
+        Waypoint(index: i, position: const Place(lon: 24, lat: 68)),
+    ];
+
+    test('POINT> at L1 opens a prompt for a point, boxed while it is '
+        'open; SHOW is not on the sub-page', () {
+      expect(softKeys(point).left[0], (
+        label: 'POINT>',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.togglePointPrompt,
+      ));
+      expect(
+        softKeys(point).left.map((k) => k?.label),
+        isNot(contains('SHOW')),
+      );
+      expect(step(point, Action.togglePointPrompt).$1, asking);
+      expect(softKeys(asking).left[0]?.display, KeyDisplay.boxed);
+      expect(step(asking, Action.togglePointPrompt).$1, point);
+      expect(
+        status(
+          const MapMode(
+            subPage: PointSubPage(reviewing: 1, prompt: PointPrompt.point),
+          ),
+          waypoints,
+          date: DateTime(2026),
+        ),
+        const TextPrompt(prompt: 'POINT:', limit: identLimit),
+      );
+    });
+
+    test('entering a point\'s ident, or its number, reviews it; anything '
+        'else just closes the prompt', () {
+      for (final text in ['W03', 'w3', ' 3 ', '03']) {
+        expect(enterText(asking, waypoints, text), (
+          const MapMode(subPage: PointSubPage(reviewing: 3)),
+          waypoints,
+        ));
+      }
+      for (final text in ['W02', 'X1', '', 'lunch']) {
+        expect(enterText(asking, waypoints, text), (point, waypoints));
+      }
+    });
+
     test('POINT sits in the bottom row, boxed while the sub-page is open', () {
       const point = (
         label: 'POINT',
@@ -819,7 +866,7 @@ void main() {
       expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
       expect(
         status(mode, waypoints, date: date),
-        const LabelPrompt(ident: 'W02'),
+        const TextPrompt(prompt: 'W02 LABEL:', limit: labelLimit),
       );
     });
 
@@ -828,7 +875,7 @@ void main() {
     });
 
     test('entering the label names it and leaves ADD format', () {
-      final (mode, waypoints) = enterLabel(
+      final (mode, waypoints) = enterText(
         const MapMode(subPage: PointAdd(naming: 1)),
         one,
         'lunch',
@@ -1245,15 +1292,12 @@ void showTests() {
   group('the SHOW sub-page', () {
     const show = MapMode(subPage: ShowSubPage());
 
-    test('SHOW at L1 opens it over the map from every map page, boxed while '
-        'open, and closes it', () {
-      for (final subPage in [
-        const PointSubPage(),
-        const PointAdd(),
-        const RouteSubPage(),
-      ]) {
-        expect(softKeys(MapMode(subPage: subPage)).left[0]?.label, 'SHOW');
-      }
+    test('SHOW at L1 opens it over the map from the main page and the '
+        'ROUTE sub-page, boxed while open, and closes it', () {
+      expect(
+        softKeys(const MapMode(subPage: RouteSubPage())).left[0]?.label,
+        'SHOW',
+      );
       expect(softKeys(const MapMode()).top.nonNulls, isEmpty);
       expect(softKeys(const MapMode()).left[0], (
         label: 'SHOW',

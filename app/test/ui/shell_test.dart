@@ -1,4 +1,5 @@
 import 'package:chartta/modes/mode.dart';
+import 'package:chartta/points/waypoint.dart';
 import 'package:chartta/routes/navigation.dart';
 import 'package:chartta/routes/route.dart';
 import 'package:chartta/ui/shell.dart';
@@ -25,16 +26,16 @@ Finder keyLabeled(String label) =>
 void main() {
   showTests();
   routeMenuTests();
-  testWidgets('the label prompt sends what was entered', (tester) async {
+  testWidgets('a prompt sends what was entered', (tester) async {
     final entered = <String>[];
     await tester.pumpWidget(
       host(
         Shell(
           mode: const MapMode(subPage: PointAdd(naming: 2)),
-          status: const LabelPrompt(ident: 'W02'),
+          status: const TextPrompt(prompt: 'W02 LABEL:', limit: labelLimit),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
-          onLabel: entered.add,
+          onText: entered.add,
         ),
       ),
     );
@@ -49,7 +50,7 @@ void main() {
     await tester.pumpWidget(
       host(
         Shell(
-          mode: const MapMode(subPage: PointAdd()),
+          mode: const MapMode(subPage: PointSubPage()),
           status: const StatusLine('W01'),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
@@ -57,7 +58,7 @@ void main() {
       ),
     );
     final screen = tester.getRect(find.byType(Shell));
-    const mode = MapMode(subPage: PointAdd());
+    const mode = MapMode(subPage: PointSubPage());
     final l1 = tester.getRect(slot(mode, (k) => k.left, 0));
     expect(l1.left, screen.left);
     final window = tester.getRect(find.text('W01'));

@@ -85,9 +85,10 @@ On the SHOW sub-page, the right column also has:
 - `INACTIVE ROUTES` at R5, on two lines, maintained: the routes but the
   current one, on at first, boxed while shown.
 
-The left column, on every map page but the POINT sub-page's DEL format:
+The left column:
 
-- `SHOW` at L1, maintained: the SHOW sub-page, for what the map shows.
+- `SHOW` at L1 on the main page and the SHOW and ROUTE sub-pages,
+  maintained: the SHOW sub-page, for what the map shows.
 - `POSITION` at L2 with no sub-page open, maintained: the present
   position window, centered just
   above the status window in the review window's rounded box. In the
@@ -132,6 +133,11 @@ The bottom row selects a sub-page, as the TSD's does:
 
 The POINT sub-page's left column:
 
+- `POINT>` at L1, a data entry key: the prompt `POINT:` for a point to
+  review, with the keyboard up, the key boxed while it is open. Enter
+  reviews the waypoint the text names, by ident in any case (`W03`,
+  `w3`) or by number alone (`3`), and closes the prompt; text naming no
+  waypoint changes nothing.
 - `ADD` at L2, maintained: the ADD format, for adding a waypoint. Its status
   window shows the ident the next waypoint gets: `W` and the lowest
   number no waypoint holds, `W01` first. A tap on the map drops the

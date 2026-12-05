@@ -60,21 +60,27 @@ final class NoSubPage extends SubPage {
 
 /// The POINT sub-page: points on the map.
 final class PointSubPage extends SubPage {
-  const PointSubPage({this.reviewing});
+  const PointSubPage({this.reviewing, this.prompt = PointPrompt.none});
 
   /// The index of the waypoint under review, if any.
   final int? reviewing;
+  final PointPrompt prompt;
 
   @override
   bool operator ==(Object other) =>
-      other is PointSubPage && other.reviewing == reviewing;
+      other is PointSubPage &&
+      other.reviewing == reviewing &&
+      other.prompt == prompt;
 
   @override
-  int get hashCode => Object.hash(PointSubPage, reviewing);
+  int get hashCode => Object.hash(PointSubPage, reviewing, prompt);
 
   @override
-  String toString() => 'PointSubPage(reviewing: $reviewing)';
+  String toString() => 'PointSubPage(reviewing: $reviewing, $prompt)';
 }
+
+/// Whether POINT>'s prompt for a point to review is open.
+enum PointPrompt { none, point }
 
 /// The POINT sub-page in DEL format: deleting a waypoint.
 final class PointDelete extends SubPage {
@@ -366,6 +372,9 @@ enum Action {
   /// FRAME on the SHOW sub-page.
   toggleBezel,
   toggleGrid,
+
+  /// POINT> on the POINT sub-page.
+  togglePointPrompt,
   toggleInactiveRoutes,
 
   /// DEL on the ROUTE sub-page.
@@ -502,15 +511,27 @@ SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
         (OpenMenu.brightness || OpenMenu.hue, _) => [],
         (_, PointDelete()) => [],
         (_, _) => [
-          (
-            label: 'SHOW',
-            opens: Opens.subPage,
-            display: switch (subPage) {
-              ShowSubPage() => KeyDisplay.boxed,
-              _ => KeyDisplay.plain,
-            },
-            action: Action.toggleShow,
-          ),
+          switch (subPage) {
+            PointSubPage(:final prompt) => (
+              label: 'POINT>',
+              opens: Opens.nothing,
+              display: switch (prompt) {
+                PointPrompt.none => KeyDisplay.plain,
+                PointPrompt.point => KeyDisplay.boxed,
+              },
+              action: Action.togglePointPrompt,
+            ),
+            PointAdd() || PointDelete() => null,
+            NoSubPage() || ShowSubPage() || RouteSubPage() => (
+              label: 'SHOW',
+              opens: Opens.subPage,
+              display: switch (subPage) {
+                ShowSubPage() => KeyDisplay.boxed,
+                _ => KeyDisplay.plain,
+              },
+              action: Action.toggleShow,
+            ),
+          },
           ...switch (subPage) {
             NoSubPage() || PointDelete() => [
               (
@@ -991,6 +1012,23 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       ),
       null,
     ),
+  (
+    MapMode(subPage: PointSubPage(:final reviewing, :final prompt)) &&
+        final map,
+    Action.togglePointPrompt,
+  ) =>
+    (
+      map.copyWith(
+        subPage: PointSubPage(
+          reviewing: reviewing,
+          prompt: switch (prompt) {
+            PointPrompt.none => PointPrompt.point,
+            PointPrompt.point => PointPrompt.none,
+          },
+        ),
+      ),
+      null,
+    ),
   (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
     map.copyWith(subPage: const PointAdd()),
     null,
@@ -1069,21 +1107,23 @@ final class PointReview extends Status {
   String toString() => 'PointReview($text)';
 }
 
-/// The prompt for the label of the waypoint called [ident].
-final class LabelPrompt extends Status {
-  const LabelPrompt({required this.ident});
+/// A prompt for text: [prompt] before a field taking up to [limit]
+/// characters, uppercase; see enterText.
+final class TextPrompt extends Status {
+  const TextPrompt({required this.prompt, required this.limit});
 
-  final String ident;
+  final String prompt;
+  final int limit;
 
   @override
   bool operator ==(Object other) =>
-      other is LabelPrompt && other.ident == ident;
+      other is TextPrompt && other.prompt == prompt && other.limit == limit;
 
   @override
-  int get hashCode => ident.hashCode;
+  int get hashCode => Object.hash(prompt, limit);
 
   @override
-  String toString() => 'LabelPrompt($ident)';
+  String toString() => 'TextPrompt($prompt, $limit)';
 }
 
 /// The status window in [mode] on [date], given the [waypoints] on the map
@@ -1095,6 +1135,9 @@ Status? status(
   Place? here,
   required DateTime date,
 }) {
+  if (mode case MapMode(subPage: PointSubPage(prompt: PointPrompt.point))) {
+    return const TextPrompt(prompt: 'POINT:', limit: identLimit);
+  }
   final index = reviewed(mode);
   if (index != null) {
     final waypoint = waypointNumbered(waypoints, index);
@@ -1103,8 +1146,9 @@ Status? status(
         : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));
   }
   return switch (mode) {
-    MapMode(subPage: PointAdd(naming: final index?)) => LabelPrompt(
-      ident: identOf(index),
+    MapMode(subPage: PointAdd(naming: final index?)) => TextPrompt(
+      prompt: '${identOf(index)} LABEL:',
+      limit: labelLimit,
     ),
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
@@ -1278,9 +1322,11 @@ int? reviewed(Mode mode) => switch (mode) {
   RouteMenuMode() => (mode, waypoints),
 };
 
-/// [waypoints] with the prompted-for waypoint called [text], and [mode]
-/// out of ADD format: the waypoint is added.
-(Mode, List<Waypoint>) enterLabel(
+/// [text] entered at [mode]'s prompt, and the prompt closed: at ADD's,
+/// [waypoints] with the prompted-for waypoint called [text], out of ADD
+/// format; at POINT>'s, [mode] reviewing the waypoint [text] names, if
+/// any.
+(Mode, List<Waypoint>) enterText(
   Mode mode,
   List<Waypoint> waypoints,
   String text,
@@ -1289,6 +1335,16 @@ int? reviewed(Mode mode) => switch (mode) {
     map.copyWith(subPage: const PointSubPage()),
     nameWaypoint(waypoints, index, text),
   ),
+  MapMode(subPage: PointSubPage(prompt: PointPrompt.point, :final reviewing)) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointSubPage(
+          reviewing: indexNamed(waypoints, text) ?? reviewing,
+        ),
+      ),
+      waypoints,
+    ),
   _ => (mode, waypoints),
 };
 

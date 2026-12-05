@@ -5,7 +5,6 @@ import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 import 'grid.dart';
 import '../modes/mode.dart';
-import '../points/waypoint.dart' show labelLimit;
 import 'label_text.dart';
 import 'soft_key.dart';
 
@@ -13,8 +12,8 @@ import 'soft_key.dart';
 /// keys are drawn over its edges: a left and a right column of slots above
 /// a bottom row ending at the bottom right corner. A key press sends the
 /// key's action to [onKey]. [status], if any, shows in a window above the
-/// bottom row, or above the keyboard while one is up; a label entered
-/// at its prompt goes to [onLabel]. While the zoom menu is open, a drag
+/// bottom row, or above the keyboard while one is up; text entered at
+/// its prompt goes to [onText]. While the zoom menu is open, a drag
 /// in it zooms by [onZoom], and a tap in it closes it. In DEL format, YES
 /// calls [onConfirmDelete]. [routeWindow], if any, shows over R2 to R5, a
 /// press on a row sending its route position to [onRouteSlot].
@@ -24,7 +23,7 @@ class Shell extends StatelessWidget {
     required this.map,
     required this.onKey,
     this.status,
-    this.onLabel,
+    this.onText,
     this.onZoom,
     this.brightness = 1,
     this.onBrightness,
@@ -51,7 +50,7 @@ class Shell extends StatelessWidget {
   final Status? status;
   final Widget map;
   final void Function(Action action) onKey;
-  final void Function(String text)? onLabel;
+  final void Function(String text)? onText;
 
   /// Zoom levels to zoom in by; negative zooms out.
   final void Function(double levels)? onZoom;
@@ -652,7 +651,7 @@ class Shell extends StatelessWidget {
                       ),
                     ),
                   if (status case final status?)
-                    _StatusWindow(status: status, onLabel: onLabel ?? (_) {}),
+                    _StatusWindow(status: status, onText: onText ?? (_) {}),
                 ],
               ),
             ),
@@ -1271,10 +1270,10 @@ class _Scale extends StatelessWidget {
 /// or a prompt with a field to type into. A point review's box fits its
 /// text, centered, with rounded corners.
 class _StatusWindow extends StatelessWidget {
-  const _StatusWindow({required this.status, required this.onLabel});
+  const _StatusWindow({required this.status, required this.onText});
 
   final Status status;
-  final void Function(String text) onLabel;
+  final void Function(String text) onText;
 
   /// The corner radius of a point review's box.
   static const double cornerRadius = 8;
@@ -1287,7 +1286,7 @@ class _StatusWindow extends StatelessWidget {
       padding: const EdgeInsets.all(SoftKey.edgeMargin),
       decoration: switch (status) {
         PointReview() => _infoWindow(scheme),
-        StatusLine() || LabelPrompt() => BoxDecoration(
+        StatusLine() || TextPrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
           boxShadow: _windowShadow,
@@ -1296,9 +1295,9 @@ class _StatusWindow extends StatelessWidget {
       child: switch (status) {
         StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
-        LabelPrompt(:final ident) => Row(
+        TextPrompt(:final prompt, :final limit) => Row(
           children: [
-            Text('$ident LABEL:', style: style),
+            Text(prompt, style: style),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -1308,14 +1307,14 @@ class _StatusWindow extends StatelessWidget {
                 textCapitalization: TextCapitalization.characters,
                 textInputAction: TextInputAction.done,
                 inputFormatters: [
-                  LengthLimitingTextInputFormatter(labelLimit),
+                  LengthLimitingTextInputFormatter(limit),
                   TextInputFormatter.withFunction(
                     (_, value) =>
                         value.copyWith(text: value.text.toUpperCase()),
                   ),
                 ],
                 decoration: const InputDecoration.collapsed(hintText: null),
-                onSubmitted: onLabel,
+                onSubmitted: onText,
               ),
             ),
           ],
@@ -1324,7 +1323,7 @@ class _StatusWindow extends StatelessWidget {
     );
     return switch (status) {
       PointReview() => Center(heightFactor: 1, child: window),
-      StatusLine() || LabelPrompt() => window,
+      StatusLine() || TextPrompt() => window,
     };
   }
 }
