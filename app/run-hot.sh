@@ -14,6 +14,8 @@ pid_file=$(mktemp -u)
 stamp=$(mktemp)
 # Where the debug build notes its VM service address; see lib/dev/service_note.dart.
 service_note=/sdcard/Android/data/$app_id/files/vm-service
+# The app process flutter last loaded code into; see its use in the loop below.
+loaded_pid_file=.dart_tool/run-hot-loaded-pid
 # flutter reloads on SIGUSR1 (restart on SIGUSR2); the pid file only exists while it listens.
 watchexec --quiet --postpone --watch lib --exts dart -- \
   "kill -USR1 \"\$(cat '$pid_file' 2>/dev/null)\" 2>/dev/null || true" &
@@ -40,7 +42,10 @@ forward() {
   while IFS= read -r line; do
     printf '%s\n' "$line"
     case $line in
-      *'Flutter run key commands'*) find lib -name '*.dart' -newer "$stamp" -exec touch {} + ;;
+      *'Flutter run key commands'*)
+        find lib -name '*.dart' -newer "$stamp" -exec touch {} +
+        adb shell "pidof $app_id" | tr -d '\r' >"$loaded_pid_file" || true
+        ;;
     esac
   done
 }
@@ -49,16 +54,21 @@ while true; do
   await_device
   touch "$stamp"
   # A failed adb command is a lost link, not a stopped app: try again.
-  if ! pid=$(adb shell "pidof $app_id || true"); then
+  if ! pid=$(adb shell "pidof $app_id || true" | tr -d '\r'); then
     sleep 1
     continue
   fi
-  if [ -n "$pid" ]; then
+  # A process flutter did not load is the installed build, relaunched by
+  # Android after closing the app: older than the code, so reinstall.
+  if [ -n "$pid" ] && [ "$pid" = "$(cat "$loaded_pid_file" 2>/dev/null)" ]; then
     # Attach by the address the running app noted itself; flutter's own
     # search reads the phone's log, which forgets it.
     url=$(adb shell "cat $service_note 2>/dev/null" || true)
     flutter attach -d "$ANDROID_SERIAL" --no-dds --app-id "$app_id" ${url:+--debug-url "$url"} --pid-file "$pid_file" "$@" | forward || true
   else
+    if [ -n "$pid" ]; then
+      echo "run-hot: the app is a process flutter did not load; reinstalling"
+    fi
     # No development service: with one attached, the app would note the
     # service's address on the laptop instead of its own, and one left
     # behind by a dropped flutter blocks the next attach.
