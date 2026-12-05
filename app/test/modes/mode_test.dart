@@ -240,7 +240,7 @@ void main() {
     final lunch = Waypoint(
       index: 1,
       position: const Place(lon: 24.0921, lat: 68.17315),
-      freeText: 'LUNCH',
+      label: 'LUNCH',
     );
     final kyla = Waypoint(
       index: 2,
@@ -761,7 +761,7 @@ void main() {
     final lunch = Waypoint(
       index: 1,
       position: const Place(lon: 24.0921, lat: 68.17315),
-      freeText: 'LUNCH',
+      label: 'LUNCH',
     );
 
     test('a tap on it reviews it, and a tap clear of every waypoint stops', () {
@@ -809,7 +809,7 @@ void main() {
     const here = Place(lon: 24.1, lat: 68.0);
     const one = [Waypoint(index: 1, position: here)];
 
-    test('adds it and prompts for its free text', () {
+    test('adds it and prompts for its label', () {
       final (mode, waypoints) = drop(
         const MapMode(subPage: PointAdd()),
         one,
@@ -819,7 +819,7 @@ void main() {
       expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
       expect(
         status(mode, waypoints, date: date),
-        const FreeTextPrompt(ident: 'W02'),
+        const LabelPrompt(ident: 'W02'),
       );
     });
 
@@ -827,14 +827,14 @@ void main() {
       expect(mapTap(const MapMode(subPage: PointAdd(naming: 1))), isNull);
     });
 
-    test('entering the free text names it and leaves ADD format', () {
-      final (mode, waypoints) = enterFreeText(
+    test('entering the label names it and leaves ADD format', () {
+      final (mode, waypoints) = enterLabel(
         const MapMode(subPage: PointAdd(naming: 1)),
         one,
         'lunch',
       );
       expect(mode, const MapMode(subPage: PointSubPage()));
-      expect(waypoints.single.label, 'LUNCH');
+      expect(waypoints.single.mapText, 'LUNCH');
     });
 
     test('leaving ADD format closes the prompt, the waypoint unnamed', () {

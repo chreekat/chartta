@@ -10,10 +10,10 @@ void main() {
     final waypoint = Waypoint(
       index: 1,
       position: const Place(lon: 24.0921, lat: 68.17315),
-      freeText: 'LUNCH',
+      label: 'LUNCH',
     );
 
-    test('shows index, free text, coordinates, magnetic bearing and '
+    test('shows index, label, coordinates, magnetic bearing and '
         'distance, in their columns, blank where data is not kept', () {
       expect(
         reviewLines(

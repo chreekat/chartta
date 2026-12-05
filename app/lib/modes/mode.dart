@@ -98,7 +98,7 @@ final class PointDelete extends SubPage {
 final class PointAdd extends SubPage {
   const PointAdd({this.naming});
 
-  /// The index of the waypoint whose free text is being entered, if any.
+  /// The index of the waypoint whose label is being entered, if any.
   final int? naming;
 
   @override
@@ -1069,21 +1069,21 @@ final class PointReview extends Status {
   String toString() => 'PointReview($text)';
 }
 
-/// The prompt for the free text of the waypoint called [ident].
-final class FreeTextPrompt extends Status {
-  const FreeTextPrompt({required this.ident});
+/// The prompt for the label of the waypoint called [ident].
+final class LabelPrompt extends Status {
+  const LabelPrompt({required this.ident});
 
   final String ident;
 
   @override
   bool operator ==(Object other) =>
-      other is FreeTextPrompt && other.ident == ident;
+      other is LabelPrompt && other.ident == ident;
 
   @override
   int get hashCode => ident.hashCode;
 
   @override
-  String toString() => 'FreeTextPrompt($ident)';
+  String toString() => 'LabelPrompt($ident)';
 }
 
 /// The status window in [mode] on [date], given the [waypoints] on the map
@@ -1103,7 +1103,7 @@ Status? status(
         : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));
   }
   return switch (mode) {
-    MapMode(subPage: PointAdd(naming: final index?)) => FreeTextPrompt(
+    MapMode(subPage: PointAdd(naming: final index?)) => LabelPrompt(
       ident: identOf(index),
     ),
     MapMode(subPage: PointAdd(naming: null)) ||
@@ -1265,7 +1265,7 @@ int? reviewed(Mode mode) => switch (mode) {
 };
 
 /// [waypoints] with a new one at [position], and [mode] prompting for its
-/// free text.
+/// label.
 (Mode, List<Waypoint>) drop(
   Mode mode,
   List<Waypoint> waypoints,
@@ -1280,7 +1280,7 @@ int? reviewed(Mode mode) => switch (mode) {
 
 /// [waypoints] with the prompted-for waypoint called [text], and [mode]
 /// out of ADD format: the waypoint is added.
-(Mode, List<Waypoint>) enterFreeText(
+(Mode, List<Waypoint>) enterLabel(
   Mode mode,
   List<Waypoint> waypoints,
   String text,

@@ -21,7 +21,7 @@ int? waypointOnScreen(
   ]);
   return waypointAt([
     for (final (i, w) in waypoints.indexed)
-      (index: w.index, at: at[i], labelWidth: _labelWidth(w.label)),
+      (index: w.index, at: at[i], labelWidth: _labelWidth(w.mapText)),
   ], screen);
 }
 

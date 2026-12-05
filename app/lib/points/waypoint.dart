@@ -2,35 +2,35 @@ import '../geo/geo.dart';
 
 /// A point the user put on the map.
 final class Waypoint {
-  const Waypoint({required this.index, required this.position, this.freeText});
+  const Waypoint({required this.index, required this.position, this.label});
 
   /// Its number among the waypoints, from 1; no two share one.
   final int index;
   final Place position;
 
-  /// What the user called it: uppercase, at most [freeTextLimit]
+  /// What the user called it: uppercase, at most [labelLimit]
   /// characters, never blank. Null when unnamed.
-  final String? freeText;
+  final String? label;
 
   /// The short name the map labels it with: `W` and the index, at least two
   /// digits.
   String get ident => identOf(index);
 
   /// What the map labels it with.
-  String get label => freeText ?? ident;
+  String get mapText => label ?? ident;
 
   @override
   bool operator ==(Object other) =>
       other is Waypoint &&
       other.index == index &&
       other.position == position &&
-      other.freeText == freeText;
+      other.label == label;
 
   @override
-  int get hashCode => Object.hash(index, position, freeText);
+  int get hashCode => Object.hash(index, position, label);
 
   @override
-  String toString() => 'Waypoint($ident, $position, $freeText)';
+  String toString() => 'Waypoint($ident, $position, $label)';
 }
 
 /// The ident of the waypoint numbered [index].
@@ -61,20 +61,20 @@ List<Waypoint> deleteWaypoint(List<Waypoint> waypoints, int index) => [
     if (w.index != index) w,
 ];
 
-/// The most characters a waypoint's free text holds.
-const freeTextLimit = 8;
+/// The most characters a waypoint's label holds.
+const labelLimit = 8;
 
 /// [waypoints] with the one numbered [index] called [text], made uppercase
-/// and cut to [freeTextLimit]; blank text leaves it unnamed.
+/// and cut to [labelLimit]; blank text leaves it unnamed.
 List<Waypoint> nameWaypoint(List<Waypoint> waypoints, int index, String text) {
   final trimmed = text.trim().toUpperCase();
-  final freeText = trimmed.isEmpty
+  final label = trimmed.isEmpty
       ? null
-      : trimmed.substring(0, trimmed.length.clamp(0, freeTextLimit));
+      : trimmed.substring(0, trimmed.length.clamp(0, labelLimit));
   return [
     for (final w in waypoints)
       w.index == index
-          ? Waypoint(index: w.index, position: w.position, freeText: freeText)
+          ? Waypoint(index: w.index, position: w.position, label: label)
           : w,
   ];
 }

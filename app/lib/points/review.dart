@@ -24,8 +24,8 @@ List<String> reviewLines(
     null => ('', ''),
   };
   return [
-    // Index, identification, free text; ETE and ETA.
-    '${waypoint.ident}    ${waypoint.freeText ?? ''}'.padRight(_width),
+    // Index, identification, label; ETE and ETA.
+    '${waypoint.ident}    ${waypoint.label ?? ''}'.padRight(_width),
     // Datum and MGRS; magnetic bearing, from [here]; distance.
     '${''.padRight(24)}${bearing.padLeft(5)}${distance.padLeft(_width - 29)}',
     // Latitude and longitude; altitude and distance in NM.

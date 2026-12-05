@@ -302,7 +302,7 @@ class _MapViewState extends State<MapView> {
                 // The label's left edge at the point, clear of the symbol.
                 alignment: Alignment.centerLeft,
                 child: WaypointLabel(
-                  text: waypoint.label,
+                  text: waypoint.mapText,
                   display: waypoint.index == widget.reviewed
                       ? modes.KeyDisplay.inverse
                       : modes.KeyDisplay.plain,

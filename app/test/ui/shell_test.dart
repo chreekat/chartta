@@ -25,20 +25,20 @@ Finder keyLabeled(String label) =>
 void main() {
   showTests();
   routeMenuTests();
-  testWidgets('the free text prompt sends what was entered', (tester) async {
+  testWidgets('the label prompt sends what was entered', (tester) async {
     final entered = <String>[];
     await tester.pumpWidget(
       host(
         Shell(
           mode: const MapMode(subPage: PointAdd(naming: 2)),
-          status: const FreeTextPrompt(ident: 'W02'),
+          status: const LabelPrompt(ident: 'W02'),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
-          onFreeText: entered.add,
+          onLabel: entered.add,
         ),
       ),
     );
-    expect(find.text('W02 FREE:'), findsOneWidget);
+    expect(find.text('W02 LABEL:'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'lunch');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     expect(entered, ['LUNCH']);
