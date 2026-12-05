@@ -1141,17 +1141,18 @@ void routeMenuTests() {
     });
 
     test('in NEW, a press on a route makes it current, navigation starting '
-        'at its first point, no longer direct', () {
+        'at its first point, a direct route kept', () {
+      const origin = Place(lon: 24, lat: 68);
       final (mode, routes, navigation) = pressRouteMenu(
         rtm,
         Routes().withRoute([1, 2]),
-        const Navigation(leg: 1, direct: 2),
+        const Navigation(leg: 1, direct: 2, origin: origin),
         3,
       );
       expect(mode, rtm);
       expect(routes.current, 3);
       expect(routes.sequences[0], [1, 2]);
-      expect(navigation, const Navigation());
+      expect(navigation, const Navigation(direct: 2, origin: origin));
     });
 
     test('in DELETE, a press on a route chooses it, boxed in place of the '

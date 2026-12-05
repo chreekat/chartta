@@ -1560,8 +1560,8 @@ List<List<int>> inactiveRoutes(Mode mode, Routes routes) =>
     };
 
 /// A press on the route at [index] in the route menu: in NEW, [routes]
-/// with it current, navigation starting at its first point; in DELETE,
-/// [mode] with it chosen for YES or NO.
+/// with it current, navigation starting at its first point, a direct
+/// route kept; in DELETE, [mode] with it chosen for YES or NO.
 (Mode, Routes, Navigation) pressRouteMenu(
   Mode mode,
   Routes routes,
@@ -1571,7 +1571,7 @@ List<List<int>> inactiveRoutes(Mode mode, Routes routes) =>
   RouteMenuMode(select: RouteSelect.newRoute) => (
     mode,
     routes.withCurrent(index),
-    const Navigation(),
+    Navigation(direct: navigation.direct, origin: navigation.origin),
   ),
   final RouteMenuMode menu => (
     menu.copyWith(deleting: index),

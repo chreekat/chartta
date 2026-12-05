@@ -268,7 +268,7 @@ the routes, and does nothing past the first or last page.
 - `NEW` and `DELETE`, a selection menu titled `RTE` over L4 and L5,
   attached to the left edge, one of them boxed, `NEW` at first: what a
   press on a route's name does. Under `NEW` it makes the route current,
-  navigation starting at its first point, a direct route ended. Under
+  navigation starting at its first point, a direct route kept. Under
   `DELETE` it chooses the route, boxing its name, and the menu turns to
   `YES` and `NO` in the same places, titled `DEL` as POINT's are: `YES` empties the route, its name
   staying, and `NO` keeps it. Either brings back `NEW` and `DELETE`,
