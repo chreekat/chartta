@@ -1023,7 +1023,7 @@ void routeMenuTests() {
 
     test('RTM at B4 on the ROUTE sub-page opens it, a page of its own', () {
       expect(softKeys(rte).bottom[3], (
-        label: 'RTM',
+        label: 'RT MENU',
         opens: Opens.subPage,
         display: KeyDisplay.plain,
         action: Action.toggleRouteMenu,

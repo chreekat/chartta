@@ -122,7 +122,7 @@ The bottom row selects a sub-page, as the TSD's does:
   map, opening with the waypoint navigation heads to under review, or
   else the lowest-numbered waypoint.
 - `ROUTE` at B3, maintained: the ROUTE sub-page, for the route.
-- `RTM` at B4, on the ROUTE sub-page only: the route menu.
+- `RT MENU` at B4, on the ROUTE sub-page only: the route menu.
 
 The POINT sub-page's left column:
 
@@ -235,11 +235,11 @@ on a waypoint reviews it, as on the POINT sub-page.
 
 ## Route menu (RTM)
 
-`RTM` opens the route menu, a page of its own: the map gives way to the
-display's background, and comes back as it was. Pressing `RTM` again
+`RT MENU` opens the route menu, a page of its own: the map gives way to the
+display's background, and comes back as it was. Pressing `RT MENU` again
 returns to the ROUTE sub-page; pressing `ROUTE` closes both, back to the main
 page. The bottom row keeps `ROUTE` at B3,
-boxed at partial intensity, and `RTM` boxed at B4; no other key of the
+boxed at partial intensity, and `RT MENU` boxed at B4; no other key of the
 map shows.
 
 The top row's keys, T1 to T4, are four routes' names at a time; the
