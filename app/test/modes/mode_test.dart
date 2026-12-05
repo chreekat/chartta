@@ -115,8 +115,8 @@ void main() {
         Waypoint(index: i, position: const Place(lon: 24, lat: 68)),
     ];
 
-    test('POINT> at L1 opens a prompt for a point, boxed while it is '
-        'open; SHOW is not on the sub-page', () {
+    test('POINT> at L1, the reviewed point under it, opens a prompt for a '
+        'point, boxed while it is open; SHOW is not on the sub-page', () {
       expect(softKeys(point).left[0], (
         label: 'POINT>',
         opens: Opens.nothing,
@@ -126,6 +126,12 @@ void main() {
       expect(
         softKeys(point).left.map((k) => k?.label),
         isNot(contains('SHOW')),
+      );
+      expect(
+        softKeys(const MapMode(subPage: PointSubPage(reviewing: 3)))
+            .left[0]
+            ?.label,
+        'POINT>\nW03',
       );
       expect(step(point, Action.togglePointPrompt).$1, asking);
       expect(softKeys(asking).left[0]?.display, KeyDisplay.boxed);

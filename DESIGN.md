@@ -133,7 +133,8 @@ The bottom row selects a sub-page, as the TSD's does:
 
 The POINT sub-page's left column:
 
-- `POINT>` at L1, a data entry key: the prompt `POINT:` for a point to
+- `POINT>` at L1, a data entry key, the reviewed point's ident under
+  its name, as on the TSD: the prompt `POINT:` for a point to
   review, with the keyboard up, the key boxed while it is open. Enter
   reviews the waypoint the text names, by ident in any case (`W03`,
   `w3`) or by number alone (`3`), and closes the prompt; text naming no

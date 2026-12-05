@@ -512,8 +512,12 @@ SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
         (_, PointDelete()) => [],
         (_, _) => [
           switch (subPage) {
-            PointSubPage(:final prompt) => (
-              label: 'POINT>',
+            PointSubPage(:final prompt, :final reviewing) => (
+              // The reviewed point under the key's name, as on the TSD.
+              label: switch (reviewing) {
+                final index? => 'POINT>\n${identOf(index)}',
+                null => 'POINT>',
+              },
               opens: Opens.nothing,
               display: switch (prompt) {
                 PointPrompt.none => KeyDisplay.plain,
