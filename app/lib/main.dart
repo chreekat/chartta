@@ -411,6 +411,7 @@ class _MapPageState extends State<MapPage> {
                 });
               },
               direct: _navigation.direct,
+              waypoints: _waypoints,
               routeWindow: routeWindow(
                 _mode,
                 _route,

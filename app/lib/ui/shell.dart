@@ -7,6 +7,7 @@ import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 import 'grid.dart';
 import '../modes/mode.dart';
+import '../points/waypoint.dart';
 import 'label_text.dart';
 import 'soft_key.dart';
 
@@ -34,6 +35,7 @@ class Shell extends StatelessWidget {
     this.onHue,
     this.onConfirmDelete,
     this.direct,
+    this.waypoints = const [],
     this.routeWindow,
     this.routeMenu,
     this.onRouteMenu,
@@ -75,6 +77,9 @@ class Shell extends StatelessWidget {
 
   /// The waypoint a direct route goes to, if one is set.
   final int? direct;
+
+  /// The waypoints on the map, for the keys that show one's data.
+  final List<Waypoint> waypoints;
   final ({String title, List<RouteRow?> rows})? routeWindow;
   final void Function(int position)? onRouteSlot;
 
@@ -337,7 +342,7 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = softKeys(mode, direct: direct);
+    final keys = softKeys(mode, direct: direct, waypoints: waypoints);
     return LayoutBuilder(
       builder: (context, constraints) {
         final square = gridSquare(
@@ -1334,25 +1339,17 @@ class _StatusWindow extends StatelessWidget {
             Text(prompt, style: style),
           ],
         ),
-        TextPrompt(:final prompt, :final limit) => Row(
+        TextPrompt(:final prompt, :final limit, :final initial) => Row(
           children: [
             Text(prompt, style: style),
             const SizedBox(width: 8),
             Expanded(
-              child: TextField(
-                autofocus: true,
+              child: _PromptField(
+                // A new prompt starts afresh.
+                key: ValueKey(prompt),
+                initial: initial,
+                limit: limit,
                 style: style,
-                cursorColor: scheme.onSurface,
-                textCapitalization: TextCapitalization.characters,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(limit),
-                  TextInputFormatter.withFunction(
-                    (_, value) =>
-                        value.copyWith(text: value.text.toUpperCase()),
-                  ),
-                ],
-                decoration: const InputDecoration.collapsed(hintText: null),
                 onSubmitted: onText,
               ),
             ),
@@ -1365,4 +1362,52 @@ class _StatusWindow extends StatelessWidget {
       StatusLine() || TextPrompt() || ChoicePrompt() => window,
     };
   }
+}
+
+/// A prompt's text field, holding [initial] at first, taking up to
+/// [limit] characters, uppercase, and sending them to [onSubmitted].
+class _PromptField extends StatefulWidget {
+  const _PromptField({
+    required this.initial,
+    required this.limit,
+    required this.style,
+    required this.onSubmitted,
+    super.key,
+  });
+
+  final String initial;
+  final int limit;
+  final TextStyle style;
+  final void Function(String text) onSubmitted;
+
+  @override
+  State<_PromptField> createState() => _PromptFieldState();
+}
+
+class _PromptFieldState extends State<_PromptField> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _controller,
+    autofocus: true,
+    style: widget.style,
+    cursorColor: widget.style.color,
+    textCapitalization: TextCapitalization.characters,
+    textInputAction: TextInputAction.done,
+    inputFormatters: [
+      LengthLimitingTextInputFormatter(widget.limit),
+      TextInputFormatter.withFunction(
+        (_, value) => value.copyWith(text: value.text.toUpperCase()),
+      ),
+    ],
+    decoration: const InputDecoration.collapsed(hintText: null),
+    onSubmitted: widget.onSubmitted,
+  );
 }

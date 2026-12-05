@@ -311,7 +311,6 @@ void main() {
         final left = softKeys(
           MapMode(subPage: PointSubPage(reviewing: reviewing)),
         ).left;
-        expect(left[2], isNull);
         expect(left[3], del);
         expect(left[4], isNull);
       }
@@ -855,6 +854,76 @@ void main() {
         const MapMode(subPage: PointAdd()),
       );
       expect(step(reviewing, Action.togglePoint).$1, const MapMode());
+    });
+  });
+
+  group('the EDIT format', () {
+    const here = Place(lon: 24.1, lat: 68.0);
+    const one = [Waypoint(index: 1, position: here, label: 'LUNCH')];
+    const point = MapMode(subPage: PointSubPage(reviewing: 1));
+    const edit = MapMode(subPage: PointEdit(reviewing: 1));
+
+    test('EDIT at L3 on the POINT sub-page enters it, boxed, and leaves it, '
+        'the review kept', () {
+      expect(softKeys(point).left[2], (
+        label: 'EDIT',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.toggleEdit,
+      ));
+      expect(step(point, Action.toggleEdit).$1, edit);
+      expect(softKeys(edit).left[2]?.display, KeyDisplay.boxed);
+      expect(step(edit, Action.toggleEdit).$1, point);
+      expect(mapTap(edit), MapTap.reviewWaypoint);
+      expect(review(edit, 2), const MapMode(subPage: PointEdit(reviewing: 2)));
+      expect(softKeys(edit).bottom[1]?.display, KeyDisplay.boxed);
+    });
+
+    test('TYPE> at L1, the reviewed point\'s type under it, prompts for its '
+        'type, then its label, staying in EDIT format', () {
+      expect(softKeys(edit, waypoints: one).left[0], (
+        label: 'TYPE>\nWAYPOINT',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.editType,
+      ));
+      final (typing, _) = step(edit, Action.editType);
+      expect(
+        typing,
+        const MapMode(subPage: PointEdit(reviewing: 1, field: PointField.type)),
+      );
+      expect(
+        softKeys(typing, waypoints: one).left[0]?.display,
+        KeyDisplay.boxed,
+      );
+      expect(mapTap(typing), isNull);
+      expect(
+        status(typing, one, date: date),
+        const ChoicePrompt(
+          prompt: 'W01 TYPE:',
+          choices: ['WAYPOINT', 'START', 'BREAK', 'NIGHT STOP'],
+        ),
+      );
+      final (labeling, retyped) = choose(typing, one, PointType.rest.index);
+      expect(retyped.single.type, PointType.rest);
+      expect(
+        status(labeling, retyped, date: date),
+        const TextPrompt(
+          prompt: 'W01 LABEL:',
+          limit: labelLimit,
+          initial: 'LUNCH',
+        ),
+      );
+      final (done, named) = enterText(labeling, retyped, 'dinner');
+      expect(done, edit);
+      expect(named.single.label, 'DINNER');
+      expect(named.single.type, PointType.rest);
+    });
+
+    test('TYPE> does nothing with no point reviewed', () {
+      const none = MapMode(subPage: PointEdit());
+      expect(step(none, Action.editType).$1, none);
+      expect(softKeys(none).left[0]?.label, 'TYPE>');
     });
   });
 

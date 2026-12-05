@@ -124,6 +124,30 @@ final class PointAdd extends SubPage {
 /// What of a point a prompt asks for, in the order asked.
 enum PointField { type, label }
 
+/// The POINT sub-page in EDIT format: changing a waypoint's type and
+/// label.
+final class PointEdit extends SubPage {
+  const PointEdit({this.reviewing, this.field});
+
+  /// The index of the waypoint under review, the one TYPE> edits, if any.
+  final int? reviewing;
+
+  /// What of [reviewing] is being prompted for, if anything.
+  final PointField? field;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PointEdit &&
+      other.reviewing == reviewing &&
+      other.field == field;
+
+  @override
+  int get hashCode => Object.hash(PointEdit, reviewing, field);
+
+  @override
+  String toString() => 'PointEdit(reviewing: $reviewing, $field)';
+}
+
 /// The SHOW sub-page: what the map shows.
 final class ShowSubPage extends SubPage {
   const ShowSubPage();
@@ -382,6 +406,12 @@ enum Action {
 
   /// POINT> on the POINT sub-page.
   togglePointPrompt,
+
+  /// EDIT on the POINT sub-page.
+  toggleEdit,
+
+  /// TYPE> in EDIT format.
+  editType,
   toggleInactiveRoutes,
 
   /// DEL on the ROUTE sub-page.
@@ -498,8 +528,12 @@ typedef SoftKeyLayout = ({
 });
 
 /// The soft keys of [mode], with a direct route to the waypoint [direct],
-/// if any.
-SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
+/// if any, among [waypoints].
+SoftKeyLayout softKeys(
+  Mode mode, {
+  int? direct,
+  List<Waypoint> waypoints = const [],
+}) => switch (mode) {
   MapMode(
     :final orientation,
     :final centering,
@@ -531,6 +565,16 @@ SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
                 PointPrompt.point => KeyDisplay.boxed,
               },
               action: Action.togglePointPrompt,
+            ),
+            PointEdit(:final reviewing, :final field) => (
+              // The reviewed point's type under the key's name.
+              label: switch (waypointNumbered(waypoints, reviewing)) {
+                final waypoint? => 'TYPE>\n${waypoint.type.text}',
+                null => 'TYPE>',
+              },
+              opens: Opens.nothing,
+              display: field == null ? KeyDisplay.plain : KeyDisplay.boxed,
+              action: Action.editType,
             ),
             PointAdd() || PointDelete() => null,
             NoSubPage() || ShowSubPage() || RouteSubPage() => (
@@ -642,13 +686,29 @@ SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
                 display: KeyDisplay.plain,
                 action: Action.toggleAdd,
               ),
-              null,
+              (
+                label: 'EDIT',
+                opens: Opens.nothing,
+                display: KeyDisplay.plain,
+                action: Action.toggleEdit,
+              ),
               (
                 label: 'DEL',
                 opens: Opens.nothing,
                 display: KeyDisplay.plain,
                 action: Action.openDelete,
               ),
+              null,
+            ],
+            PointEdit() => [
+              null,
+              (
+                label: 'EDIT',
+                opens: Opens.nothing,
+                display: KeyDisplay.boxed,
+                action: Action.toggleEdit,
+              ),
+              null,
               null,
             ],
             PointAdd() => [
@@ -714,7 +774,10 @@ SoftKeyLayout softKeys(Mode mode, {int? direct}) => switch (mode) {
           label: 'POINT',
           opens: Opens.subPage,
           display: switch (subPage) {
-            PointSubPage() || PointAdd() || PointDelete() => KeyDisplay.boxed,
+            PointSubPage() ||
+            PointAdd() ||
+            PointDelete() ||
+            PointEdit() => KeyDisplay.boxed,
             _ => KeyDisplay.plain,
           },
           action: Action.togglePoint,
@@ -940,7 +1003,9 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   (MapMode(centering: Centering.following) && final map, Action.toggleCenter) =>
     (map.copyWith(centering: Centering.free), null),
   (
-    MapMode(subPage: PointSubPage() || PointAdd() || PointDelete()) &&
+    MapMode(
+          subPage: PointSubPage() || PointAdd() || PointDelete() || PointEdit(),
+        ) &&
         final map,
     Action.togglePoint,
   ) =>
@@ -1036,6 +1101,30 @@ Mode _menuClosed(Mode mode) => switch (mode) {
             PointPrompt.none => PointPrompt.point,
             PointPrompt.point => PointPrompt.none,
           },
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: PointSubPage(:final reviewing)) && final map,
+    Action.toggleEdit,
+  ) =>
+    (map.copyWith(subPage: PointEdit(reviewing: reviewing)), null),
+  (
+    MapMode(subPage: PointEdit(:final reviewing)) && final map,
+    Action.toggleEdit,
+  ) =>
+    (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
+  (
+    MapMode(subPage: PointEdit(reviewing: final index?, :final field)) &&
+        final map,
+    Action.editType,
+  ) =>
+    (
+      map.copyWith(
+        subPage: PointEdit(
+          reviewing: index,
+          field: field == null ? PointField.type : null,
         ),
       ),
       null,
@@ -1144,22 +1233,30 @@ bool _sameList(List<String> a, List<String> b) =>
     [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((same) => same);
 
 /// A prompt for text: [prompt] before a field taking up to [limit]
-/// characters, uppercase; see enterText.
+/// characters, uppercase, holding [initial] at first; see enterText.
 final class TextPrompt extends Status {
-  const TextPrompt({required this.prompt, required this.limit});
+  const TextPrompt({
+    required this.prompt,
+    required this.limit,
+    this.initial = '',
+  });
 
   final String prompt;
   final int limit;
+  final String initial;
 
   @override
   bool operator ==(Object other) =>
-      other is TextPrompt && other.prompt == prompt && other.limit == limit;
+      other is TextPrompt &&
+      other.prompt == prompt &&
+      other.limit == limit &&
+      other.initial == initial;
 
   @override
-  int get hashCode => Object.hash(prompt, limit);
+  int get hashCode => Object.hash(prompt, limit, initial);
 
   @override
-  String toString() => 'TextPrompt($prompt, $limit)';
+  String toString() => 'TextPrompt($prompt, $limit, $initial)';
 }
 
 /// The status window in [mode] on [date], given the [waypoints] on the map
@@ -1174,6 +1271,14 @@ Status? status(
   if (mode case MapMode(subPage: PointSubPage(prompt: PointPrompt.point))) {
     return const TextPrompt(prompt: 'POINT:', limit: identLimit);
   }
+  if (mode case MapMode(
+    subPage: PointEdit(reviewing: final index?, field: final field?),
+  )) {
+    return switch (waypointNumbered(waypoints, index)) {
+      final waypoint? => _pointPrompt(waypoint, field),
+      null => null,
+    };
+  }
   final index = reviewed(mode);
   if (index != null) {
     final waypoint = waypointNumbered(waypoints, index);
@@ -1183,15 +1288,9 @@ Status? status(
   }
   return switch (mode) {
     MapMode(subPage: PointAdd(naming: final index?, :final field)) =>
-      switch (field) {
-        PointField.type => ChoicePrompt(
-          prompt: '${identOf(index)} TYPE:',
-          choices: [for (final type in PointType.values) type.text],
-        ),
-        PointField.label => TextPrompt(
-          prompt: '${identOf(index)} LABEL:',
-          limit: labelLimit,
-        ),
+      switch (waypointNumbered(waypoints, index)) {
+        final waypoint? => _pointPrompt(waypoint, field),
+        null => null,
       },
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
@@ -1200,6 +1299,19 @@ Status? status(
     _ => null,
   };
 }
+
+/// The prompt for [waypoint]'s [field], holding what it has now.
+Status _pointPrompt(Waypoint waypoint, PointField field) => switch (field) {
+  PointField.type => ChoicePrompt(
+    prompt: '${waypoint.ident} TYPE:',
+    choices: [for (final type in PointType.values) type.text],
+  ),
+  PointField.label => TextPrompt(
+    prompt: '${waypoint.ident} LABEL:',
+    limit: labelLimit,
+    initial: waypoint.label ?? '',
+  ),
+};
 
 /// The waypoint POINT opens reviewing: the one [navigation] heads to
 /// along [route], or else the lowest-numbered of [waypoints]; none
@@ -1311,7 +1423,9 @@ enum MapTap {
 MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: PointAdd(naming: null)) => MapTap.dropWaypoint,
   MapMode(subPage: PointAdd(naming: int())) => null,
-  MapMode(subPage: PointSubPage() || PointDelete()) => MapTap.reviewWaypoint,
+  MapMode(subPage: PointSubPage() || PointDelete() || PointEdit(field: null)) =>
+    MapTap.reviewWaypoint,
+  MapMode(subPage: PointEdit(field: PointField())) => null,
   MapMode(subPage: RouteSubPage(format: RouteFormat.delete)) =>
     MapTap.leaveRoute,
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
@@ -1329,6 +1443,8 @@ Mode review(Mode mode, int? index) {
       map.copyWith(subPage: PointSubPage(reviewing: next(reviewing))),
     MapMode(subPage: PointDelete(:final reviewing)) && final map =>
       map.copyWith(subPage: PointDelete(reviewing: next(reviewing))),
+    MapMode(subPage: PointEdit(:final reviewing, field: null)) && final map =>
+      map.copyWith(subPage: PointEdit(reviewing: next(reviewing))),
     MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
       subPage: RouteSubPage(
         format: page.format,
@@ -1345,6 +1461,7 @@ int? reviewed(Mode mode) => switch (mode) {
   MapMode(
     subPage: PointSubPage(:final reviewing) ||
         PointDelete(:final reviewing) ||
+        PointEdit(:final reviewing) ||
         RouteSubPage(:final reviewing),
   ) =>
     reviewing,
@@ -1365,13 +1482,24 @@ int? reviewed(Mode mode) => switch (mode) {
   RouteMenuMode() => (mode, waypoints),
 };
 
-/// The [choice]th of [mode]'s choices taken: at ADD's TYPE, [waypoints]
-/// with the prompted-for waypoint of that type, prompting for its label.
+/// The [choice]th of [mode]'s choices taken: at ADD's or EDIT's TYPE,
+/// [waypoints] with the prompted-for waypoint of that type, prompting for
+/// its label.
 (Mode, List<Waypoint>) choose(
   Mode mode,
   List<Waypoint> waypoints,
   int choice,
 ) => switch (mode) {
+  MapMode(
+        subPage: PointEdit(reviewing: final index?, field: PointField.type),
+      ) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointEdit(reviewing: index, field: PointField.label),
+      ),
+      retypeWaypoint(waypoints, index, PointType.values[choice]),
+    ),
   MapMode(subPage: PointAdd(naming: final index?, field: PointField.type)) &&
       final map =>
     (
@@ -1385,7 +1513,7 @@ int? reviewed(Mode mode) => switch (mode) {
 
 /// [text] entered at [mode]'s prompt, and the prompt closed: at ADD's,
 /// [waypoints] with the prompted-for waypoint called [text], out of ADD
-/// format; at POINT>'s, [mode] reviewing the waypoint [text] names, if
+/// format; at EDIT's, the same, staying in EDIT format; at POINT>'s, [mode] reviewing the waypoint [text] names, if
 /// any.
 (Mode, List<Waypoint>) enterText(
   Mode mode,
@@ -1396,6 +1524,14 @@ int? reviewed(Mode mode) => switch (mode) {
       final map =>
     (
       map.copyWith(subPage: const PointSubPage()),
+      nameWaypoint(waypoints, index, text),
+    ),
+  MapMode(
+        subPage: PointEdit(reviewing: final index?, field: PointField.label),
+      ) &&
+      final map =>
+    (
+      map.copyWith(subPage: PointEdit(reviewing: index)),
       nameWaypoint(waypoints, index, text),
     ),
   MapMode(subPage: PointSubPage(prompt: PointPrompt.point, :final reviewing)) &&

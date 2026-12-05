@@ -153,6 +153,15 @@ The POINT sub-page's left column:
   Enter adds the waypoint and leaves ADD format; entered blank, the
   waypoint has no label. Leaving ADD format at either prompt keeps the
   waypoint, a plain `WAYPOINT` until a type is picked, without a label.
+- `EDIT` at L3, maintained: the EDIT format, for changing a waypoint's
+  type and label (the TSD's edits the label, coordinates and altitude,
+  never the type). It keeps the review, and a tap on a waypoint reviews
+  it there too. `TYPE>` takes L1, a data entry key with the reviewed
+  point's type under its name, boxed while its prompts are open: a
+  press asks for the reviewed point's type, as ADD's prompt does, then
+  its label, the field holding the label it has; Enter changes it and
+  leaves EDIT format on, the point reviewed. With no point reviewed it
+  does nothing. No other left key shows but `EDIT`, boxed.
 - `DEL` at L4, momentary: the DEL format, for deleting the reviewed
   waypoint, whether or not one is under review yet; a tap on a waypoint
   reviews it there too. A selection menu titled `DEL` takes the places
