@@ -80,6 +80,11 @@ The right column, top down, on every sub-page but ROUTE:
   changing page or sub-page. The map
   outside it works as usual.
 
+On the SHOW sub-page, the right column also has:
+
+- `INACTIVE ROUTES` at R5, on two lines, maintained: the routes but the
+  current one, on at first, boxed while shown.
+
 The left column, on every map page but the POINT sub-page's DEL format:
 
 - `SHOW` at L1, maintained: the SHOW sub-page, for what the map shows.
@@ -163,7 +168,9 @@ There are twelve routes, `A` to `L`, each waypoints in the order they are
 to be walked; one at a time is current, `A` at first. The current route
 is the one navigation follows and the ROUTE sub-page edits, drawn on the
 map as a straight green line from each point to the next, on every
-sub-page. (Paths, which follow trails and streets, are another thing,
+sub-page. The other routes of two points or more are drawn the same way,
+dimmed below even the current route's partial intensity, while
+`INACTIVE ROUTES` is on. (Paths, which follow trails and streets, are another thing,
 not built.) Deleting a waypoint takes it out of every route too.
 
 Navigation heads to the route's next point, starting at its first, or

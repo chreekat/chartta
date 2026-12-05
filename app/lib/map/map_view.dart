@@ -36,6 +36,7 @@ class MapView extends StatefulWidget {
     required this.orientation,
     required this.waypoints,
     required this.route,
+    required this.inactiveRoutes,
     required this.direct,
     required this.reviewed,
     required this.tap,
@@ -63,6 +64,9 @@ class MapView extends StatefulWidget {
 
   /// The route's waypoints, in order.
   final List<Waypoint> route;
+
+  /// The other routes' waypoints, each in order, drawn dimmed.
+  final List<List<Waypoint>> inactiveRoutes;
 
   /// The waypoint a direct route goes to, if one is set.
   final Waypoint? direct;
@@ -227,6 +231,22 @@ class _MapViewState extends State<MapView> {
             color: const .literal(OwnshipSymbol.blue),
             opacity: const .literal(0.15),
             outlineColor: .literal(OwnshipSymbol.blue.withValues(alpha: 0.6)),
+          ),
+        if (widget.inactiveRoutes.isNotEmpty)
+          PolylineLayer(
+            polylines: [
+              for (final route in widget.inactiveRoutes)
+                Feature(
+                  geometry: LineString.from([
+                    for (final waypoint in route) waypoint.position.geographic,
+                  ]),
+                ),
+            ],
+            // Dimmer than the current route, even at partial intensity.
+            color: .literal(
+              Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+            ),
+            width: const .literal(2.5),
           ),
         if (widget.route.length > 1)
           PolylineLayer(

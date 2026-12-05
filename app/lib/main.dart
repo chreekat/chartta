@@ -361,6 +361,13 @@ class _MapPageState extends State<MapPage> {
                   for (final index in _route)
                     ?waypointNumbered(_waypoints, index),
                 ],
+                inactiveRoutes: [
+                  for (final route in inactiveRoutes(_mode, _routes))
+                    [
+                      for (final index in route)
+                        ?waypointNumbered(_waypoints, index),
+                    ],
+                ],
                 direct: waypointNumbered(_waypoints, _navigation.direct),
                 reviewed: reviewed(_mode),
                 tap: mapTap(_mode),
