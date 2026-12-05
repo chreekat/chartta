@@ -672,7 +672,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
         ),
         switch (subPage) {
           RouteSubPage() => (
-            label: 'RT MENU',
+            label: 'ROUTE\nMENU',
             opens: Opens.subPage,
             display: KeyDisplay.plain,
             action: Action.toggleRouteMenu,
@@ -717,7 +717,7 @@ SoftKeyLayout softKeys(Mode mode) => switch (mode) {
         action: Action.toggleRoute,
       ),
       (
-        label: 'RT MENU',
+        label: 'ROUTE\nMENU',
         opens: Opens.subPage,
         display: KeyDisplay.boxed,
         action: Action.toggleRouteMenu,
