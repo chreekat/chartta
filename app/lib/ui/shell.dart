@@ -260,12 +260,13 @@ class Shell extends StatelessWidget {
   /// Where the [edge] row's [slot] puts its label on [page]: centered on
   /// its button's line, but in the bottom row the middle two beside
   /// theirs, on the outer side, clear of the command heading between them:
-  /// the TSD's exception. B3 keeps it on every page so ROUTE never moves; B2
-  /// holds a key only on RTM, whose page indicator wants it centered.
+  /// the TSD's exception. B3 keeps it on every page so ROUTE never moves;
+  /// B2 only on the map pages, RTM's page indicator wanting its arrow
+  /// centered. B4 starts at its line too, clear of ROUTE.
   static LabelAnchor _rowLabelAnchor(Mode page, _RowEdge edge, int slot) =>
       switch ((page, edge, slot)) {
         (MapMode(), _RowEdge.bottom, 1) => LabelAnchor.endsAtCenter,
-        (_, _RowEdge.bottom, 2) => LabelAnchor.startsAtCenter,
+        (_, _RowEdge.bottom, 2 || 3) => LabelAnchor.startsAtCenter,
         _ => LabelAnchor.aligned,
       };
 

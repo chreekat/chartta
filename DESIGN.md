@@ -47,8 +47,9 @@ centered on its line, and a label sits on its line at its edge, running
 past its slot if it must: overlap is fine where nothing on the page
 competes. The bottom row's second and third labels sit beside their
 lines on the outer side, the text's edge on the line, clear of the command heading centered between
-them on the map page, as on the TSD, and stay there on every page, so
-no key moves; the heading takes the taps that land on it. The top row's
+them on the map page, as on the TSD; the third stays there on every
+page, so ROUTE never moves. The fourth starts at its line too, its box
+clear of the third's. The heading takes the taps that land on it. The top row's
 texts sit at one height, a key without a page arrow keeping the arrow's
 room empty, as on the TSD. A key is at least 56 dp tall, and its whole
 cell takes the touch; a side key's cell widens to its label, so all of
@@ -122,7 +123,7 @@ The bottom row selects a sub-page, as the TSD's does:
   map, opening with the waypoint navigation heads to under review, or
   else the lowest-numbered waypoint.
 - `ROUTE` at B3, maintained: the ROUTE sub-page, for the route.
-- `ROUTE MENU` at B4, on the ROUTE sub-page only: the route menu.
+- `RT MENU` at B4, on the ROUTE sub-page only: the route menu.
 
 The POINT sub-page's left column:
 
@@ -235,11 +236,11 @@ on a waypoint reviews it, as on the POINT sub-page.
 
 ## Route menu (RTM)
 
-`ROUTE MENU` opens the route menu, a page of its own: the map gives way to the
-display's background, and comes back as it was. Pressing `ROUTE MENU` again
+`RT MENU` opens the route menu, a page of its own: the map gives way to the
+display's background, and comes back as it was. Pressing `RT MENU` again
 returns to the ROUTE sub-page; pressing `ROUTE` closes both, back to the main
 page. The bottom row keeps `ROUTE` at B3,
-boxed at partial intensity, and `ROUTE MENU` boxed at B4; no other key of the
+boxed at partial intensity, and `RT MENU` boxed at B4; no other key of the
 map shows.
 
 The top row's keys, T1 to T4, are four routes' names at a time; the
