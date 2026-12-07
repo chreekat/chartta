@@ -137,14 +137,14 @@ The bottom row selects a sub-page, as the TSD's does:
 
 The POINT sub-page's left column:
 
-- `POINT>` at L1, a data entry key, the reviewed point's ident under
+- `POINT>` at L1, a data entry key, the reviewed point's index under
   its name, as on the TSD: the prompt `POINT:` for a point to
   review, with the keyboard up, the key boxed while it is open. Enter
-  reviews the waypoint the text names, by ident in any case (`W03`,
+  reviews the waypoint the text names, by index in any case (`W03`,
   `w3`) or by number alone (`3`), and closes the prompt; text naming no
   waypoint changes nothing.
 - `ADD` at L2, maintained: the ADD format, for adding a waypoint. Its status
-  window shows the ident the next waypoint gets: `W` and the lowest
+  window shows the index the next waypoint gets: `W` and the lowest
   number no waypoint holds, `W01` first. A tap on the map drops the
   waypoint there, and the status window turns into the prompt
   `W01 TYPE:` for its type, the types listed above it, each a line a
@@ -178,7 +178,7 @@ it in the TSD's review layout, three lines in fixed columns:
                             347°M   9.0 KM
     N68 10.39 E024 5.53
 
-ident, type, where the TSD has its identifier, and label; magnetic bearing (marked `M`) and distance from
+index, type, where the TSD has its identifier, and label; magnetic bearing (marked `M`) and distance from
 the phone's position, blank until a fix arrives; latitude and longitude
 in degrees and
 minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
@@ -218,7 +218,7 @@ status window sits just inside B1's slot, above the present position
 window's place, its lower edge tucked
 behind it, and stays there whether POSITION is on or off, as on the TSD; in a
 rounded box like the review window's:
-the ident of the point navigation heads to, then its distance from the
+the index of the point navigation heads to, then its distance from the
 phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
 The distance shows once the phone's position is known; the TSD's ETE is
 left out. Without a point to head to, the window does not show.
@@ -226,7 +226,7 @@ left out. Without a point to head to, the window does not show.
 The ROUTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the
 right edge, listing the
-route's points by ident from the bottom up, the first at R5, then `END`.
+route's points by index from the bottom up, the first at R5, then `END`.
 The reviewed point is boxed, and the point navigation heads to
 underlined. `END` is disabled but in ADD format with a point under
 review: a bar as tall as its
@@ -244,7 +244,7 @@ The ROUTE sub-page's left column:
   the review. ADD format lasts until ADD is pressed again or another
   format is entered.
 - `DRAW` at L3, maintained: the DRAW format, for drawing the route out
-  point by point. Its status window shows the ident the next waypoint
+  point by point. Its status window shows the index the next waypoint
   gets, as in the POINT sub-page's ADD format. A tap on a waypoint puts
   it on the route's end, unless it is already the last point; a tap clear of every waypoint drops a new one
   there, without a label, and puts that on the end. The route window
@@ -280,7 +280,7 @@ map shows.
 The top row's keys, T1 to T4, are four routes' names at a time; the
 current route has `CURRENT` under its name in smaller text, and its name
 is boxed unless DELETE has chosen another. Below each name, in a tall
-rounded box in that slot's column, are the idents of the route's first
+rounded box in that slot's column, are the indexes of the route's first
 six points in order; a tap on the box does what a press on the name
 does. A swipe across the routes scrolls them a slot per
 slot's width swiped, left toward `L`, no further than the ends.
@@ -362,7 +362,7 @@ use the phone's own compass or heading, which are not trusted.
   ownpos's width; the other types are line pictograms on black, twice
   that size: a flag for `START`, a cup for `BREAK`, a tent for
   `NIGHT STOP`. Each sits at its position with its label beside
-  it, or its ident when it has none, each on the background color like
+  it, or its index when it has none, each on the background color like
   the soft keys.
 - The phone's position, ownpos, is a bold ring around black with a dot
   at its exact center, and small antlers on top, in the TSD's ownship

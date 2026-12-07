@@ -36,12 +36,12 @@ final class Waypoint {
   final String? label;
   final PointType type;
 
-  /// The short name the map labels it with: `W` and the index, at least two
-  /// digits.
-  String get ident => identOf(index);
+  /// Its index as the display writes it: `W` and [index], at least two
+  /// digits, as the TSD's point index.
+  String get indexText => indexTextOf(index);
 
   /// What the map labels it with.
-  String get mapText => label ?? ident;
+  String get mapText => label ?? indexText;
 
   @override
   bool operator ==(Object other) =>
@@ -55,11 +55,11 @@ final class Waypoint {
   int get hashCode => Object.hash(index, position, label, type);
 
   @override
-  String toString() => 'Waypoint($ident, ${type.name}, $position, $label)';
+  String toString() => 'Waypoint($indexText, ${type.name}, $position, $label)';
 }
 
-/// The ident of the waypoint numbered [index].
-String identOf(int index) => 'W${'$index'.padLeft(2, '0')}';
+/// The index of the waypoint numbered [index] as the display writes it.
+String indexTextOf(int index) => 'W${'$index'.padLeft(2, '0')}';
 
 /// The lowest index no waypoint in [waypoints] holds.
 int nextIndex(Iterable<Waypoint> waypoints) {
@@ -71,10 +71,10 @@ int nextIndex(Iterable<Waypoint> waypoints) {
   return index;
 }
 
-/// The most characters an ident typed in holds.
-const identLimit = 4;
+/// The most characters an index typed in holds.
+const indexLimit = 4;
 
-/// The index of the waypoint in [waypoints] that [text] names: its ident,
+/// The index of the waypoint in [waypoints] that [text] names: its index,
 /// in any case, or just its number; null when it names none.
 int? indexNamed(List<Waypoint> waypoints, String text) {
   final match = RegExp(r'^W?(\d+)$').firstMatch(text.trim().toUpperCase());
@@ -82,8 +82,9 @@ int? indexNamed(List<Waypoint> waypoints, String text) {
   return waypointNumbered(waypoints, index)?.index;
 }
 
-/// The ident the next waypoint added to [waypoints] gets.
-String nextIdent(Iterable<Waypoint> waypoints) => identOf(nextIndex(waypoints));
+/// The index the next waypoint added to [waypoints] gets.
+String nextIndexText(Iterable<Waypoint> waypoints) =>
+    indexTextOf(nextIndex(waypoints));
 
 /// [waypoints] with a new waypoint at [position].
 List<Waypoint> addWaypoint(List<Waypoint> waypoints, Place position) => [

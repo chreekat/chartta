@@ -102,7 +102,7 @@ class Shell extends StatelessWidget {
   final List<String>? presentPosition;
 
   /// The waypoint status window's point and distance, while it shows.
-  final ({String ident, double? distance})? waypointStatus;
+  final ({String indexText, double? distance})? waypointStatus;
 
   /// Whether the present position is current; the window fades once not.
   final Freshness presentPositionFreshness;
@@ -614,11 +614,14 @@ class Shell extends StatelessWidget {
             // Each window at a place of its own, whatever else shows.
             // Just inside B1's slot, as on the TSD, at the present position
             // window's top, its lower edge tucked behind that window's place.
-            if (waypointStatus case (:final ident, :final distance))
+            if (waypointStatus case (:final indexText, :final distance))
               Positioned(
                 left: rowInset(constraints.maxWidth),
                 bottom: _positionWindowTop - _waypointTuck,
-                child: _WaypointStatus(ident: ident, distance: distance),
+                child: _WaypointStatus(
+                  indexText: indexText,
+                  distance: distance,
+                ),
               ),
             if (presentPosition case final lines?)
               Positioned(
@@ -764,12 +767,12 @@ class _PositionWindow extends StatelessWidget {
   }
 }
 
-/// The waypoint status window, as the TSD's: the point [ident] and its
+/// The waypoint status window, as the TSD's: the point's [indexText] and its
 /// [distance] in kilometers, the number larger than the rest.
 class _WaypointStatus extends StatelessWidget {
-  const _WaypointStatus({required this.ident, required this.distance});
+  const _WaypointStatus({required this.indexText, required this.distance});
 
-  final String ident;
+  final String indexText;
   final double? distance;
 
   @override
@@ -783,7 +786,7 @@ class _WaypointStatus extends StatelessWidget {
         TextSpan(
           style: style,
           children: [
-            TextSpan(text: ident),
+            TextSpan(text: indexText),
             // Fixed columns, blank until known, so the window keeps its
             // size.
             TextSpan(

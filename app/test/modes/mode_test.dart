@@ -144,11 +144,11 @@ void main() {
           waypoints,
           date: DateTime(2026),
         ),
-        const TextPrompt(prompt: 'POINT:', limit: identLimit),
+        const TextPrompt(prompt: 'POINT:', limit: indexLimit),
       );
     });
 
-    test('entering a point\'s ident, or its number, reviews it; anything '
+    test('entering a point\'s index, or its number, reviews it; anything '
         'else just closes the prompt', () {
       for (final text in ['W03', 'w3', ' 3 ', '03']) {
         expect(enterText(asking, waypoints, text), (
@@ -265,7 +265,7 @@ void main() {
       ));
     });
 
-    test('shows the ident the next waypoint will get', () {
+    test('shows the index the next waypoint will get', () {
       const here = Place(lon: 24.1, lat: 68.0);
       const one = [Waypoint(index: 1, position: here)];
       expect(
@@ -468,7 +468,7 @@ void main() {
       expect(step(review(rte, 2), Action.toggleRouteDraw).$1, draw);
     });
 
-    test('in DRAW format, the status window shows the next ident', () {
+    test('in DRAW format, the status window shows the next index', () {
       expect(status(draw, waypoints, date: date), const StatusLine('W07'));
     });
 
@@ -937,7 +937,7 @@ void main() {
         one,
         here,
       );
-      expect(waypoints.map((w) => w.ident), ['W01', 'W02']);
+      expect(waypoints.map((w) => w.indexText), ['W01', 'W02']);
       expect(mode, const MapMode(subPage: PointAdd(naming: 2)));
       expect(
         status(mode, waypoints, date: date),
@@ -1167,11 +1167,11 @@ void waypointStatusTests() {
     test('shows the point navigation heads to and its distance', () {
       expect(
         waypointStatus(main, const Navigation(leg: 1), [1, 2], waypoints, here),
-        (ident: 'W02', distance: distanceKm(here, waypoints[1].position)),
+        (indexText: 'W02', distance: distanceKm(here, waypoints[1].position)),
       );
       expect(
         waypointStatus(main, const Navigation(direct: 1), [2], waypoints, null),
-        (ident: 'W01', distance: null),
+        (indexText: 'W01', distance: null),
       );
     });
 
@@ -1536,11 +1536,11 @@ void showTests() {
         final waypoints = [
           Waypoint(index: 1, position: const Place(lon: 24, lat: 68)),
         ];
-        ({String ident, double? distance})? statusIn(MapMode mode) =>
+        ({String indexText, double? distance})? statusIn(MapMode mode) =>
             waypointStatus(mode, const Navigation(), [1], waypoints, null);
         expect(statusIn(show), isNull);
         expect(statusIn(show.copyWith(waypointData: WaypointData.shown)), (
-          ident: 'W01',
+          indexText: 'W01',
           distance: null,
         ));
       },

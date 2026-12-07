@@ -556,7 +556,7 @@ SoftKeyLayout softKeys(
             PointSubPage(:final prompt, :final reviewing) => (
               // The reviewed point under the key's name, as on the TSD.
               label: switch (reviewing) {
-                final index? => 'POINT>\n${identOf(index)}',
+                final index? => 'POINT>\n${indexTextOf(index)}',
                 null => 'POINT>',
               },
               opens: Opens.nothing,
@@ -1269,7 +1269,7 @@ Status? status(
   required DateTime date,
 }) {
   if (mode case MapMode(subPage: PointSubPage(prompt: PointPrompt.point))) {
-    return const TextPrompt(prompt: 'POINT:', limit: identLimit);
+    return const TextPrompt(prompt: 'POINT:', limit: indexLimit);
   }
   if (mode case MapMode(
     subPage: PointEdit(reviewing: final index?, field: final field?),
@@ -1295,7 +1295,7 @@ Status? status(
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
       subPage: RouteSubPage(format: RouteFormat.draw),
-    ) => StatusLine(nextIdent(waypoints)),
+    ) => StatusLine(nextIndexText(waypoints)),
     _ => null,
   };
 }
@@ -1303,11 +1303,11 @@ Status? status(
 /// The prompt for [waypoint]'s [field], holding what it has now.
 Status _pointPrompt(Waypoint waypoint, PointField field) => switch (field) {
   PointField.type => ChoicePrompt(
-    prompt: '${waypoint.ident} TYPE:',
+    prompt: '${waypoint.indexText} TYPE:',
     choices: [for (final type in PointType.values) type.text],
   ),
   PointField.label => TextPrompt(
-    prompt: '${waypoint.ident} LABEL:',
+    prompt: '${waypoint.indexText} LABEL:',
     limit: labelLimit,
     initial: waypoint.label ?? '',
   ),
@@ -1333,7 +1333,7 @@ int? pointToReview(
 /// sub-page, while WAYPOINT DATA is on, the point [navigation] heads to
 /// along [route], and its distance in
 /// kilometers from [here] if known; null without a destination.
-({String ident, double? distance})? waypointStatus(
+({String indexText, double? distance})? waypointStatus(
   Mode mode,
   Navigation navigation,
   List<int> route,
@@ -1351,7 +1351,7 @@ int? pointToReview(
     final target?,
   ) =>
     (
-      ident: target.ident,
+      indexText: target.indexText,
       distance: here == null ? null : distanceKm(here, target.position),
     ),
   _ => null,
@@ -1635,7 +1635,7 @@ typedef RouteRow = ({
       for (var slot = _windowSlots - 1; slot >= 0; slot--)
         switch (_scrollOf(page, route) + slot) {
           final position when position < route.length => (
-            label: identOf(route[position]),
+            label: indexTextOf(route[position]),
             display: route[position] == page.reviewing
                 ? KeyDisplay.boxed
                 : KeyDisplay.plain,
@@ -1797,7 +1797,7 @@ const _menuPoints = 6;
 
 /// A route as the route menu lists it: its place in [routeNames], its
 /// name, boxed while chosen, whether it is current, and its first points'
-/// idents.
+/// indexes.
 typedef RouteColumn = ({
   int index,
   String name,
@@ -1820,7 +1820,7 @@ List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
             : KeyDisplay.plain,
         current: i == routes.current,
         points: [
-          for (final p in routes.sequences[i].take(_menuPoints)) identOf(p),
+          for (final p in routes.sequences[i].take(_menuPoints)) indexTextOf(p),
         ],
       ),
   ],
