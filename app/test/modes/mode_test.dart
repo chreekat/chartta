@@ -902,7 +902,14 @@ void main() {
         status(typing, one, date: date),
         const ChoicePrompt(
           prompt: 'W01 TYPE:',
-          choices: ['WAYPOINT', 'START', 'BREAK', 'NIGHT STOP'],
+          choices: [
+            'WAYPOINT',
+            'PARKING',
+            'START',
+            'BREAK',
+            'NIGHT STOP',
+            'END',
+          ],
         ),
       );
       final (labeling, retyped) = choose(typing, one, PointType.rest.index);
@@ -944,7 +951,14 @@ void main() {
         status(mode, waypoints, date: date),
         const ChoicePrompt(
           prompt: 'W02 TYPE:',
-          choices: ['WAYPOINT', 'START', 'BREAK', 'NIGHT STOP'],
+          choices: [
+            'WAYPOINT',
+            'PARKING',
+            'START',
+            'BREAK',
+            'NIGHT STOP',
+            'END',
+          ],
         ),
       );
     });
@@ -1581,7 +1595,10 @@ void pointMenuTests() {
     final date = DateTime.utc(2026);
     List<Waypoint> numbered(int count) => [
       for (var i = 1; i <= count; i++)
-        Waypoint(index: i, position: Place(lon: 24, lat: 68 + i / 100)),
+        Waypoint(
+          index: i,
+          position: Place(lon: 24, lat: 68 + i / 100),
+        ),
     ];
 
     test('PT MENU at B4 on the POINT sub-page opens it, a page of its own', () {
@@ -1681,9 +1698,12 @@ void pointMenuTests() {
       expect(rows[0]?.display, KeyDisplay.boxed);
       final two = togglePointInfo(one, 2);
       expect(
-        pointMenu(two, waypoints, here: null, date: date)!
-            .take(2)
-            .map((r) => r?.display),
+        pointMenu(
+          two,
+          waypoints,
+          here: null,
+          date: date,
+        )!.take(2).map((r) => r?.display),
         [KeyDisplay.plain, KeyDisplay.boxed],
       );
       expect(togglePointInfo(one, 1), ptm);

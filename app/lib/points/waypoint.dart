@@ -4,13 +4,17 @@ import '../geo/geo.dart';
 /// out, and a flat set.
 enum PointType {
   waypoint('WAYPOINT', 'WP'),
+
+  /// Where the car is left.
+  parking('PARKING', 'PK'),
   start('START', 'ST'),
 
   /// A lunch, a break, a short stop.
   rest('BREAK', 'BR'),
 
   /// Where a night is spent.
-  night('NIGHT STOP', 'NS');
+  night('NIGHT STOP', 'NS'),
+  end('END', 'EN');
 
   const PointType(this.text, this.code);
 

@@ -15,7 +15,11 @@ abstract final class WaypointMark {
   /// needs twice the ring's to read.
   static double symbolSizeOf(PointType type) => switch (type) {
     PointType.waypoint => symbolSize,
-    PointType.start || PointType.rest || PointType.night => 2 * symbolSize,
+    PointType.parking ||
+    PointType.start ||
+    PointType.rest ||
+    PointType.night ||
+    PointType.end => 2 * symbolSize,
   };
 
   /// The box the label is laid out in, its left edge at the waypoint.
@@ -24,7 +28,8 @@ abstract final class WaypointMark {
 
 /// A waypoint's symbol for its [type]: a plain waypoint's bold ink ring
 /// around the background color, or a pictogram in ink on a backdrop of
-/// the background color: START a flag, BREAK a cup, NIGHT STOP a tent.
+/// the background color: PARKING a car, START an arrow out of a ring,
+/// BREAK a cup, NIGHT STOP a tent, END an arrow into a ring.
 class WaypointSymbol extends StatelessWidget {
   const WaypointSymbol({this.type = PointType.waypoint, super.key});
 
@@ -41,7 +46,11 @@ class WaypointSymbol extends StatelessWidget {
           border: Border.all(color: scheme.onSurface, width: 3.25),
         ),
       ),
-      PointType.start || PointType.rest || PointType.night => DecoratedBox(
+      PointType.parking ||
+      PointType.start ||
+      PointType.rest ||
+      PointType.night ||
+      PointType.end => DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: BorderRadius.circular(3),
@@ -71,22 +80,32 @@ class _PictogramPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()..color = ink;
     switch (type) {
-      case PointType.start:
-        // A pole, its flag flying right from the top.
+      case PointType.parking:
+        // A car from the side: its body, cabin, and wheels.
         canvas
-          ..drawLine(
-            Offset(w * 0.3, h * 0.12),
-            Offset(w * 0.3, h * 0.9),
-            stroke,
-          )
           ..drawPath(
             Path()
-              ..moveTo(w * 0.3, h * 0.12)
-              ..lineTo(w * 0.82, h * 0.3)
-              ..lineTo(w * 0.3, h * 0.5)
+              ..moveTo(w * 0.08, h * 0.7)
+              ..lineTo(w * 0.08, h * 0.5)
+              ..lineTo(w * 0.25, h * 0.47)
+              ..lineTo(w * 0.36, h * 0.28)
+              ..lineTo(w * 0.68, h * 0.28)
+              ..lineTo(w * 0.8, h * 0.47)
+              ..lineTo(w * 0.92, h * 0.52)
+              ..lineTo(w * 0.92, h * 0.7)
               ..close(),
-            fill,
-          );
+            stroke,
+          )
+          ..drawCircle(Offset(w * 0.28, h * 0.74), w * 0.1, fill)
+          ..drawCircle(Offset(w * 0.72, h * 0.74), w * 0.1, fill);
+      case PointType.start:
+        // An arrow leaving a ring.
+        canvas.drawCircle(Offset(w * 0.24, h / 2), w * 0.17, stroke);
+        _arrow(canvas, from: w * 0.45, to: w * 0.95, h: h, ink: ink);
+      case PointType.end:
+        // An arrow entering a ring.
+        canvas.drawCircle(Offset(w * 0.76, h / 2), w * 0.17, stroke);
+        _arrow(canvas, from: w * 0.05, to: w * 0.55, h: h, ink: ink);
       case PointType.rest:
         // A cup with a handle on its right.
         canvas
@@ -128,6 +147,35 @@ class _PictogramPainter extends CustomPainter {
       case PointType.waypoint:
         break;
     }
+  }
+
+  /// The paging arrow's hollow shape, pointing right from [from] to [to]
+  /// across the middle of [h].
+  static void _arrow(
+    Canvas canvas, {
+    required double from,
+    required double to,
+    required double h,
+    required Color ink,
+  }) {
+    final (top, bottom) = (h * 0.25, h * 0.75);
+    final neck = to - (bottom - top) * 0.75;
+    canvas.drawPath(
+      Path()
+        ..moveTo(from, h * 0.4)
+        ..lineTo(neck, h * 0.4)
+        ..lineTo(neck, top)
+        ..lineTo(to, h / 2)
+        ..lineTo(neck, bottom)
+        ..lineTo(neck, h * 0.6)
+        ..lineTo(from, h * 0.6)
+        ..close(),
+      Paint()
+        ..color = ink
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.miter,
+    );
   }
 
   @override

@@ -149,8 +149,8 @@ The POINT sub-page's left column:
   number no waypoint holds, `W01` first. A tap on the map drops the
   waypoint there, and the status window turns into the prompt
   `W01 TYPE:` for its type, the types listed above it, each a line a
-  tap picks: `WAYPOINT`, `START`, `BREAK` (a lunch, a break, a short
-  stop) and `NIGHT STOP`. A pick turns it into the prompt `W01 LABEL:`
+  tap picks: `WAYPOINT`, `PARKING` (where the car is left), `START`,
+  `BREAK` (a lunch, a break, a short stop), `NIGHT STOP` and `END`. A pick turns it into the prompt `W01 LABEL:`
   for its label, with the keyboard up: up to 8 characters, uppercase.
   Enter adds the waypoint and leaves ADD format; entered blank, the
   waypoint has no label. Leaving ADD format at either prompt keeps the
@@ -318,7 +318,7 @@ key's line, L1 to L6, a line each in fixed columns:
 
     W01 BR LUNCHBOX N68 10.39 E024 5.53
 
-index, type as a two-letter code (`WP`, `ST`, `BR`, `NS`), label, and
+index, type as a two-letter code (`WP`, `PK`, `ST`, `BR`, `NS`, `EN`), label, and
 latitude and longitude. At the right edge of each row is its expand key,
 the TSD's short hollow arrow pointing left: a press expands the row into
 the point review's three lines, in its rounded box, centered on the row's
@@ -389,8 +389,9 @@ use the phone's own compass or heading, which are not trusted.
   is, and the map shows between backdrop and box.
 - A plain waypoint is a small, bold green ring around black, about half
   ownpos's width; the other types are line pictograms on black, twice
-  that size: a flag for `START`, a cup for `BREAK`, a tent for
-  `NIGHT STOP`. Each sits at its position with its label beside
+  that size: a car for `PARKING`, a short hollow arrow out of a ring for
+  `START`, a cup for `BREAK`, a tent for `NIGHT STOP`, and the arrow into
+  a ring for `END`. Each sits at its position with its label beside
   it, or its index when it has none, each on the background color like
   the soft keys.
 - The phone's position, ownpos, is a bold ring around black with a dot

@@ -61,11 +61,13 @@ void main() {
     expect(two.map((w) => w.type), [PointType.waypoint, PointType.waypoint]);
     final typed = retypeWaypoint(two, 2, PointType.start);
     expect(typed.map((w) => w.type), [PointType.waypoint, PointType.start]);
-    expect(PointType.values.map((t) => t.text), [
-      'WAYPOINT',
-      'START',
-      'BREAK',
-      'NIGHT STOP',
+    expect(PointType.values.map((t) => (t.text, t.code)), [
+      ('WAYPOINT', 'WP'),
+      ('PARKING', 'PK'),
+      ('START', 'ST'),
+      ('BREAK', 'BR'),
+      ('NIGHT STOP', 'NS'),
+      ('END', 'EN'),
     ]);
   });
 }
