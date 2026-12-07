@@ -27,7 +27,7 @@ const _initialCamera = CameraUpdate.position(
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. While [drag] selects, a one-finger drag
 /// draws a box instead of moving the map, and sends the waypoints in it to
-/// [onBox]. The waypoints at the indexes [highlighted] have their labels
+/// [onBox] as they change. The waypoints at the indexes [highlighted] have their labels
 /// in inverse video. The map's white is drawn at [brightness].
 class MapView extends StatefulWidget {
   const MapView({
@@ -139,22 +139,30 @@ class _MapViewState extends State<MapView> {
     });
   }
 
-  /// A lifted finger ends the box, selecting the waypoints in it, unless
-  /// it barely moved: a tap selects nothing.
+  /// A lifted finger ends the box.
   void _up(PointerEvent event) {
     _fingers(() => _pointers.remove(event.pointer));
-    final (map, box) = (_controller, _box);
-    if (box == null) return;
-    setState(() => _box = null);
-    if (map == null || (box.$2 - box.$1).distance < kTouchSlop) return;
-    final rect = Rect.fromPoints(box.$1, box.$2);
+    if (_box != null) setState(() => _box = null);
+  }
+
+  /// The box stretched to [end], selecting the waypoints in it as it goes,
+  /// once it is more than a tap.
+  void _stretch(Offset start, Offset end) {
+    setState(() => _box = (start, end));
+    final map = _controller;
+    if (map == null || (end - start).distance < kTouchSlop) return;
+    final rect = Rect.fromPoints(start, end);
     final screen = map.toScreenLocations([
       for (final waypoint in widget.waypoints) waypoint.position.geographic,
     ]);
-    widget.onBox({
+    final boxed = {
       for (final (i, waypoint) in widget.waypoints.indexed)
         if (rect.contains(screen[i])) waypoint.index,
-    });
+    };
+    if (boxed.length != widget.highlighted.length ||
+        !boxed.containsAll(widget.highlighted)) {
+      widget.onBox(boxed);
+    }
   }
 
   /// While the map follows the position, moves it about its center only,
@@ -166,7 +174,7 @@ class _MapViewState extends State<MapView> {
     final before = Map.of(_pointers);
     _pointers[event.pointer] = event.localPosition;
     if (_box case (final start, _)) {
-      setState(() => _box = (start, event.localPosition));
+      _stretch(start, event.localPosition);
       return;
     }
     final map = _controller;

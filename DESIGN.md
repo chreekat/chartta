@@ -172,8 +172,8 @@ The POINT sub-page's left column:
   `NO` leaves DEL format, the review kept. The only other left key is
   `MULTIPLE` at L5, maintained, which the TSD lacks: while it is on, a
   one-finger drag on the map draws a box from where it starts to where it
-  ends instead of moving the map, and on release selects the waypoints
-  inside, their labels inverse, in place of those selected before. A
+  ends instead of moving the map, selecting the waypoints inside as it
+  goes, their labels inverse, in place of those selected before. A
   pinch still zooms; a tap does nothing. `YES` then deletes every
   selected waypoint, doing nothing while none is. Turning `MULTIPLE` on
   ends the review; turning it off drops the selection.
