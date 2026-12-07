@@ -612,6 +612,14 @@ class Shell extends StatelessWidget {
               ),
             ),
             // Each window at a place of its own, whatever else shows.
+            // Just inside B1's slot, as on the TSD, at the present position
+            // window's top, its lower edge tucked behind that window's place.
+            if (waypointStatus case (:final ident, :final distance))
+              Positioned(
+                left: rowInset(constraints.maxWidth),
+                bottom: _positionWindowTop - _waypointTuck,
+                child: _WaypointStatus(ident: ident, distance: distance),
+              ),
             if (presentPosition case final lines?)
               Positioned(
                 left: SoftKey.edgeMargin,
@@ -621,14 +629,6 @@ class Shell extends StatelessWidget {
                   lines: lines,
                   freshness: presentPositionFreshness,
                 ),
-              ),
-            // Just inside B1's slot, as on the TSD, at the present position
-            // window's top, its lower edge tucked behind that window's place.
-            if (waypointStatus case (:final ident, :final distance))
-              Positioned(
-                left: rowInset(constraints.maxWidth),
-                bottom: _positionWindowTop - _waypointTuck,
-                child: _WaypointStatus(ident: ident, distance: distance),
               ),
             // Above the present position window's place, or the keyboard
             // while one is up.
