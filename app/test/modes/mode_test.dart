@@ -1130,6 +1130,28 @@ void presentPositionTests() {
         'LAST 2 H',
       );
     });
+
+    test('the present position window shows on neither the POINT nor the '
+        'ROUTE sub-page', () {
+      List<String>? lines(SubPage subPage) => presentPositionLines(
+        shown.copyWith(subPage: subPage),
+        const Place(lat: 68, lon: 24),
+        accuracyM: null,
+        freshness: Freshness.live,
+        lastFix: null,
+        now: DateTime.utc(2026, 12, 7),
+      );
+      for (final subPage in [
+        const PointSubPage(),
+        const PointAdd(),
+        const PointEdit(reviewing: 1),
+        const PointDelete(),
+        const RouteSubPage(),
+      ]) {
+        expect(lines(subPage), isNull, reason: '$subPage');
+      }
+      expect(lines(const ShowSubPage()), isNotNull);
+    });
   });
 }
 

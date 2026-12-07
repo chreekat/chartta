@@ -1357,15 +1357,26 @@ int? pointToReview(
   _ => null,
 };
 
+/// Whether [mode] shows the present position: POSITION on, on the main page
+/// or the SHOW sub-page.
+PresentPosition presentPositionIn(Mode mode) => switch (mode) {
+  MapMode(
+    subPage: NoSubPage() || ShowSubPage(),
+    presentPosition: PresentPosition.shown,
+  ) =>
+    PresentPosition.shown,
+  _ => PresentPosition.hidden,
+};
+
 /// The present position window's width, in characters.
 const int _presentPositionWidth = 31;
 
 /// The present position window's two lines for the phone at [here], laid
-/// out in the TSD's columns, while [mode] has POSITION on; null otherwise or
-/// without a fix. While the position is [Freshness.live], it gives the
-/// fix's accuracy, [accuracyM], the radius in meters it is likely within;
-/// once stale, how long ago at [now] the [lastFix] was. Columns for data
-/// not kept yet stay blank.
+/// out in the TSD's columns, while [mode] shows the present position; null
+/// otherwise or without a fix. While the position is [Freshness.live], it
+/// gives the fix's accuracy, [accuracyM], the radius in meters it is likely
+/// within; once stale, how long ago at [now] the [lastFix] was. Columns for
+/// data not kept yet stay blank.
 List<String>? presentPositionLines(
   Mode mode,
   Place? here, {
@@ -1373,8 +1384,8 @@ List<String>? presentPositionLines(
   required Freshness freshness,
   required DateTime? lastFix,
   required DateTime now,
-}) => switch ((mode, here)) {
-  (MapMode(presentPosition: PresentPosition.shown), final here?) => [
+}) => switch ((presentPositionIn(mode), here)) {
+  (PresentPosition.shown, final here?) => [
     // Datum and MGRS; the fix's accuracy, or its age.
     switch ((freshness, accuracyM, lastFix)) {
       (Freshness.live, final meters?, _) => _accuracyText(meters),

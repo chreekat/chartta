@@ -102,7 +102,8 @@ The left column:
   how old the last fix is instead (`LAST 4 MIN`), the window faded like
   ownpos. While POSITION is on and the position current, a faint blue disc of
   that radius surrounds ownpos on the map. The window shows once the
-  phone's position is known.
+  phone's position is known. Window and disc show on the main page and
+  the SHOW sub-page, not on POINT's or ROUTE's.
 
 The top row is empty on the map pages.
 

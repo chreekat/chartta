@@ -355,11 +355,11 @@ class _MapPageState extends State<MapPage> {
                 brightness: _brightness,
                 here: _tracking.here,
                 hereFreshness: freshness(_tracking),
-                accuracyM: switch ((_mode, freshness(_tracking))) {
-                  (
-                    MapMode(presentPosition: PresentPosition.shown),
-                    Freshness.live,
-                  ) =>
+                accuracyM: switch ((
+                  presentPositionIn(_mode),
+                  freshness(_tracking),
+                )) {
+                  (PresentPosition.shown, Freshness.live) =>
                     _tracking.accuracyM,
                   _ => null,
                 },
