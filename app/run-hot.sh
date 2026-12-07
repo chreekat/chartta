@@ -12,6 +12,8 @@ cd "$(dirname "$0")"
 app_id=net.chreekat.chartta
 pid_file=$(mktemp -u)
 stamp=$(mktemp)
+# Exists once flutter is ready; see attach_watchdog.
+ready=$(mktemp -u)
 # Where the debug build notes its VM service address; see lib/dev/service_note.dart.
 service_note=/sdcard/Android/data/$app_id/files/vm-service
 # The app process flutter last loaded code into; see its use in the loop below.
@@ -20,7 +22,7 @@ loaded_pid_file=.dart_tool/run-hot-loaded-pid
 watchexec --quiet --postpone --watch lib --exts dart -- \
   "kill -USR1 \"\$(cat '$pid_file' 2>/dev/null)\" 2>/dev/null || true" &
 watcher=$!
-trap 'kill "$watcher" 2>/dev/null; rm -f "$stamp"' EXIT
+trap 'kill "$watcher" 2>/dev/null; rm -f "$stamp" "$ready"' EXIT
 
 # Waits for the phone, reconnecting over wireless debugging or Tailscale, and
 # makes it the device adb and flutter talk to.
@@ -43,6 +45,7 @@ forward() {
     printf '%s\n' "$line"
     case $line in
       *'Flutter run key commands'*)
+        touch "$ready"
         find lib -name '*.dart' -newer "$stamp" -exec touch {} +
         adb shell "pidof $app_id" | tr -d '\r' >"$loaded_pid_file" || true
         ;;
@@ -50,9 +53,24 @@ forward() {
   done
 }
 
+# Gives flutter attach a minute to reach the app, as flutter itself retries
+# forever; else drops the adb link it went by, so the next round picks
+# another, and kills flutter with SIGKILL, which leaves the app running.
+attach_watchdog() {
+  local flutter
+  sleep 60
+  [ -e "$ready" ] && return
+  flutter=$(pgrep -f -- "--pid-file $pid_file") || return
+  echo "run-hot: no answer from the app over $ANDROID_SERIAL; dropping that link"
+  adb disconnect "$ANDROID_SERIAL" >/dev/null 2>&1 || true
+  for p in $flutter; do pkill -9 -P "$p" || true; done
+  kill -9 $flutter 2>/dev/null || true
+}
+
 while true; do
   await_device
   touch "$stamp"
+  rm -f "$ready"
   # A failed adb command is a lost link, not a stopped app: try again.
   if ! pid=$(adb shell "pidof $app_id || true" | tr -d '\r'); then
     sleep 1
@@ -64,7 +82,10 @@ while true; do
     # Attach by the address the running app noted itself; flutter's own
     # search reads the phone's log, which forgets it.
     url=$(adb shell "cat $service_note 2>/dev/null" || true)
+    attach_watchdog &
+    watchdog=$!
     flutter attach -d "$ANDROID_SERIAL" --no-dds --app-id "$app_id" ${url:+--debug-url "$url"} --pid-file "$pid_file" "$@" | forward || true
+    kill "$watchdog" 2>/dev/null || true
   else
     if [ -n "$pid" ]; then
       echo "run-hot: the app is a process flutter did not load; reinstalling"
