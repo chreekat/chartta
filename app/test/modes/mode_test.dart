@@ -1737,5 +1737,19 @@ void pointMenuTests() {
     test('a tap on the map does nothing', () {
       expect(mapTap(ptm), isNull);
     });
+
+    test('a tap on a row returns to the POINT sub-page reviewing its point, '
+        'the map no longer following the position', () {
+      const following = PointMenuMode(
+        map: MapMode(centering: Centering.following, subPage: PointAdd()),
+        scroll: 6,
+        expanded: 7,
+      );
+      expect(
+        acquirePoint(following, 7),
+        const MapMode(subPage: PointSubPage(reviewing: 7)),
+      );
+      expect(acquirePoint(point, 7), point);
+    });
   });
 }

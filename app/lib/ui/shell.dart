@@ -44,6 +44,7 @@ class Shell extends StatelessWidget {
     this.onRouteSlot,
     this.pointMenu,
     this.onPointInfo,
+    this.onPointRow,
     this.commandHeading,
     this.metersPerPixel,
     this.presentPosition,
@@ -100,6 +101,9 @@ class Shell extends StatelessWidget {
 
   /// A press on the expand key at the row of the waypoint with this index.
   final void Function(int index)? onPointInfo;
+
+  /// A tap on the row of the waypoint with this index, off its expand key.
+  final void Function(int index)? onPointRow;
 
   /// The magnetic bearing to the point navigation heads to, if known.
   final double? commandHeading;
@@ -231,32 +235,37 @@ class Shell extends StatelessWidget {
               SizedBox(
                 height: SoftKey.minHeight,
                 child: switch (row) {
-                  (:final index, :final lines, :final display) => Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: SoftKey.edgeMargin,
-                        ),
-                        child: _PointRowText(
-                          lines: lines,
-                          expanded: display == KeyDisplay.boxed,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: SizedBox(
-                          width: keyWidth / 2,
-                          child: SoftKey(
-                            label: expandMark,
-                            display: display,
-                            alignment: Alignment.centerRight,
-                            onPressed: () => onPointInfo?.call(index),
+                  (:final index, :final lines, :final display) =>
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onPointRow?.call(index),
+                      child: Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: SoftKey.edgeMargin,
+                            ),
+                            child: _PointRowText(
+                              lines: lines,
+                              expanded: display == KeyDisplay.boxed,
+                            ),
                           ),
-                        ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: SizedBox(
+                              width: keyWidth / 2,
+                              child: SoftKey(
+                                label: expandMark,
+                                display: display,
+                                alignment: Alignment.centerRight,
+                                onPressed: () => onPointInfo?.call(index),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
                   null => null,
                 },
               ),

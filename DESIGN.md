@@ -323,7 +323,9 @@ latitude and longitude. At the right edge of each row is its expand key,
 the TSD's short hollow arrow pointing left: a press expands the row into
 the point review's three lines, in its rounded box, centered on the row's
 line, and boxes the key; another press collapses it. One row at a time is
-expanded. A swipe up the list scrolls it a row per key's height swiped,
+expanded. A tap on a row off its expand key, the TSD's acquisition,
+returns to the POINT sub-page with its waypoint under review and the map
+centered on it, the crosshairs off. A swipe up the list scrolls it a row per key's height swiped,
 toward the last waypoint, a swipe down back toward the first.
 
 The waypoints come in pages of six. The paging arrows sit at T1 (back)

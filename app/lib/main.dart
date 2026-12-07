@@ -428,6 +428,15 @@ class _MapPageState extends State<MapPage> {
               ),
               onPointInfo: (index) =>
                   setState(() => _mode = togglePointInfo(_mode, index)),
+              onPointRow: (index) {
+                setState(() => _mode = acquirePoint(_mode, index));
+                if ((_map, waypointNumbered(_waypoints, index)) case (
+                  final map?,
+                  final waypoint?,
+                )) {
+                  centerOn(map, waypoint.position);
+                }
+              },
               onRouteMenu: (index) {
                 final (mode, routes, navigation) = pressRouteMenu(
                   _mode,

@@ -2119,3 +2119,14 @@ Mode togglePointInfo(Mode mode, int index) => switch (mode) {
   ),
   MapMode() || RouteMenuMode() => mode,
 };
+
+/// [mode] after a tap on the waypoint [index]'s row in the point menu, the
+/// TSD's acquisition: back on the POINT sub-page reviewing it, the map
+/// free to be centered on it.
+Mode acquirePoint(Mode mode, int index) => switch (mode) {
+  PointMenuMode(:final map) => map.copyWith(
+    subPage: PointSubPage(reviewing: index),
+    centering: Centering.free,
+  ),
+  MapMode() || RouteMenuMode() => mode,
+};
