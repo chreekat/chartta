@@ -27,9 +27,9 @@ abstract final class WaypointMark {
 }
 
 /// A waypoint's symbol for its [type]: a plain waypoint's bold ink ring
-/// around the background color, or a pictogram in ink on a backdrop of
-/// the background color: PARKING a car, START an arrow out of a ring,
-/// BREAK a cup, NIGHT STOP a tent, END an arrow into a ring.
+/// around the background color, or a hollow pictogram in ink: PARKING a
+/// car, START an arrow out of a ring, BREAK a cup, NIGHT STOP a tent, END
+/// an arrow into a ring.
 class WaypointSymbol extends StatelessWidget {
   const WaypointSymbol({this.type = PointType.waypoint, super.key});
 
@@ -50,13 +50,11 @@ class WaypointSymbol extends StatelessWidget {
       PointType.start ||
       PointType.rest ||
       PointType.night ||
-      PointType.end => DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: CustomPaint(
-          painter: _PictogramPainter(type: type, ink: scheme.onSurface),
+      PointType.end => CustomPaint(
+        painter: _PictogramPainter(
+          type: type,
+          ink: scheme.onSurface,
+          paper: scheme.surface,
         ),
       ),
     };
@@ -64,10 +62,15 @@ class WaypointSymbol extends StatelessWidget {
 }
 
 class _PictogramPainter extends CustomPainter {
-  const _PictogramPainter({required this.type, required this.ink});
+  const _PictogramPainter({
+    required this.type,
+    required this.ink,
+    required this.paper,
+  });
 
   final PointType type;
   final Color ink;
+  final Color paper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -79,108 +82,112 @@ class _PictogramPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()..color = ink;
+    // Each closed outline is drawn hollow, as the TSD's: [paper] inside,
+    // the map around it.
+    void outline(Path path, [Paint? line]) => canvas
+      ..drawPath(path, Paint()..color = paper)
+      ..drawPath(path, line ?? stroke);
+    final arrowLine = Paint()
+      ..color = ink
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.miter;
     switch (type) {
       case PointType.parking:
         // A car from the side: its body, cabin, and wheels.
+        outline(
+          Path()
+            ..moveTo(w * 0.08, h * 0.7)
+            ..lineTo(w * 0.08, h * 0.5)
+            ..lineTo(w * 0.25, h * 0.47)
+            ..lineTo(w * 0.36, h * 0.28)
+            ..lineTo(w * 0.68, h * 0.28)
+            ..lineTo(w * 0.8, h * 0.47)
+            ..lineTo(w * 0.92, h * 0.52)
+            ..lineTo(w * 0.92, h * 0.7)
+            ..close(),
+        );
         canvas
-          ..drawPath(
-            Path()
-              ..moveTo(w * 0.08, h * 0.7)
-              ..lineTo(w * 0.08, h * 0.5)
-              ..lineTo(w * 0.25, h * 0.47)
-              ..lineTo(w * 0.36, h * 0.28)
-              ..lineTo(w * 0.68, h * 0.28)
-              ..lineTo(w * 0.8, h * 0.47)
-              ..lineTo(w * 0.92, h * 0.52)
-              ..lineTo(w * 0.92, h * 0.7)
-              ..close(),
-            stroke,
-          )
           ..drawCircle(Offset(w * 0.28, h * 0.74), w * 0.1, fill)
           ..drawCircle(Offset(w * 0.72, h * 0.74), w * 0.1, fill);
       case PointType.start:
         // An arrow leaving a ring.
-        canvas.drawCircle(Offset(w * 0.24, h / 2), w * 0.17, stroke);
-        _arrow(canvas, from: w * 0.45, to: w * 0.95, h: h, ink: ink);
+        outline(
+          Path()..addOval(
+            Rect.fromCircle(center: Offset(w * 0.24, h / 2), radius: w * 0.17),
+          ),
+        );
+        outline(_arrow(from: w * 0.45, to: w * 0.95, h: h), arrowLine);
       case PointType.end:
         // An arrow entering a ring.
-        canvas.drawCircle(Offset(w * 0.76, h / 2), w * 0.17, stroke);
-        _arrow(canvas, from: w * 0.05, to: w * 0.55, h: h, ink: ink);
+        outline(
+          Path()..addOval(
+            Rect.fromCircle(center: Offset(w * 0.76, h / 2), radius: w * 0.17),
+          ),
+        );
+        outline(_arrow(from: w * 0.05, to: w * 0.55, h: h), arrowLine);
       case PointType.rest:
         // A cup with a handle on its right.
-        canvas
-          ..drawPath(
-            Path()
-              ..moveTo(w * 0.15, h * 0.3)
-              ..lineTo(w * 0.7, h * 0.3)
-              ..lineTo(w * 0.62, h * 0.82)
-              ..lineTo(w * 0.23, h * 0.82)
-              ..close(),
-            stroke,
-          )
-          ..drawArc(
-            Rect.fromLTRB(w * 0.55, h * 0.38, w * 0.9, h * 0.66),
-            -1.4,
-            2.8,
-            false,
-            stroke,
-          );
+        canvas.drawArc(
+          Rect.fromLTRB(w * 0.55, h * 0.38, w * 0.9, h * 0.66),
+          -1.4,
+          2.8,
+          false,
+          stroke,
+        );
+        outline(
+          Path()
+            ..moveTo(w * 0.15, h * 0.3)
+            ..lineTo(w * 0.7, h * 0.3)
+            ..lineTo(w * 0.62, h * 0.82)
+            ..lineTo(w * 0.23, h * 0.82)
+            ..close(),
+        );
       case PointType.night:
         // A tent, its door open at the bottom.
-        canvas
-          ..drawPath(
-            Path()
-              ..moveTo(w * 0.08, h * 0.85)
-              ..lineTo(w * 0.5, h * 0.15)
-              ..lineTo(w * 0.92, h * 0.85)
-              ..close(),
-            stroke,
-          )
-          ..drawPath(
-            Path()
-              ..moveTo(w * 0.5, h * 0.48)
-              ..lineTo(w * 0.36, h * 0.85)
-              ..lineTo(w * 0.64, h * 0.85)
-              ..close(),
-            fill,
-          );
+        outline(
+          Path()
+            ..moveTo(w * 0.08, h * 0.85)
+            ..lineTo(w * 0.5, h * 0.15)
+            ..lineTo(w * 0.92, h * 0.85)
+            ..close(),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.5, h * 0.48)
+            ..lineTo(w * 0.36, h * 0.85)
+            ..lineTo(w * 0.64, h * 0.85)
+            ..close(),
+          fill,
+        );
       case PointType.waypoint:
         break;
     }
   }
 
-  /// The paging arrow's hollow shape, pointing right from [from] to [to]
-  /// across the middle of [h].
-  static void _arrow(
-    Canvas canvas, {
+  /// The paging arrow's shape, pointing right from [from] to [to] across
+  /// the middle of [h].
+  static Path _arrow({
     required double from,
     required double to,
     required double h,
-    required Color ink,
   }) {
     final (top, bottom) = (h * 0.25, h * 0.75);
     final neck = to - (bottom - top) * 0.75;
-    canvas.drawPath(
-      Path()
-        ..moveTo(from, h * 0.4)
-        ..lineTo(neck, h * 0.4)
-        ..lineTo(neck, top)
-        ..lineTo(to, h / 2)
-        ..lineTo(neck, bottom)
-        ..lineTo(neck, h * 0.6)
-        ..lineTo(from, h * 0.6)
-        ..close(),
-      Paint()
-        ..color = ink
-        ..strokeWidth = 1.5
-        ..style = PaintingStyle.stroke
-        ..strokeJoin = StrokeJoin.miter,
-    );
+    return Path()
+      ..moveTo(from, h * 0.4)
+      ..lineTo(neck, h * 0.4)
+      ..lineTo(neck, top)
+      ..lineTo(to, h / 2)
+      ..lineTo(neck, bottom)
+      ..lineTo(neck, h * 0.6)
+      ..lineTo(from, h * 0.6)
+      ..close();
   }
 
   @override
   bool shouldRepaint(_PictogramPainter old) =>
-      old.type != type || old.ink != ink;
+      old.type != type || old.ink != ink || old.paper != paper;
 }
 
 /// A waypoint's label, on a backdrop the size of its glyphs, drawn as

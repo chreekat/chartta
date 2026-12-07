@@ -386,9 +386,11 @@ use the phone's own compass or heading, which are not trusted.
   exactly the size of its glyphs, with no margin, as on the TSD; that is
   what makes it read over any map color without a strip behind it. A box
   hugs its label with a hair of margin; boxing leaves the backdrop as it
-  is, and the map shows between backdrop and box.
+  is, and the map shows between backdrop and box. A drawn symbol, a
+  pictogram, arrow or the crosshairs, is hollow, as on the TSD: black
+  only inside its outlines, the map around them.
 - A plain waypoint is a small, bold green ring around black, about half
-  ownpos's width; the other types are line pictograms on black, twice
+  ownpos's width; the other types are line pictograms, twice
   that size: a car for `PARKING`, a short hollow arrow out of a ring for
   `START`, a cup for `BREAK`, a tent for `NIGHT STOP`, and the arrow into
   a ring for `END`. Each sits at its position with its label beside

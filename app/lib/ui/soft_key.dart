@@ -298,7 +298,7 @@ class _ChevronPainter extends CustomPainter {
 }
 
 /// A centering key's face: a ring with a tick out from it on each side,
-/// in [ink] on a backdrop of [paper], as a label's text is.
+/// in [ink], hollow: [paper] only inside the ring.
 class Crosshairs extends StatelessWidget {
   const Crosshairs({required this.ink, required this.paper, super.key});
 
@@ -306,19 +306,17 @@ class Crosshairs extends StatelessWidget {
   final Color paper;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: paper,
-    child: CustomPaint(
-      size: const Size.square(24),
-      painter: _CrosshairsPainter(ink),
-    ),
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size.square(24),
+    painter: _CrosshairsPainter(ink: ink, paper: paper),
   );
 }
 
 class _CrosshairsPainter extends CustomPainter {
-  const _CrosshairsPainter(this.ink);
+  const _CrosshairsPainter({required this.ink, required this.paper});
 
   final Color ink;
+  final Color paper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -329,7 +327,9 @@ class _CrosshairsPainter extends CustomPainter {
       ..color = ink
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
-    canvas.drawCircle(center, ring, paint);
+    canvas
+      ..drawCircle(center, ring, Paint()..color = paper)
+      ..drawCircle(center, ring, paint);
     for (final direction in [
       const Offset(1, 0),
       const Offset(-1, 0),
@@ -345,7 +345,8 @@ class _CrosshairsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CrosshairsPainter old) => old.ink != ink;
+  bool shouldRepaint(_CrosshairsPainter old) =>
+      old.ink != ink || old.paper != paper;
 }
 
 /// The MPD's paging arrow: a hollow arrow pointing [direction], about as
