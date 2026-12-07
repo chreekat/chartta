@@ -166,7 +166,7 @@ class Shell extends StatelessWidget {
   static const double _positionWindowTop =
       _positionWindowBottom +
       2 * labelFontSize * labelLineHeight +
-      2 * SoftKey.edgeMargin +
+      2 * _windowPaddingY +
       2 * SoftKey.boxWidth;
 
   /// How far a drag in the zoom menu goes for one zoom level.
@@ -718,6 +718,16 @@ BoxDecoration _infoWindow(ColorScheme scheme) => BoxDecoration(
   boxShadow: _windowShadow,
 );
 
+/// The room between a window's border and its text, as tight as the TSD's,
+/// to leave the most map.
+const _windowPadding = EdgeInsets.symmetric(
+  horizontal: 4,
+  vertical: _windowPaddingY,
+);
+
+/// The room above and below a window's text.
+const double _windowPaddingY = 2;
+
 /// The shadow that lifts the status window off the map.
 const _windowShadow = [
   BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
@@ -737,7 +747,7 @@ class _PositionWindow extends StatelessWidget {
     return Center(
       heightFactor: 1,
       child: Container(
-        padding: const EdgeInsets.all(SoftKey.edgeMargin),
+        padding: _windowPadding,
         decoration: _infoWindow(scheme),
         child: Text(
           lines.join('\n'),
@@ -767,10 +777,7 @@ class _WaypointStatus extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: SoftKey.edgeMargin,
-        vertical: 2,
-      ),
+      padding: _windowPadding,
       decoration: _infoWindow(scheme),
       child: Text.rich(
         TextSpan(
@@ -1309,7 +1316,7 @@ class _StatusWindow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     final window = Container(
-      padding: const EdgeInsets.all(SoftKey.edgeMargin),
+      padding: _windowPadding,
       decoration: switch (status) {
         PointReview() => _infoWindow(scheme),
         StatusLine() || TextPrompt() || ChoicePrompt() => BoxDecoration(
