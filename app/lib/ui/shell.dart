@@ -834,9 +834,12 @@ BoxDecoration _infoWindow(ColorScheme scheme) => BoxDecoration(
 /// The room between a window's border and its text, as tight as the TSD's,
 /// to leave the most map.
 const _windowPadding = EdgeInsets.symmetric(
-  horizontal: 4,
+  horizontal: _windowPaddingX,
   vertical: _windowPaddingY,
 );
+
+/// The room beside a window's text.
+const double _windowPaddingX = 4;
 
 /// The room above and below a window's text.
 const double _windowPaddingY = 2;
@@ -1469,6 +1472,10 @@ class _StatusWindow extends StatelessWidget {
   /// The corner radius of a point review's box.
   static const double cornerRadius = 8;
 
+  /// A choice prompt's ink, dimmed a little to set its choices off.
+  static Color _dimmed(ColorScheme scheme) =>
+      scheme.onSurface.withValues(alpha: 0.8);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1477,7 +1484,12 @@ class _StatusWindow extends StatelessWidget {
       padding: _windowPadding,
       decoration: switch (status) {
         PointReview() => _infoWindow(scheme),
-        StatusLine() || TextPrompt() || ChoicePrompt() => BoxDecoration(
+        ChoicePrompt() => BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: _dimmed(scheme), width: SoftKey.boxWidth),
+          boxShadow: _windowShadow,
+        ),
+        StatusLine() || TextPrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
           boxShadow: _windowShadow,
@@ -1486,23 +1498,9 @@ class _StatusWindow extends StatelessWidget {
       child: switch (status) {
         StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
-        // Each choice a line the height of a key, to take a thumb.
-        ChoicePrompt(:final prompt, :final choices) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, choice) in choices.indexed)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChoice(i),
-                child: Container(
-                  height: SoftKey.minHeight * 0.75,
-                  alignment: Alignment.centerLeft,
-                  child: Text(choice, style: style),
-                ),
-              ),
-            Text(prompt, style: style),
-          ],
+        ChoicePrompt(:final prompt) => Text(
+          prompt,
+          style: style.copyWith(color: _dimmed(scheme)),
         ),
         TextPrompt(:final prompt, :final limit, :final initial) => Row(
           children: [
@@ -1524,8 +1522,89 @@ class _StatusWindow extends StatelessWidget {
     );
     return switch (status) {
       PointReview() => Center(heightFactor: 1, child: window),
-      StatusLine() || TextPrompt() || ChoicePrompt() => window,
+      StatusLine() || TextPrompt() => window,
+      // Beside the prompt, sharing its border, rising from its line.
+      ChoicePrompt(:final choices) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          window,
+          Transform.translate(
+            offset: const Offset(-SoftKey.boxWidth, _Choices.inset),
+            child: _Choices(choices: choices, style: style, onChoice: onChoice),
+          ),
+        ],
+      ),
     };
+  }
+}
+
+/// A choice prompt's [choices] in a box of their own, each a line a tap
+/// sends its place to [onChoice], the height of most of a key to take a
+/// thumb.
+class _Choices extends StatelessWidget {
+  const _Choices({
+    required this.choices,
+    required this.style,
+    required this.onChoice,
+  });
+
+  final List<String> choices;
+  final TextStyle style;
+  final void Function(int choice) onChoice;
+
+  /// The height of a choice's line.
+  static const double lineHeight = SoftKey.minHeight * 0.75;
+
+  /// How far the box's border sits inside the first and last lines, to hug
+  /// their text with a window's margin.
+  static const double inset =
+      (lineHeight - labelFontSize * labelLineHeight) / 2 -
+      _windowPaddingY -
+      SoftKey.boxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IntrinsicWidth(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: inset,
+            bottom: inset,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border.all(
+                  color: scheme.onSurface,
+                  width: SoftKey.boxWidth,
+                ),
+                boxShadow: _windowShadow,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, choice) in choices.indexed)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChoice(i),
+                  child: Container(
+                    height: lineHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SoftKey.boxWidth + _windowPaddingX,
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: Text(choice, style: style),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

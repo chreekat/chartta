@@ -148,8 +148,9 @@ The POINT sub-page's left column:
   window shows the index the next waypoint gets: `W` and the lowest
   number no waypoint holds, `W01` first. A tap on the map drops the
   waypoint there, and the status window turns into the prompt
-  `W01 TYPE:` for its type, the types listed above it, each a line a
-  tap picks: `WAYPOINT`, `PARKING` (where the car is left), `START`,
+  `W01 TYPE:` for its type, dimmed a little, the types listed in a box
+  of their own beside it, sharing its border and rising from its line,
+  each a line a tap picks: `WAYPOINT`, `PARKING` (where the car is left), `START`,
   `BREAK` (a lunch, a break, a short stop), `NIGHT STOP` and `END`. A pick turns it into the prompt `W01 LABEL:`
   for its label, with the keyboard up: up to 8 characters, uppercase.
   Enter adds the waypoint and leaves ADD format; entered blank, the
