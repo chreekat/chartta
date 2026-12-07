@@ -355,10 +355,41 @@ final class RouteMenuMode extends Mode {
       'RouteMenuMode($map, $select, scroll: $scroll, deleting: $deleting)';
 }
 
+/// PT MENU: the point menu, a page of its own over the [map] it returns
+/// to.
+final class PointMenuMode extends Mode {
+  const PointMenuMode({required this.map, this.scroll = 0, this.expanded});
+
+  final MapMode map;
+
+  /// How many waypoints the menu is scrolled past; see [pointMenu].
+  final int scroll;
+
+  /// The index of the waypoint whose row is expanded, if any.
+  final int? expanded;
+
+  PointMenuMode _scrolled(int scroll) =>
+      PointMenuMode(map: map, scroll: scroll, expanded: expanded);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PointMenuMode &&
+      other.map == map &&
+      other.scroll == scroll &&
+      other.expanded == expanded;
+
+  @override
+  int get hashCode => Object.hash(map, scroll, expanded);
+
+  @override
+  String toString() =>
+      'PointMenuMode($map, scroll: $scroll, expanded: $expanded)';
+}
+
 /// The map [mode] shows, or returns to.
 MapMode mapOf(Mode mode) => switch (mode) {
   final MapMode map => map,
-  RouteMenuMode(:final map) => map,
+  RouteMenuMode(:final map) || PointMenuMode(:final map) => map,
 };
 
 /// Whether the present position window shows (POSITION).
@@ -455,6 +486,21 @@ enum Action {
 
   /// The route menu's back arrow: to the previous page.
   pageRoutesBack,
+
+  /// PT MENU on the POINT sub-page, and on the point menu.
+  togglePointMenu,
+
+  /// A swipe up the point menu: toward the last waypoint.
+  scrollPointsForward,
+
+  /// A swipe down the point menu: toward the first waypoint.
+  scrollPointsBack,
+
+  /// The point menu's forward arrow: to the next page.
+  pagePointsForward,
+
+  /// The point menu's back arrow: to the previous page.
+  pagePointsBack,
   openZoomMenu,
   openBrightnessMenu,
   openHueMenu,
@@ -516,6 +562,10 @@ const pagingBack = '⇦', pagingForward = '⇨';
 
 /// The centering key's label, drawn as crosshairs.
 const centerMark = '⌖';
+
+/// The point menu's expand key's label, drawn as a short paging arrow
+/// pointing left.
+const expandMark = '◁';
 
 /// A mode's soft keys: the left and right columns' slots top down, and
 /// the top and bottom rows' four slots left to right; null where a slot
@@ -798,7 +848,13 @@ SoftKeyLayout softKeys(
             display: KeyDisplay.plain,
             action: Action.toggleRouteMenu,
           ),
-          _ => null,
+          PointSubPage() || PointAdd() || PointDelete() || PointEdit() => (
+            label: 'PT MENU',
+            opens: Opens.subPage,
+            display: KeyDisplay.plain,
+            action: Action.togglePointMenu,
+          ),
+          NoSubPage() || ShowSubPage() => null,
         },
       ],
     ),
@@ -845,18 +901,62 @@ SoftKeyLayout softKeys(
       ),
     ],
   ),
+  // The rows' expand keys are drawn with their rows; see pointMenu.
+  PointMenuMode() => (
+    top: [
+      (
+        label: pagingBack,
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.pagePointsBack,
+      ),
+      (
+        label: pagingForward,
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.pagePointsForward,
+      ),
+      null,
+      null,
+    ],
+    left: [],
+    right: [],
+    bottom: [
+      null,
+      (
+        label: 'POINT',
+        opens: Opens.subPage,
+        display: KeyDisplay.partial,
+        action: Action.togglePoint,
+      ),
+      null,
+      (
+        label: 'PT MENU',
+        opens: Opens.subPage,
+        display: KeyDisplay.boxed,
+        action: Action.togglePointMenu,
+      ),
+    ],
+  ),
 };
 
-/// The mode after [action], given the [route] and the waypoint POINT
-/// opens [toReview], and what the map must do for it. Changing page or
-/// sub-page closes an open selection menu.
+/// The mode after [action], given the [route], the waypoint POINT opens
+/// [toReview] and how many [points] there are, and what the map must do
+/// for it. Changing page or sub-page closes an open selection menu.
 (Mode, Effect?) step(
   Mode mode,
   Action action, {
   List<int> route = const [],
   int? toReview,
+  int points = 0,
 }) {
-  final (next, effect) = _step(mode, action, route: route, toReview: toReview);
+  final (next, effect) = _step(
+    mode,
+    action,
+    route: route,
+    toReview: toReview,
+    points: points,
+  );
   return (_samePage(mode, next) ? next : _menuClosed(next), effect);
 }
 
@@ -875,6 +975,11 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       scroll: scroll,
       deleting: deleting,
     ),
+  PointMenuMode(:final map, :final scroll, :final expanded) => PointMenuMode(
+    map: map.copyWith(menu: OpenMenu.none),
+    scroll: scroll,
+    expanded: expanded,
+  ),
 };
 
 (Mode, Effect?) _step(
@@ -882,7 +987,52 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   Action action, {
   List<int> route = const [],
   int? toReview,
+  int points = 0,
 }) => switch ((mode, action)) {
+  (
+    MapMode(
+          subPage: PointSubPage() || PointAdd() || PointDelete() || PointEdit(),
+        ) &&
+        final map,
+    Action.togglePointMenu,
+  ) =>
+    (PointMenuMode(map: map), null),
+  (PointMenuMode(:final map), Action.togglePointMenu) => (
+    map.copyWith(subPage: const PointSubPage()),
+    null,
+  ),
+  (PointMenuMode(:final map), Action.togglePoint) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
+  (final PointMenuMode menu, Action.pagePointsForward) => (
+    menu._scrolled(
+      math.min(
+        (menu.scroll ~/ pointMenuRows + 1) * pointMenuRows,
+        _lastPointPage(points),
+      ),
+    ),
+    null,
+  ),
+  (final PointMenuMode menu, Action.pagePointsBack) => (
+    menu._scrolled(
+      math.max(0, ((menu.scroll - 1) ~/ pointMenuRows) * pointMenuRows),
+    ),
+    null,
+  ),
+  (
+    final PointMenuMode menu,
+    Action.scrollPointsForward || Action.scrollPointsBack,
+  ) =>
+    (
+      menu._scrolled(
+        (menu.scroll + (action == Action.scrollPointsForward ? 1 : -1)).clamp(
+          0,
+          _lastPointPage(points),
+        ),
+      ),
+      null,
+    ),
   (MapMode(subPage: ShowSubPage()) && final map, Action.toggleShow) => (
     map.copyWith(subPage: const NoSubPage()),
     null,
@@ -1442,7 +1592,9 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
   MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
-  MapMode(subPage: NoSubPage() || ShowSubPage()) || RouteMenuMode() => null,
+  MapMode(subPage: NoSubPage() || ShowSubPage()) ||
+  RouteMenuMode() ||
+  PointMenuMode() => null,
 };
 
 /// [mode] after a tap on the waypoint at [index], or clear of every
@@ -1490,7 +1642,7 @@ int? reviewed(Mode mode) => switch (mode) {
     map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),
     addWaypoint(waypoints, position),
   ),
-  RouteMenuMode() => (mode, waypoints),
+  RouteMenuMode() || PointMenuMode() => (mode, waypoints),
 };
 
 /// The [choice]th of [mode]'s choices taken: at ADD's or EDIT's TYPE,
@@ -1789,7 +1941,7 @@ const routeMenuColumns = 4;
     page: scroll ~/ routeMenuColumns + 1,
     pages: (routeNames.length / routeMenuColumns).ceil(),
   ),
-  MapMode() => null,
+  MapMode() || PointMenuMode() => null,
 };
 
 /// How many of a route's points the route menu lists.
@@ -1824,7 +1976,7 @@ List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
         ],
       ),
   ],
-  MapMode() => null,
+  MapMode() || PointMenuMode() => null,
 };
 
 /// The routes but the current one that [mode] draws on the map, dimmed:
@@ -1857,7 +2009,7 @@ List<List<int>> inactiveRoutes(Mode mode, Routes routes) =>
     routes,
     navigation,
   ),
-  MapMode() => (mode, routes, navigation),
+  MapMode() || PointMenuMode() => (mode, routes, navigation),
 };
 
 /// YES in the route menu's DELETE: [routes] with the chosen route emptied,
@@ -1893,3 +2045,77 @@ List<List<int>> inactiveRoutes(Mode mode, Routes routes) =>
     origin: navigation.origin,
   ),
 );
+
+/// How many waypoints the point menu shows at a time, one on each side
+/// key's line.
+const pointMenuRows = 6;
+
+/// The scroll of the point menu's last page start, for [points] waypoints.
+int _lastPointPage(int points) =>
+    math.max(0, (points - 1) ~/ pointMenuRows * pointMenuRows);
+
+/// The point menu's page, counted from 1, that starts at or before the
+/// first waypoint it shows, and how many pages its [points] waypoints
+/// fill; null off the point menu.
+({int page, int pages})? pointMenuPage(Mode mode, int points) => switch (mode) {
+  PointMenuMode(:final scroll) => (
+    page: scroll ~/ pointMenuRows + 1,
+    pages: _lastPointPage(points) ~/ pointMenuRows + 1,
+  ),
+  MapMode() || RouteMenuMode() => null,
+};
+
+/// A waypoint as the point menu lists it: its [index], its row's lines,
+/// and its expand key's display, boxed while the row is expanded.
+typedef PointRow = ({int index, List<String> lines, KeyDisplay display});
+
+/// The point menu's rows, top down, from its scroll on, [waypoints] in
+/// index order: each one line, or the review's lines, with its bearing on
+/// [date] and distance from [here], while expanded; null past the last
+/// waypoint, and off the point menu.
+List<PointRow?>? pointMenu(
+  Mode mode,
+  List<Waypoint> waypoints, {
+  required Place? here,
+  required DateTime date,
+}) => switch (mode) {
+  PointMenuMode(:final scroll, :final expanded) => () {
+    final listed = [...waypoints]..sort((a, b) => a.index.compareTo(b.index));
+    return [
+      for (var i = scroll; i < scroll + pointMenuRows; i++)
+        if (listed.elementAtOrNull(i) case final waypoint?)
+          waypoint.index == expanded
+              ? (
+                  index: waypoint.index,
+                  lines: reviewLines(waypoint, here: here, date: date),
+                  display: KeyDisplay.boxed,
+                )
+              : (
+                  index: waypoint.index,
+                  lines: [_pointRowText(waypoint)],
+                  display: KeyDisplay.plain,
+                )
+        else
+          null,
+    ];
+  }(),
+  MapMode() || RouteMenuMode() => null,
+};
+
+/// [waypoint]'s collapsed row in the point menu: index, type code, label
+/// and coordinates, in fixed columns.
+String _pointRowText(Waypoint waypoint) =>
+    '${waypoint.indexText.padRight(3)} ${waypoint.type.code} '
+    '${(waypoint.label ?? '').padRight(labelLimit)} '
+    '${latLonText(waypoint.position)}';
+
+/// [mode] after a press on the expand key at the waypoint [index]'s row:
+/// that row expanded, or none if it was.
+Mode togglePointInfo(Mode mode, int index) => switch (mode) {
+  PointMenuMode(:final map, :final scroll, :final expanded) => PointMenuMode(
+    map: map,
+    scroll: scroll,
+    expanded: index == expanded ? null : index,
+  ),
+  MapMode() || RouteMenuMode() => mode,
+};

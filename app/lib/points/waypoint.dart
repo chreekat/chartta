@@ -3,19 +3,22 @@ import '../geo/geo.dart';
 /// What kind of point a waypoint is: the TSD's identifier, but spelled
 /// out, and a flat set.
 enum PointType {
-  waypoint('WAYPOINT'),
-  start('START'),
+  waypoint('WAYPOINT', 'WP'),
+  start('START', 'ST'),
 
   /// A lunch, a break, a short stop.
-  rest('BREAK'),
+  rest('BREAK', 'BR'),
 
   /// Where a night is spent.
-  night('NIGHT STOP');
+  night('NIGHT STOP', 'NS');
 
-  const PointType(this.text);
+  const PointType(this.text, this.code);
 
   /// The type's name as the display writes it.
   final String text;
+
+  /// Its two-letter code, as the TSD's identification.
+  final String code;
 }
 
 /// A point the user put on the map.

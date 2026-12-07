@@ -17,7 +17,7 @@ Chartta borrows from it:
    edge, not icons. Text is unambiguous and can be read without learning a
    symbol set. Labels are uppercase, fixed-width, and abbreviated the same
    way everywhere (`N-UP`, `ZOOM`). The only symbols are the paging
-   arrows and the centering crosshairs.
+   arrows, the point menu's expand arrow, and the centering crosshairs.
 2. **A box means on.** A maintained key, one that toggles an option,
    draws a box around its label while the option is on.
 3. **Inverse video means in progress.** A momentary key, one that
@@ -134,6 +134,7 @@ The bottom row selects a sub-page, as the TSD's does:
   else the lowest-numbered waypoint.
 - `ROUTE` at B3, maintained: the ROUTE sub-page, for the route.
 - `RT MENU` at B4, on the ROUTE sub-page only: the route menu.
+- `PT MENU` at B4, on the POINT sub-page only: the point menu.
 
 The POINT sub-page's left column:
 
@@ -303,6 +304,34 @@ the routes, and does nothing past the first or last page.
 - `REVERSE ROUTE` at R5, momentary: turns the current route around,
   navigation heading on to the same point.
 
+## Point menu (PT MENU)
+
+`PT MENU` opens the point menu, a page of its own as the route menu is,
+listing the waypoints; the TSD's COORD sub-page, without its acquisition
+sources, search or other databases. Pressing `PT MENU` again returns to the
+POINT sub-page; pressing `POINT` closes both, back to the main page. The
+bottom row keeps `POINT` at B2, boxed at partial intensity, and `PT MENU`
+boxed at B4; no other key of the map shows.
+
+The waypoints are listed in index order, six at a time, one on each side
+key's line, L1 to L6, a line each in fixed columns:
+
+    W01 BR LUNCHBOX N68 10.39 E024 5.53
+
+index, type as a two-letter code (`WP`, `ST`, `BR`, `NS`), label, and
+latitude and longitude. At the right edge of each row is its expand key,
+the TSD's short hollow arrow pointing left: a press expands the row into
+the point review's three lines, in its rounded box, centered on the row's
+line, and boxes the key; another press collapses it. One row at a time is
+expanded. A swipe up the list scrolls it a row per key's height swiped,
+toward the last waypoint, a swipe down back toward the first.
+
+The waypoints come in pages of six. The paging arrows sit at T1 (back)
+and T2 (forward), with `PAGE` and the count (`1/6`) between them in
+smaller text: the page that starts at or before the first waypoint shown.
+An arrow goes to the previous or next page's start from wherever a swipe
+left the list, and neither goes past the last page's start.
+
 ## Gestures
 
 Exactly these:
@@ -377,7 +406,8 @@ use the phone's own compass or heading, which are not trusted.
   right end, as on the TSD, gives a square's side at the current zoom (`3.7KM`, or `850M` under a
   kilometer), in a rounded box, its text a little smaller than the
   labels and its line level with their baseline, as on the TSD.
-- No animation but one: the route window's points, and the route
-  menu's routes, slide fast, in 80 ms, into their places when a swipe
-  scrolls them; a key or a tap that scrolls them jumps. Nothing else
+- No animation but one: the route window's points, the route menu's
+  routes, and the point menu's waypoints slide fast, in 80 ms, into their
+  places when a swipe scrolls them; a key or a tap that scrolls them
+  jumps. Nothing else
   slides, fades, or bounces; the map jumps to where a key sends it.

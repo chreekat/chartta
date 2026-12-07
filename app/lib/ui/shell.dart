@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
@@ -41,6 +42,8 @@ class Shell extends StatelessWidget {
     this.onRouteMenu,
     this.onConfirmRouteDelete,
     this.onRouteSlot,
+    this.pointMenu,
+    this.onPointInfo,
     this.commandHeading,
     this.metersPerPixel,
     this.presentPosition,
@@ -91,6 +94,12 @@ class Shell extends StatelessWidget {
 
   /// YES in the route menu's DELETE.
   final VoidCallback? onConfirmRouteDelete;
+
+  /// The point menu's rows, while it shows.
+  final List<PointRow?>? pointMenu;
+
+  /// A press on the expand key at the row of the waypoint with this index.
+  final void Function(int index)? onPointInfo;
 
   /// The magnetic bearing to the point navigation heads to, if known.
   final double? commandHeading;
@@ -197,6 +206,66 @@ class Shell extends StatelessWidget {
     ),
   );
 
+  /// The point menu's [rows], one on each side key's line, each with its
+  /// expand key at the right edge. A swipe scrolls them a row at a time,
+  /// up toward the last waypoint.
+  Widget _pointRows(List<PointRow?> rows, {required int scroll}) => Positioned(
+    left: 0,
+    right: 0,
+    bottom: columnBottom,
+    height: columnSlots * SoftKey.minHeight,
+    child: _RouteSwipe(
+      axis: Axis.vertical,
+      step: SoftKey.minHeight,
+      // A swipe up brings the later waypoints up.
+      forward: Action.scrollPointsBack,
+      back: Action.scrollPointsForward,
+      onScroll: onKey,
+      child: _RouteSlide(
+        axis: Axis.vertical,
+        shift: SoftKey.minHeight,
+        scroll: scroll,
+        child: Column(
+          children: [
+            for (final row in rows)
+              SizedBox(
+                height: SoftKey.minHeight,
+                child: switch (row) {
+                  (:final index, :final lines, :final display) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: SoftKey.edgeMargin,
+                        ),
+                        child: _PointRowText(
+                          lines: lines,
+                          expanded: display == KeyDisplay.boxed,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(
+                          width: keyWidth / 2,
+                          child: SoftKey(
+                            label: expandMark,
+                            display: display,
+                            alignment: Alignment.centerRight,
+                            onPressed: () => onPointInfo?.call(index),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  null => null,
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   /// [child] over [count] slots of the column at [edge], from slot [first]
   /// (0 at the top).
   static Widget _onSlots(
@@ -215,7 +284,8 @@ class Shell extends StatelessWidget {
 
   /// The [edge] row of four key slots across the display's [width], each
   /// centered on its line, with [middle], if any, centered over the second
-  /// and third, and [leftMiddle] over the first and second.
+  /// and third, and [leftMiddle] over the first and second, against the
+  /// row's edge.
   Widget _row(
     _RowEdge edge,
     List<SoftKeySpec?> keys, {
@@ -268,7 +338,13 @@ class Shell extends StatelessWidget {
             width: 2 * rowSlotWidth(width),
             top: 0,
             bottom: 0,
-            child: Align(alignment: Alignment.bottomCenter, child: leftMiddle),
+            child: Align(
+              alignment: switch (edge) {
+                _RowEdge.top => Alignment.topCenter,
+                _RowEdge.bottom => Alignment.bottomCenter,
+              },
+              child: leftMiddle,
+            ),
           ),
       ],
     ),
@@ -286,11 +362,12 @@ class Shell extends StatelessWidget {
   /// its button's line, but in the bottom row the middle two beside
   /// theirs, on the outer side, clear of the command heading between them:
   /// the TSD's exception. B3 keeps it on every page so ROUTE never moves;
-  /// B2 only on the map pages, RTM's page indicator wanting its arrow
+  /// B2 only where it is POINT, RTM's page indicator wanting its arrow
   /// centered. B4 starts at its line too, clear of ROUTE.
   static LabelAnchor _rowLabelAnchor(Mode page, _RowEdge edge, int slot) =>
       switch ((page, edge, slot)) {
-        (MapMode(), _RowEdge.bottom, 1) => LabelAnchor.endsAtCenter,
+        (MapMode() || PointMenuMode(), _RowEdge.bottom, 1) =>
+          LabelAnchor.endsAtCenter,
         (_, _RowEdge.bottom, 2 || 3) => LabelAnchor.startsAtCenter,
         _ => LabelAnchor.aligned,
       };
@@ -378,8 +455,9 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            // RTM is a page of its own; the map stays as it was under it.
-            if (mode is RouteMenuMode)
+            // RTM and PT MENU are pages of their own; the map stays as it
+            // was under them.
+            if (mode is RouteMenuMode || mode is PointMenuMode)
               Positioned.fill(
                 child: ColoredBox(color: Theme.of(context).colorScheme.surface),
               ),
@@ -450,6 +528,11 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
+            if ((mode, pointMenu) case (
+              PointMenuMode(:final scroll),
+              final rows?,
+            ))
+              _pointRows(rows, scroll: scroll),
             if (routeWindow case (:final title, :final rows))
               _onSlots(
                 _Edge.right,
@@ -571,7 +654,21 @@ class Shell extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: _topRowBottom,
-              child: _row(_RowEdge.top, keys.top, width: constraints.maxWidth),
+              child: _row(
+                _RowEdge.top,
+                keys.top,
+                width: constraints.maxWidth,
+                leftMiddle: switch (pointMenuPage(mode, waypoints.length)) {
+                  (:final page, :final pages) => IgnorePointer(
+                    child: _PageIndicator(
+                      page: page,
+                      pages: pages,
+                      edge: _RowEdge.top,
+                    ),
+                  ),
+                  null => null,
+                },
+              ),
             ),
             _column(_Edge.left, keys.left),
             _column(_Edge.right, keys.right),
@@ -585,11 +682,15 @@ class Shell extends StatelessWidget {
                 width: constraints.maxWidth,
                 leftMiddle: switch (routeMenuPage(mode)) {
                   (:final page, :final pages) => IgnorePointer(
-                    child: _PageIndicator(page: page, pages: pages),
+                    child: _PageIndicator(
+                      page: page,
+                      pages: pages,
+                      edge: _RowEdge.bottom,
+                    ),
                   ),
                   null => null,
                 },
-                middle: switch (mode is RouteMenuMode ? null : commandHeading) {
+                middle: switch (mode is MapMode ? commandHeading : null) {
                   // Over B2 and B3, it takes the taps that land on it.
                   final heading? => GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -1178,19 +1279,31 @@ class _RouteMenuBand extends StatelessWidget {
   }
 }
 
-/// The route menu's page indicator, `PAGE` over [page] of [pages], in
-/// text smaller than the labels, as on the TSD.
+/// A menu's page indicator, `PAGE` over [page] of [pages], in text
+/// smaller than the labels, as on the TSD, in the row at [edge]: in the
+/// bottom row its count level with the paging arrows, in the top row
+/// `PAGE`.
 class _PageIndicator extends StatelessWidget {
-  const _PageIndicator({required this.page, required this.pages});
+  const _PageIndicator({
+    required this.page,
+    required this.pages,
+    required this.edge,
+  });
 
   final int page;
   final int pages;
+  final _RowEdge edge;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: SoftKey.edgeMargin),
+      padding: switch (edge) {
+        _RowEdge.top => EdgeInsets.only(
+          top: Shell.rowKeyMargin.top + PageArrow.height + SoftKey.boxMargin,
+        ),
+        _RowEdge.bottom => const EdgeInsets.only(bottom: SoftKey.edgeMargin),
+      },
       child: Text(
         'PAGE\n$page/$pages',
         textAlign: TextAlign.center,
@@ -1200,6 +1313,39 @@ class _PageIndicator extends StatelessWidget {
         ).copyWith(fontSize: 11.5),
       ),
     );
+  }
+}
+
+/// A point menu row's [lines]: one line on the page, or, [expanded], in
+/// the review window's rounded box, centered on the row's line and free to
+/// run past it.
+class _PointRowText extends StatelessWidget {
+  const _PointRowText({required this.lines, required this.expanded});
+
+  final List<String> lines;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Text(
+      lines.join('\n'),
+      style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+      softWrap: false,
+      overflow: TextOverflow.clip,
+    );
+    return expanded
+        ? OverflowBox(
+            fit: OverflowBoxFit.deferToChild,
+            maxHeight: double.infinity,
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: _windowPadding,
+              decoration: _infoWindow(scheme),
+              child: text,
+            ),
+          )
+        : text;
   }
 }
 

@@ -304,6 +304,7 @@ class _MapPageState extends State<MapPage> {
       action,
       route: _route,
       toReview: pointToReview(_navigation, _route, _waypoints),
+      points: _waypoints.length,
     );
     setState(() => _mode = mode);
     if (effect != null) _run(effect);
@@ -419,6 +420,14 @@ class _MapPageState extends State<MapPage> {
                 name: _routes.name,
               ),
               routeMenu: routeMenu(_mode, _routes),
+              pointMenu: pointMenu(
+                _mode,
+                _waypoints,
+                here: _tracking.here,
+                date: DateTime.now(),
+              ),
+              onPointInfo: (index) =>
+                  setState(() => _mode = togglePointInfo(_mode, index)),
               onRouteMenu: (index) {
                 final (mode, routes, navigation) = pressRouteMenu(
                   _mode,

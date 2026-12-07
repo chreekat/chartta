@@ -12,6 +12,7 @@ void main() {
   waypointStatusTests();
   showTests();
   routeMenuTests();
+  pointMenuTests();
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
@@ -1566,6 +1567,155 @@ void showTests() {
 
     test('a tap on the map does nothing on it', () {
       expect(mapTap(show), isNull);
+    });
+  });
+}
+
+void pointMenuTests() {
+  group('the point menu (PT MENU)', () {
+    const point = MapMode(
+      orientation: MapOrientation.free,
+      subPage: PointSubPage(),
+    );
+    const ptm = PointMenuMode(map: point);
+    final date = DateTime.utc(2026);
+    List<Waypoint> numbered(int count) => [
+      for (var i = 1; i <= count; i++)
+        Waypoint(index: i, position: Place(lon: 24, lat: 68 + i / 100)),
+    ];
+
+    test('PT MENU at B4 on the POINT sub-page opens it, a page of its own', () {
+      for (final subPage in [
+        const PointSubPage(),
+        const PointAdd(),
+        const PointEdit(),
+        const PointDelete(),
+      ]) {
+        final map = point.copyWith(subPage: subPage);
+        expect(softKeys(map).bottom[3], (
+          label: 'PT MENU',
+          opens: Opens.subPage,
+          display: KeyDisplay.plain,
+          action: Action.togglePointMenu,
+        ));
+        expect(step(map, Action.togglePointMenu).$1, PointMenuMode(map: map));
+      }
+      expect(softKeys(const MapMode()).bottom[3], isNull);
+    });
+
+    test('its keys: the page arrows at T1 and T2, POINT boxed at partial '
+        'intensity, PT MENU boxed, no others', () {
+      final keys = softKeys(ptm);
+      expect(keys.top, [
+        (
+          label: pagingBack,
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.pagePointsBack,
+        ),
+        (
+          label: pagingForward,
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.pagePointsForward,
+        ),
+        null,
+        null,
+      ]);
+      expect(keys.bottom, [
+        null,
+        (
+          label: 'POINT',
+          opens: Opens.subPage,
+          display: KeyDisplay.partial,
+          action: Action.togglePoint,
+        ),
+        null,
+        (
+          label: 'PT MENU',
+          opens: Opens.subPage,
+          display: KeyDisplay.boxed,
+          action: Action.togglePointMenu,
+        ),
+      ]);
+      expect(keys.left.nonNulls, isEmpty);
+      expect(keys.right.nonNulls, isEmpty);
+    });
+
+    test('PT MENU returns to the POINT sub-page, and POINT to the main page, '
+        'the map as it was', () {
+      expect(step(ptm, Action.togglePointMenu), (point, null));
+      expect(step(ptm, Action.togglePoint), (
+        const MapMode(orientation: MapOrientation.free),
+        null,
+      ));
+    });
+
+    test('lists the waypoints six at a time by index: index, type code, '
+        'label and coordinates; empty rows after the last', () {
+      final waypoints = [
+        Waypoint(
+          index: 2,
+          position: const Place(lat: 68.17315, lon: 24.0921),
+          type: PointType.night,
+          label: 'LUNCHBOX',
+        ),
+        Waypoint(index: 1, position: const Place(lat: 68, lon: 24)),
+      ];
+      final rows = pointMenu(ptm, waypoints, here: null, date: date)!;
+      expect(rows, hasLength(6));
+      expect(rows[0]?.index, 1);
+      expect(rows[0]?.lines, ['W01 WP          N68 0.00 E024 0.00']);
+      expect(rows[0]?.display, KeyDisplay.plain);
+      expect(rows[1]?.lines, ['W02 NS LUNCHBOX N68 10.39 E024 5.53']);
+      expect(rows.skip(2), everyElement(isNull));
+      expect(pointMenu(point, waypoints, here: null, date: date), isNull);
+    });
+
+    test('the expand key at a row expands it into the review\'s lines, '
+        'boxed, one row at a time; again collapses it', () {
+      final waypoints = numbered(3);
+      final one = togglePointInfo(ptm, 1);
+      final rows = pointMenu(one, waypoints, here: null, date: date)!;
+      expect(rows[0]?.lines, reviewLines(waypoints[0], here: null, date: date));
+      expect(rows[0]?.display, KeyDisplay.boxed);
+      final two = togglePointInfo(one, 2);
+      expect(
+        pointMenu(two, waypoints, here: null, date: date)!
+            .take(2)
+            .map((r) => r?.display),
+        [KeyDisplay.plain, KeyDisplay.boxed],
+      );
+      expect(togglePointInfo(one, 1), ptm);
+    });
+
+    test('a swipe scrolls a row at a time; the page arrows go to the next or '
+        'previous page start, from wherever a swipe left it; neither goes '
+        'past the last page\'s start', () {
+      const points = 8;
+      final waypoints = numbered(points);
+      Mode press(Mode mode, Action action) =>
+          step(mode, action, points: points).$1;
+      int? first(Mode mode) =>
+          pointMenu(mode, waypoints, here: null, date: date)!.first?.index;
+      expect(pointMenuPage(ptm, points), (page: 1, pages: 2));
+      final swiped = press(ptm, Action.scrollPointsForward);
+      expect(first(swiped), 2);
+      expect(pointMenuPage(swiped, points), (page: 1, pages: 2));
+      final second = press(swiped, Action.pagePointsForward);
+      expect(first(second), 7);
+      expect(pointMenuPage(second, points), (page: 2, pages: 2));
+      expect(press(second, Action.pagePointsForward), second);
+      expect(press(second, Action.scrollPointsForward), second);
+      expect(first(press(swiped, Action.pagePointsBack)), 1);
+      expect(press(ptm, Action.pagePointsBack), ptm);
+      expect(press(ptm, Action.scrollPointsBack), ptm);
+      expect(pointMenuPage(ptm, 0), (page: 1, pages: 1));
+      expect(step(ptm, Action.scrollPointsForward).$1, ptm);
+    });
+
+    test('a tap on the map does nothing', () {
+      expect(mapTap(ptm), isNull);
     });
   });
 }

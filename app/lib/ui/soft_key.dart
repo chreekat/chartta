@@ -109,6 +109,12 @@ class SoftKey extends StatelessWidget {
         paper: paper,
       ),
       centerMark => Crosshairs(ink: ink, paper: paper),
+      expandMark => PagingArrow(
+        direction: AxisDirection.left,
+        ink: ink,
+        paper: paper,
+        size: PagingArrow.short,
+      ),
       _ => _text(ink, paper),
     };
     final style = labelText(ink: ink, paper: paper);
@@ -349,16 +355,21 @@ class PagingArrow extends StatelessWidget {
     required this.direction,
     required this.ink,
     required this.paper,
+    this.size = const Size(26, 14),
     super.key,
   });
 
   final AxisDirection direction;
   final Color ink;
   final Color paper;
+  final Size size;
+
+  /// The size of the TSD's expand arrow: a paging arrow with a short shaft.
+  static const short = Size(17, 14);
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: const Size(26, 14),
+    size: size,
     painter: _PagingArrowPainter(direction: direction, ink: ink, paper: paper),
   );
 }
