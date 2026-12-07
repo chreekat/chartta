@@ -13,6 +13,7 @@ void main() {
   showTests();
   routeMenuTests();
   pointMenuTests();
+  multipleDeleteTests();
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
@@ -329,8 +330,13 @@ void main() {
       }
     });
 
-    test('its YES and NO menu takes L3 and L4; no other left key shows', () {
-      expect(softKeys(const MapMode(subPage: PointDelete())).left, isEmpty);
+    test('its YES and NO menu takes L3 and L4; no other left key shows but '
+        'MULTIPLE', () {
+      expect(
+        softKeys(const MapMode(subPage: PointDelete())).left.nonNulls
+            .map((key) => key.label),
+        ['MULTIPLE'],
+      );
     });
 
     test('NO leaves it, keeping the reviewed waypoint', () {
@@ -1750,6 +1756,94 @@ void pointMenuTests() {
         const MapMode(subPage: PointSubPage(reviewing: 7)),
       );
       expect(acquirePoint(point, 7), point);
+    });
+  });
+}
+
+void multipleDeleteTests() {
+  group('MULTIPLE in the DEL format', () {
+    const del = MapMode(subPage: PointDelete(reviewing: 2));
+    const many = MapMode(subPage: PointDelete(many: {}));
+    final waypoints = [
+      for (var i = 1; i <= 3; i++)
+        Waypoint(
+          index: i,
+          position: Place(lon: 24, lat: 68 + i / 100),
+        ),
+    ];
+
+    test('MULTIPLE sits at L5 in DEL format, boxed while on; pressing it '
+        'turns it on, the review ended, and off again', () {
+      expect(softKeys(del).left, [
+        null,
+        null,
+        null,
+        null,
+        (
+          label: 'MULTIPLE',
+          opens: Opens.nothing,
+          display: KeyDisplay.plain,
+          action: Action.toggleMultipleDelete,
+        ),
+      ]);
+      expect(softKeys(many).left[4]?.display, KeyDisplay.boxed);
+      expect(step(del, Action.toggleMultipleDelete), (many, null));
+      expect(step(many, Action.toggleMultipleDelete), (
+        const MapMode(subPage: PointDelete()),
+        null,
+      ));
+    });
+
+    test('a drag on the map selects, a tap does nothing; outside MULTIPLE '
+        'a drag moves the map', () {
+      expect(mapDrag(many), MapDrag.select);
+      expect(mapTap(many), isNull);
+      expect(mapDrag(del), MapDrag.move);
+      expect(mapDrag(const MapMode()), MapDrag.move);
+    });
+
+    test('the points a drag boxed replace those selected before, and are '
+        'highlighted', () {
+      final one = selectForDelete(many, {1, 3});
+      expect(one, const MapMode(subPage: PointDelete(many: {1, 3})));
+      expect(highlighted(one), {1, 3});
+      expect(
+        selectForDelete(one, {2}),
+        const MapMode(subPage: PointDelete(many: {2})),
+      );
+      expect(selectForDelete(del, {1}), del);
+      expect(highlighted(del), {2});
+      expect(highlighted(const MapMode()), isEmpty);
+    });
+
+    test('YES deletes every selected point, from the routes too, and leaves '
+        'DEL format', () {
+      final (mode, left, routes, navigation) = confirmDelete(
+        const MapMode(subPage: PointDelete(many: {1, 3})),
+        waypoints,
+        Routes().withRoute([1, 2, 3]).withSequence(3, [3, 2]),
+        const Navigation(leg: 2, direct: 3),
+      );
+      expect(mode, const MapMode(subPage: PointSubPage()));
+      expect(left, [waypoints[1]]);
+      expect(routes.route, [2]);
+      expect(routes.sequences[3], [2]);
+      expect(navigation.direct, isNull);
+    });
+
+    test('YES with none selected deletes nothing; NO leaves DEL format', () {
+      final (mode, left, _, _) = confirmDelete(
+        many,
+        waypoints,
+        Routes(),
+        const Navigation(),
+      );
+      expect(mode, many);
+      expect(left, waypoints);
+      expect(step(many, Action.abortDelete), (
+        const MapMode(subPage: PointSubPage()),
+        null,
+      ));
     });
   });
 }

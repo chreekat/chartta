@@ -378,7 +378,10 @@ class _MapPageState extends State<MapPage> {
                     ],
                 ],
                 direct: waypointNumbered(_waypoints, _navigation.direct),
-                reviewed: reviewed(_mode),
+                highlighted: highlighted(_mode),
+                drag: mapDrag(_mode),
+                onBox: (indexes) =>
+                    setState(() => _mode = selectForDelete(_mode, indexes)),
                 tap: mapTap(_mode),
                 onTap: _tap,
                 onMapCreated: (controller) => _map = controller,

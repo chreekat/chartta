@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
 
@@ -24,8 +25,10 @@ const _initialCamera = CameraUpdate.position(
 /// [direct]. DESIGN.md's gestures only:
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
-/// where it touched to [onTap]. The waypoint at index [reviewed] has its
-/// label in inverse video. The map's white is drawn at [brightness].
+/// where it touched to [onTap]. While [drag] selects, a one-finger drag
+/// draws a box instead of moving the map, and sends the waypoints in it to
+/// [onBox]. The waypoints at the indexes [highlighted] have their labels
+/// in inverse video. The map's white is drawn at [brightness].
 class MapView extends StatefulWidget {
   const MapView({
     required this.archivePath,
@@ -38,9 +41,11 @@ class MapView extends StatefulWidget {
     required this.route,
     required this.inactiveRoutes,
     required this.direct,
-    required this.reviewed,
+    required this.highlighted,
     required this.tap,
     required this.onTap,
+    required this.drag,
+    required this.onBox,
     required this.onMapCreated,
     required this.onScale,
     required this.centering,
@@ -70,11 +75,15 @@ class MapView extends StatefulWidget {
 
   /// The waypoint a direct route goes to, if one is set.
   final Waypoint? direct;
-  final int? reviewed;
+  final Set<int> highlighted;
   final modes.MapTap? tap;
 
   /// Where a tap touched, on the map and on the screen.
   final void Function(Place position, Offset screen) onTap;
+  final modes.MapDrag drag;
+
+  /// The indexes of the waypoints a selecting drag boxed.
+  final void Function(Set<int> indexes) onBox;
   final void Function(MapController controller) onMapCreated;
 
   /// The map's scale at the display's center, in meters per logical
@@ -109,11 +118,43 @@ class _MapViewState extends State<MapView> {
   double? _zoom;
   double? _bearing;
 
+  /// The corners a selecting drag's box runs between, while one draws it.
+  (Offset, Offset)? _box;
+
   /// A finger landed or lifted: the fingers start over from the camera.
   void _fingers(void Function() change) {
     change();
     _zoom = null;
     _bearing = null;
+  }
+
+  /// A lone finger landing starts a selecting drag's box; a second one
+  /// drops it, the fingers pinching instead.
+  void _down(PointerDownEvent event) {
+    _fingers(() => _pointers[event.pointer] = event.localPosition);
+    setState(() {
+      _box = widget.drag == modes.MapDrag.select && _pointers.length == 1
+          ? (event.localPosition, event.localPosition)
+          : null;
+    });
+  }
+
+  /// A lifted finger ends the box, selecting the waypoints in it, unless
+  /// it barely moved: a tap selects nothing.
+  void _up(PointerEvent event) {
+    _fingers(() => _pointers.remove(event.pointer));
+    final (map, box) = (_controller, _box);
+    if (box == null) return;
+    setState(() => _box = null);
+    if (map == null || (box.$2 - box.$1).distance < kTouchSlop) return;
+    final rect = Rect.fromPoints(box.$1, box.$2);
+    final screen = map.toScreenLocations([
+      for (final waypoint in widget.waypoints) waypoint.position.geographic,
+    ]);
+    widget.onBox({
+      for (final (i, waypoint) in widget.waypoints.indexed)
+        if (rect.contains(screen[i])) waypoint.index,
+    });
   }
 
   /// While the map follows the position, moves it about its center only,
@@ -124,6 +165,10 @@ class _MapViewState extends State<MapView> {
     final last = _pointers[event.pointer];
     final before = Map.of(_pointers);
     _pointers[event.pointer] = event.localPosition;
+    if (_box case (final start, _)) {
+      setState(() => _box = (start, event.localPosition));
+      return;
+    }
     final map = _controller;
     final box = context.findRenderObject();
     if (last == null ||
@@ -172,146 +217,174 @@ class _MapViewState extends State<MapView> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (event) =>
-        _fingers(() => _pointers[event.pointer] = event.localPosition),
+    onPointerDown: _down,
     onPointerMove: _move,
-    onPointerUp: (event) => _fingers(() => _pointers.remove(event.pointer)),
-    onPointerCancel: (event) => _fingers(() => _pointers.remove(event.pointer)),
-    child: MapLibreMap(
-      options: MapOptions(
-        style: _style,
-        initCamera: _initialCamera,
-        // While following, the map moves only about its center; see
-        // _move.
-        movements: switch (widget.centering) {
-          modes.Centering.free => MapMovements(
-            rotate: widget.orientation == modes.MapOrientation.free,
-            pitch: false,
-          ),
-          modes.Centering.following => const MapMovements.none(),
-        },
-        gestures: const MapGestures(
-          doubleTap: false,
-          doubleTapDrag: false,
-          twoFingerDrag: false,
-          secondaryDrag: false,
-          scrollWheel: false,
-        ),
-      ),
-      onMapCreated: (controller) {
-        _controller = controller;
-        widget.onMapCreated(controller);
-      },
-      onCameraMove: (event) => _reportScale(event.camera.center),
-      onStyleLoaded: (style) {
-        if (_controller case final map?) _reportScale(map.getCamera().center);
-        _loaded = style;
-        _setBrightness(style, widget.brightness);
-      },
-      onClick: switch (widget.tap) {
-        modes.MapTap() => (event) => widget.onTap(
-          event.point.place,
-          event.screenPoint,
-        ),
-        null => null,
-      },
-      layers: [
-        if ((widget.here, widget.accuracyM) case (final here?, final meters?))
-          PolygonLayer(
-            polygons: [
-              Feature(
-                geometry: Polygon.from([
-                  [
-                    for (final p in circleAround(here, meters / 1000))
-                      p.geographic,
-                  ],
-                ]),
-              ),
-            ],
-            color: const .literal(OwnshipSymbol.blue),
-            opacity: const .literal(0.15),
-            outlineColor: .literal(OwnshipSymbol.blue.withValues(alpha: 0.6)),
-          ),
-        if (widget.inactiveRoutes.isNotEmpty)
-          PolylineLayer(
-            polylines: [
-              for (final route in widget.inactiveRoutes)
-                Feature(
-                  geometry: LineString.from([
-                    for (final waypoint in route) waypoint.position.geographic,
-                  ]),
-                ),
-            ],
-            // Dimmer than the current route, even at partial intensity.
-            color: .literal(
-              Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
-            ),
-            width: const .literal(2.5),
-          ),
-        if (widget.route.length > 1)
-          PolylineLayer(
-            polylines: [
-              Feature(
-                geometry: LineString.from([
-                  for (final waypoint in widget.route)
-                    waypoint.position.geographic,
-                ]),
-              ),
-            ],
-            // Partial intensity while a direct route is drawn.
-            color: .literal(switch (widget.direct) {
-              Waypoint() => Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.5),
-              null => Theme.of(context).colorScheme.onSurface,
-            }),
-            width: const .literal(2.5),
-          ),
-        if ((widget.here, widget.direct) case (final here?, final direct?))
-          PolylineLayer(
-            polylines: [
-              Feature(
-                geometry: LineString.from([
-                  here.geographic,
-                  direct.position.geographic,
-                ]),
-              ),
-            ],
-            color: .literal(Theme.of(context).colorScheme.onSurface),
-            width: const .literal(2.5),
-          ),
-      ],
+    onPointerUp: _up,
+    onPointerCancel: _up,
+    child: Stack(
       children: [
-        WidgetLayer(
-          markers: [
-            if (widget.here case final here?)
-              Marker(
-                point: here.geographic,
-                size: const Size.square(OwnshipSymbol.size),
-                child: OwnshipSymbol(freshness: widget.hereFreshness),
+        MapLibreMap(
+          options: MapOptions(
+            style: _style,
+            initCamera: _initialCamera,
+            // While following, the map moves only about its center; see
+            // _move.
+            movements: switch (widget.centering) {
+              // A selecting drag draws its box rather than panning.
+              modes.Centering.free => MapMovements(
+                pan: widget.drag == modes.MapDrag.move,
+                rotate: widget.orientation == modes.MapOrientation.free,
+                pitch: false,
               ),
-            for (final waypoint in widget.waypoints) ...[
-              Marker(
-                point: waypoint.position.geographic,
-                size: Size.square(WaypointMark.symbolSizeOf(waypoint.type)),
-                child: WaypointSymbol(type: waypoint.type),
-              ),
-              Marker(
-                point: waypoint.position.geographic,
-                size: WaypointMark.labelSize,
-                // The label's left edge at the point, clear of the symbol.
-                alignment: Alignment.centerLeft,
-                child: WaypointLabel(
-                  text: waypoint.mapText,
-                  type: waypoint.type,
-                  display: waypoint.index == widget.reviewed
-                      ? modes.KeyDisplay.inverse
-                      : modes.KeyDisplay.plain,
+              modes.Centering.following => const MapMovements.none(),
+            },
+            gestures: const MapGestures(
+              doubleTap: false,
+              doubleTapDrag: false,
+              twoFingerDrag: false,
+              secondaryDrag: false,
+              scrollWheel: false,
+            ),
+          ),
+          onMapCreated: (controller) {
+            _controller = controller;
+            widget.onMapCreated(controller);
+          },
+          onCameraMove: (event) => _reportScale(event.camera.center),
+          onStyleLoaded: (style) {
+            if (_controller case final map?) {
+              _reportScale(map.getCamera().center);
+            }
+            _loaded = style;
+            _setBrightness(style, widget.brightness);
+          },
+          onClick: switch (widget.tap) {
+            modes.MapTap() => (event) => widget.onTap(
+              event.point.place,
+              event.screenPoint,
+            ),
+            null => null,
+          },
+          layers: [
+            if ((widget.here, widget.accuracyM) case (
+              final here?,
+              final meters?,
+            ))
+              PolygonLayer(
+                polygons: [
+                  Feature(
+                    geometry: Polygon.from([
+                      [
+                        for (final p in circleAround(here, meters / 1000))
+                          p.geographic,
+                      ],
+                    ]),
+                  ),
+                ],
+                color: const .literal(OwnshipSymbol.blue),
+                opacity: const .literal(0.15),
+                outlineColor: .literal(
+                  OwnshipSymbol.blue.withValues(alpha: 0.6),
                 ),
               ),
-            ],
+            if (widget.inactiveRoutes.isNotEmpty)
+              PolylineLayer(
+                polylines: [
+                  for (final route in widget.inactiveRoutes)
+                    Feature(
+                      geometry: LineString.from([
+                        for (final waypoint in route)
+                          waypoint.position.geographic,
+                      ]),
+                    ),
+                ],
+                // Dimmer than the current route, even at partial intensity.
+                color: .literal(
+                  Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: 0.3),
+                ),
+                width: const .literal(2.5),
+              ),
+            if (widget.route.length > 1)
+              PolylineLayer(
+                polylines: [
+                  Feature(
+                    geometry: LineString.from([
+                      for (final waypoint in widget.route)
+                        waypoint.position.geographic,
+                    ]),
+                  ),
+                ],
+                // Partial intensity while a direct route is drawn.
+                color: .literal(switch (widget.direct) {
+                  Waypoint() => Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.5),
+                  null => Theme.of(context).colorScheme.onSurface,
+                }),
+                width: const .literal(2.5),
+              ),
+            if ((widget.here, widget.direct) case (final here?, final direct?))
+              PolylineLayer(
+                polylines: [
+                  Feature(
+                    geometry: LineString.from([
+                      here.geographic,
+                      direct.position.geographic,
+                    ]),
+                  ),
+                ],
+                color: .literal(Theme.of(context).colorScheme.onSurface),
+                width: const .literal(2.5),
+              ),
+          ],
+          children: [
+            WidgetLayer(
+              markers: [
+                if (widget.here case final here?)
+                  Marker(
+                    point: here.geographic,
+                    size: const Size.square(OwnshipSymbol.size),
+                    child: OwnshipSymbol(freshness: widget.hereFreshness),
+                  ),
+                for (final waypoint in widget.waypoints) ...[
+                  Marker(
+                    point: waypoint.position.geographic,
+                    size: Size.square(WaypointMark.symbolSizeOf(waypoint.type)),
+                    child: WaypointSymbol(type: waypoint.type),
+                  ),
+                  Marker(
+                    point: waypoint.position.geographic,
+                    size: WaypointMark.labelSize,
+                    // The label's left edge at the point, clear of the symbol.
+                    alignment: Alignment.centerLeft,
+                    child: WaypointLabel(
+                      text: waypoint.mapText,
+                      type: waypoint.type,
+                      display: widget.highlighted.contains(waypoint.index)
+                          ? modes.KeyDisplay.inverse
+                          : modes.KeyDisplay.plain,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
+        if (_box case (final start, final end))
+          Positioned.fromRect(
+            rect: Rect.fromPoints(start, end),
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    width: 2,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     ),
   );

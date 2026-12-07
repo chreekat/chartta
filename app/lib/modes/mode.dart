@@ -82,22 +82,37 @@ final class PointSubPage extends SubPage {
 /// Whether POINT>'s prompt for a point to review is open.
 enum PointPrompt { none, point }
 
-/// The POINT sub-page in DEL format: deleting a waypoint.
+/// The POINT sub-page in DEL format: deleting a waypoint, or with
+/// MULTIPLE on, many.
 final class PointDelete extends SubPage {
-  const PointDelete({this.reviewing});
+  const PointDelete({this.reviewing, this.many});
 
   /// The index of the waypoint under review, the one YES deletes, if any.
   final int? reviewing;
 
+  /// The indexes of the waypoints a drag selected, the ones YES deletes,
+  /// while MULTIPLE is on; null while it is off.
+  final Set<int>? many;
+
   @override
   bool operator ==(Object other) =>
-      other is PointDelete && other.reviewing == reviewing;
+      other is PointDelete &&
+      other.reviewing == reviewing &&
+      switch ((other.many, many)) {
+        (null, null) => true,
+        (final a?, final b?) => a.length == b.length && a.containsAll(b),
+        _ => false,
+      };
 
   @override
-  int get hashCode => Object.hash(PointDelete, reviewing);
+  int get hashCode => Object.hash(
+    PointDelete,
+    reviewing,
+    many == null ? null : Object.hashAllUnordered(many!),
+  );
 
   @override
-  String toString() => 'PointDelete(reviewing: $reviewing)';
+  String toString() => 'PointDelete(reviewing: $reviewing, many: $many)';
 }
 
 /// The POINT sub-page in ADD format: adding a waypoint.
@@ -420,6 +435,9 @@ enum Action {
 
   /// NO in the DEL format's menu.
   abortDelete,
+
+  /// MULTIPLE in the DEL format.
+  toggleMultipleDelete,
   toggleRoute,
 
   /// POSITION.
@@ -600,7 +618,18 @@ SoftKeyLayout softKeys(
       left: switch ((menu, subPage)) {
         // The brightness and hue bars take the left column.
         (OpenMenu.brightness || OpenMenu.hue, _) => [],
-        (_, PointDelete()) => [],
+        (_, PointDelete(:final many)) => [
+          null,
+          null,
+          null,
+          null,
+          (
+            label: 'MULTIPLE',
+            opens: Opens.nothing,
+            display: many == null ? KeyDisplay.plain : KeyDisplay.boxed,
+            action: Action.toggleMultipleDelete,
+          ),
+        ],
         (_, _) => [
           switch (subPage) {
             PointSubPage(:final prompt, :final reviewing) => (
@@ -1298,6 +1327,18 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     Action.abortDelete,
   ) =>
     (map.copyWith(subPage: PointSubPage(reviewing: reviewing)), null),
+  (
+    MapMode(subPage: PointDelete(:final many)) && final map,
+    Action.toggleMultipleDelete,
+  ) =>
+    (
+      map.copyWith(
+        subPage: many == null
+            ? const PointDelete(many: {})
+            : const PointDelete(),
+      ),
+      null,
+    ),
 
   (final MapMode map, Action.openZoomMenu) => (
     map.copyWith(menu: OpenMenu.zoom),
@@ -1584,6 +1625,7 @@ enum MapTap {
 MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: PointAdd(naming: null)) => MapTap.dropWaypoint,
   MapMode(subPage: PointAdd(naming: int())) => null,
+  MapMode(subPage: PointDelete(many: Set())) => null,
   MapMode(subPage: PointSubPage() || PointDelete() || PointEdit(field: null)) =>
     MapTap.reviewWaypoint,
   MapMode(subPage: PointEdit(field: PointField())) => null,
@@ -1618,6 +1660,39 @@ Mode review(Mode mode, int? index) {
     _ => mode,
   };
 }
+
+/// What a one-finger drag on the map does.
+enum MapDrag {
+  /// Moves the map: pans it, or under the crosshairs turns it.
+  move,
+
+  /// Draws a box from where it starts to where it ends, selecting the
+  /// waypoints in it; see selectForDelete.
+  select,
+}
+
+/// What a one-finger drag on the map does in [mode].
+MapDrag mapDrag(Mode mode) => switch (mode) {
+  MapMode(subPage: PointDelete(many: Set())) => MapDrag.select,
+  _ => MapDrag.move,
+};
+
+/// [mode] with the waypoints [indexes], those a drag boxed, selected for
+/// YES to delete, in place of those selected before; unchanged outside
+/// MULTIPLE.
+Mode selectForDelete(Mode mode, Set<int> indexes) => switch (mode) {
+  MapMode(subPage: PointDelete(many: Set())) && final map => map.copyWith(
+    subPage: PointDelete(many: indexes),
+  ),
+  _ => mode,
+};
+
+/// The waypoints whose labels [mode] highlights: those selected in
+/// MULTIPLE, or else the one under review.
+Set<int> highlighted(Mode mode) => switch (mode) {
+  MapMode(subPage: PointDelete(many: final many?)) => many,
+  _ => {?reviewed(mode)},
+};
 
 /// The index of the waypoint under review in [mode], if any.
 int? reviewed(Mode mode) => switch (mode) {
@@ -1720,17 +1795,41 @@ int? reviewed(Mode mode) => switch (mode) {
   Routes routes,
   Navigation navigation,
 ) => switch (mode) {
-  MapMode(subPage: PointDelete(reviewing: final index?)) && final map => (
-    map.copyWith(subPage: const PointSubPage()),
+  MapMode(subPage: PointDelete(many: final many?)) && final map
+      when many.isNotEmpty =>
+    many.fold((
+      map.copyWith(subPage: const PointSubPage()),
+      waypoints,
+      routes,
+      navigation,
+    ), (deleted, index) => _deleted(deleted, index)),
+  MapMode(subPage: PointDelete(many: null, reviewing: final index?)) &&
+      final map =>
+    _deleted((
+      map.copyWith(subPage: const PointSubPage()),
+      waypoints,
+      routes,
+      navigation,
+    ), index),
+  _ => (mode, waypoints, routes, navigation),
+};
+
+/// [state]'s waypoints, routes and navigation without the waypoint [index].
+(Mode, List<Waypoint>, Routes, Navigation) _deleted(
+  (Mode, List<Waypoint>, Routes, Navigation) state,
+  int index,
+) {
+  final (mode, waypoints, routes, navigation) = state;
+  return (
+    mode,
     deleteWaypoint(waypoints, index),
     routes.leaving(index),
     switch (afterRemoval(navigation, _visits(routes.route, index))) {
       final next when next.direct == index => Navigation(leg: next.leg),
       final next => next,
     },
-  ),
-  _ => (mode, waypoints, routes, navigation),
-};
+  );
+}
 
 /// The route positions that visit the waypoint [index].
 Iterable<int> _visits(List<int> route, int index) => [

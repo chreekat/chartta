@@ -169,7 +169,14 @@ The POINT sub-page's left column:
   reviews it there too. A selection menu titled `DEL` takes the places
   of L3 and L4, attached to the left edge: `YES` deletes the reviewed
   waypoint and leaves DEL format, doing nothing while none is reviewed;
-  `NO` leaves DEL format, the review kept. No other left key shows.
+  `NO` leaves DEL format, the review kept. The only other left key is
+  `MULTIPLE` at L5, maintained, which the TSD lacks: while it is on, a
+  one-finger drag on the map draws a box from where it starts to where it
+  ends instead of moving the map, and on release selects the waypoints
+  inside, their labels inverse, in place of those selected before. A
+  pinch still zooms; a tap does nothing. `YES` then deletes every
+  selected waypoint, doing nothing while none is. Turning `MULTIPLE` on
+  ends the review; turning it off drops the selection.
 
 On the POINT sub-page outside ADD format, a tap on a waypoint's symbol or
 label reviews it: its label turns inverse, and the status window shows
@@ -340,10 +347,10 @@ Exactly these:
 
 | Gesture | Effect |
 |---|---|
-| one-finger drag | pan; under the crosshairs, turn the map about the position while `N-UP` is off, nothing while it is on |
+| one-finger drag | pan; under the crosshairs, turn the map about the position while `N-UP` is off, nothing while it is on; in the POINT sub-page's DEL format with `MULTIPLE` on, box the waypoints to delete |
 | pinch | zoom, about the pinch center, scale only; under the crosshairs, about the position |
 | two-finger twist | turn the map, only while `N-UP` is off; nothing under the crosshairs |
-| tap | in the POINT sub-page's ADD format before its label prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page, and on the ROUTE sub-page outside DEL, DIR and DRAW formats, review the waypoint it touched; in the ROUTE sub-page's DRAW format, put the waypoint it touched, or else a new one where it touched, on the route's end; in its DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
+| tap | in the POINT sub-page's ADD format before its label prompt, drop a waypoint where it touched; elsewhere on the POINT sub-page but under `MULTIPLE`, and on the ROUTE sub-page outside DEL, DIR and DRAW formats, review the waypoint it touched; in the ROUTE sub-page's DRAW format, put the waypoint it touched, or else a new one where it touched, on the route's end; in its DEL format, take the waypoint it touched out of the route; in its DIR format, set a direct route to it |
 
 Orientation is a soft key: `N-UP` boxed holds north up and the twist does
 nothing; `N-UP` unboxed frees the map to the twist, and pressing `N-UP`
