@@ -39,8 +39,9 @@ strip behind them, as on the TSD. The TSD's top row, T1 to T4, sits just
 above L1 and R1 rather than at the top of the display, in reach of a
 thumb on a phone held in one hand. Like the MPD's buttons, every slot
 sits in the same place on every page, on a lattice of lines after the
-MPD's: the side columns' six a key's height apart, with a pitch and a
-half below the last for the bottom row; the rows' four spread across the
+MPD's: the side columns' six a key's height apart, with 2.3 pitches
+below the last, more than the MPD's 1.9, so the bottom row and the
+windows above it keep clear of L6 and R6; the rows' four spread across the
 display's width, as many pitches in from each side as on the MPD, so
 their pitch follows the phone's width. Each slot is a pitch wide and
 centered on its line, and a label sits on its line at its edge, running

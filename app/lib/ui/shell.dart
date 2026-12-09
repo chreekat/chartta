@@ -133,10 +133,11 @@ class Shell extends StatelessWidget {
   /// The number of key slots in each side column.
   static const int columnSlots = 6;
 
-  /// The key lattice, after the MPD's (measured on the manual's p.185):
-  /// the side columns' lines a key's height apart, with this many of those
-  /// pitches below the last, room for the bottom row and its windows.
-  static const double _rowsBelow = 1.89;
+  /// The key lattice, after the MPD's: the side columns' lines a key's
+  /// height apart, with this many of those pitches below the last, room
+  /// for the bottom row and the windows above it; the MPD has 1.89
+  /// (measured on the manual's p.185).
+  static const double _rowsBelow = 2.3;
 
   /// The rows' lines, as many pitches in from each side as on the MPD.
   static const double _columnsInset = 1.4;
@@ -967,7 +968,10 @@ class _Bezel extends CustomPainter {
     const v = SoftKey.minHeight;
     final top = size.height - Shell._topRowBottom - v;
     final p = Shell.rowSlotWidth(size.width);
-    final rows = [for (var i = 0; i < 6; i++) top + (1.5 + i) * v];
+    final rows = [
+      for (var i = 0; i < Shell.columnSlots; i++)
+        size.height - Shell.columnBottom - (Shell.columnSlots - i - 0.5) * v,
+    ];
     final columns = [for (var j = 0; j < 4; j++) (Shell._columnsInset + j) * p];
     for (final c in columns) {
       canvas.drawLine(Offset(c, top), Offset(c, top + 14), tick);
