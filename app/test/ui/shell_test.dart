@@ -250,9 +250,13 @@ void main() {
     expect(changes.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
   });
 
-  testWidgets('the present position window shows under the status '
-      'window, in one place with or without it', (tester) async {
-    Future<Rect> position(Status? status) async {
+  testWidgets('a status window takes the present position window\'s '
+      'place', (tester) async {
+    Future<Rect> line(
+      String text, {
+      Status? status,
+      List<String>? position,
+    }) async {
       await tester.pumpWidget(
         host(
           Shell(
@@ -260,17 +264,19 @@ void main() {
             map: const ColoredBox(color: Colors.green),
             onKey: (_) {},
             status: status,
-            presentPosition: const ['', 'N68 10.39 E024 5.53'],
+            presentPosition: position,
           ),
         ),
       );
-      return tester.getRect(find.textContaining('N68 10.39'));
+      return tester.getRect(find.textContaining(text));
     }
 
-    final alone = await position(null);
-    final under = await position(const StatusLine('W01'));
-    expect(under, alone);
-    expect(under.top, greaterThan(tester.getRect(find.text('W01')).bottom));
+    final position = await line(
+      'N68 10.39',
+      position: const ['', 'N68 10.39 E024 5.53'],
+    );
+    final status = await line('W01', status: const StatusLine('W01'));
+    expect(status.bottom, moreOrLessEquals(position.bottom, epsilon: 1));
   });
 
   testWidgets('advisories show in a strip across the top, and CLR clears '

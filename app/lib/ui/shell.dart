@@ -743,14 +743,14 @@ class Shell extends StatelessWidget {
                   freshness: presentPositionFreshness,
                 ),
               ),
-            // Above the present position window's place, or the keyboard
-            // while one is up.
+            // In the present position window's place, or above the
+            // keyboard while one is up.
             if (status case final status?)
               Positioned(
                 left: SoftKey.edgeMargin,
                 right: SoftKey.edgeMargin,
                 bottom: math.max(
-                  _positionWindowTop + SoftKey.edgeMargin,
+                  _positionWindowBottom,
                   MediaQuery.viewInsetsOf(context).bottom + SoftKey.edgeMargin,
                 ),
                 child: _StatusWindow(

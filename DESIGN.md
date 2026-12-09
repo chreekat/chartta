@@ -54,8 +54,10 @@ texts sit at one height, a key without a page arrow keeping the arrow's
 room empty, as on the TSD. A key is at least 56 dp tall, and its whole
 cell takes the touch; a side key's cell widens to its label, so all of
 a long label does too. A sub-page's
-status window, a boxed line of text, sits just above the present
-position window's place, or above the keyboard while one is up. Each
+status window, a boxed line of text, sits in the present position
+window's place, which no sub-page with a status window shows, as the
+TSD's review window sits just above its bottom row; or above the
+keyboard while one is up. Each
 window has a place of its own, kept whatever else shows, so none moves
 when another opens.
 Advisories show as the EUFD's do, in a black strip across the top of
