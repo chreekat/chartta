@@ -233,7 +233,8 @@ window's place, its lower edge tucked
 behind it, and stays there whether POSITION is on or off, as on the TSD; in a
 rounded box like the review window's:
 the index of the point navigation heads to, then its distance from the
-phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
+phone in kilometers (`W01  9.1 KM`), under 200 m in whole meters
+(`W01  85 M`), the number larger than the rest.
 The distance shows once the phone's position is known. Below it, as on
 the TSD, the ETE, in the larger digits: `HH:MM` from five minutes on,
 `M:SS` under. It comes from the closing speed, how fast the

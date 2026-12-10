@@ -914,14 +914,22 @@ class _WaypointStatus extends StatelessWidget {
             TextSpan(text: indexText),
             // Fixed columns, blank until known, so the window keeps its
             // size.
+            // Whole meters under 200 m.
             TextSpan(
               text: switch (distance) {
+                final km? when km < 0.2 => (km * 1000).round().toString(),
                 final km? => km.toStringAsFixed(1),
                 null => '',
               }.padLeft(7),
               style: style.copyWith(fontSize: 19),
             ),
-            TextSpan(text: distance == null ? '   ' : ' KM'),
+            TextSpan(
+              text: switch (distance) {
+                final km? when km < 0.2 => ' M ',
+                _? => ' KM',
+                null => '   ',
+              },
+            ),
             // ETE below, as on the TSD, its line kept while unknown.
             TextSpan(
               text:
