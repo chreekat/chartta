@@ -27,8 +27,8 @@ abstract final class WaypointMark {
 }
 
 /// A waypoint's symbol for its [type]: a plain waypoint's bold ink ring
-/// around the background color, or a hollow pictogram in ink: PARKING a
-/// car, START an arrow out of a ring, BREAK a cup, NIGHT STOP a tent, END
+/// around the background color, or a hollow pictogram in ink: PARKING the
+/// European parking sign, START an arrow out of a ring, BREAK a cup, NIGHT STOP a tent, END
 /// an arrow into a ring.
 class WaypointSymbol extends StatelessWidget {
   const WaypointSymbol({this.type = PointType.waypoint, super.key});
@@ -94,22 +94,32 @@ class _PictogramPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.miter;
     switch (type) {
       case PointType.parking:
-        // A car from the side: its body, cabin, and wheels.
+        // The European parking sign: a bold P in a rounded square.
         outline(
-          Path()
-            ..moveTo(w * 0.08, h * 0.7)
-            ..lineTo(w * 0.08, h * 0.5)
-            ..lineTo(w * 0.25, h * 0.47)
-            ..lineTo(w * 0.36, h * 0.28)
-            ..lineTo(w * 0.68, h * 0.28)
-            ..lineTo(w * 0.8, h * 0.47)
-            ..lineTo(w * 0.92, h * 0.52)
-            ..lineTo(w * 0.92, h * 0.7)
-            ..close(),
+          Path()..addRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(w * 0.1, h * 0.1, w * 0.9, h * 0.9),
+              Radius.circular(w * 0.12),
+            ),
+          ),
         );
-        canvas
-          ..drawCircle(Offset(w * 0.28, h * 0.74), w * 0.1, fill)
-          ..drawCircle(Offset(w * 0.72, h * 0.74), w * 0.1, fill);
+        canvas.drawPath(
+          Path()
+            // Proportioned after the road sign's.
+            ..moveTo(w * 0.354, h * 0.78)
+            ..lineTo(w * 0.354, h * 0.27)
+            ..lineTo(w * 0.54, h * 0.27)
+            ..arcToPoint(
+              Offset(w * 0.54, h * 0.495),
+              radius: Radius.circular(h * 0.1125),
+            )
+            ..lineTo(w * 0.354, h * 0.495),
+          Paint()
+            ..color = ink
+            ..strokeWidth = w * 0.1
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.miter,
+        );
       case PointType.start:
         // An arrow leaving a ring.
         outline(

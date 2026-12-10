@@ -419,7 +419,7 @@ use the phone's own compass or heading, which are not trusted.
   only inside its outlines, the map around them.
 - A plain waypoint is a small, bold green ring around black, about half
   ownpos's width; the other types are line pictograms, twice
-  that size: a car for `PARKING`, a short hollow arrow out of a ring for
+  that size: the European parking sign, a bold P in a rounded square, for `PARKING`, a short hollow arrow out of a ring for
   `START`, a cup for `BREAK`, a tent for `NIGHT STOP`, and the arrow into
   a ring for `END`. Each sits at its position with its label beside
   it, or its index when it has none, each on the background color like
