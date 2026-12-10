@@ -28,15 +28,23 @@ void main() {
     expect(closingSpeed(c), closeTo(4, 1e-6));
   });
 
-  test('a closing speed needs a minute of distances', () {
+  test('a closing speed needs 15 s of distances', () {
     final short = walk(
       const Closing(),
       from: 0,
-      seconds: 30,
+      seconds: 10,
       startKm: 5,
       kmh: 4,
     );
     expect(closingSpeed(short), isNull);
+    final enough = walk(
+      short,
+      from: 10,
+      seconds: 10,
+      startKm: 5 - 4 * 10 / 3600,
+      kmh: 4,
+    );
+    expect(closingSpeed(enough), closeTo(4, 1e-6));
     expect(closingSpeed(const Closing()), isNull);
   });
 

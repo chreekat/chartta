@@ -911,9 +911,9 @@ class _WaypointStatus extends StatelessWidget {
         TextSpan(
           style: style,
           children: [
-            TextSpan(text: indexText),
             // Fixed columns, blank until known, so the window keeps its
             // size.
+            TextSpan(text: indexText.padRight(3)),
             // Whole meters under 200 m.
             TextSpan(
               text: switch (distance) {
@@ -930,12 +930,12 @@ class _WaypointStatus extends StatelessWidget {
                 null => '   ',
               },
             ),
-            // ETE below, as on the TSD, its line kept while unknown.
+            // ETE below, as on the TSD: a lone 0 while unknown.
             TextSpan(
               text:
                   '\n${switch (ete) {
                     final ete? => eteText(ete),
-                    null => '',
+                    null => '0',
                   }.padLeft(6)}',
               style: style.copyWith(fontSize: 19),
             ),

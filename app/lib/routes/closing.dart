@@ -22,7 +22,7 @@ final class Closing {
 const closingWindow = Duration(minutes: 5);
 
 /// How long the distances must span to give a closing speed.
-const closingSpan = Duration(minutes: 1);
+const closingSpan = Duration(seconds: 15);
 
 /// The closing speed below which there is no ETE, in km/h: about a
 /// tenth of walking pace.

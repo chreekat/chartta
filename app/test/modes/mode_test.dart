@@ -1196,7 +1196,7 @@ void waypointStatusTests() {
       );
     });
 
-    test('shows only on the main page, and only with a destination', () {
+    test('shows only on the main page, blank without a destination', () {
       for (final subPage in [const PointSubPage(), const RouteSubPage()]) {
         expect(
           waypointStatus(
@@ -1209,10 +1209,11 @@ void waypointStatusTests() {
           isNull,
         );
       }
-      expect(
-        waypointStatus(main, const Navigation(), [], waypoints, here),
-        isNull,
-      );
+      // No point to head to: the window stays, blank.
+      expect(waypointStatus(main, const Navigation(), [], waypoints, here), (
+        indexText: '',
+        distance: null,
+      ));
     });
   });
 }

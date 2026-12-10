@@ -240,10 +240,11 @@ the TSD, the ETE, in the larger digits: `HH:MM` from five minutes on,
 `M:SS` under. It comes from the closing speed, how fast the
 straight-line distance to the point has shrunk over the last five
 minutes (a line fitted through the distances at each fix's time), so a
-winding trail slows it as it should; it shows once that spans a minute,
-and not below 0.5 km/h or past ten hours. A new point starts the
-distances over, keeping the last closing speed until they span a
-minute. Without a point to head to, the window does not show.
+winding trail slows it as it should; it shows once that spans 15 s,
+and not below 0.5 km/h or past ten hours; otherwise a lone `0`. A new
+point starts the distances over, keeping the last closing speed until
+they span 15 s. Without a point to head to, the window stays, blank but
+for that `0`.
 
 The ROUTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the

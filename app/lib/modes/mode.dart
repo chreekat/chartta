@@ -1523,7 +1523,7 @@ int? pointToReview(
 /// The waypoint status window in [mode]: on the main page and the SHOW
 /// sub-page, while WAYPOINT DATA is on, the point [navigation] heads to
 /// along [route], and its distance in
-/// kilometers from [here] if known; null without a destination.
+/// kilometers from [here] if known; both blank without a destination.
 ({String indexText, double? distance})? waypointStatus(
   Mode mode,
   Navigation navigation,
@@ -1545,6 +1545,14 @@ int? pointToReview(
       indexText: target.indexText,
       distance: here == null ? null : distanceKm(here, target.position),
     ),
+  (
+    MapMode(
+      subPage: NoSubPage() || ShowSubPage(),
+      waypointData: WaypointData.shown,
+    ),
+    null,
+  ) =>
+    (indexText: '', distance: null),
   _ => null,
 };
 
