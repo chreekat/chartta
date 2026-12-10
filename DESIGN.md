@@ -211,13 +211,13 @@ not built.) Deleting a waypoint takes it out of every route too.
 Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
 Passing it moves on to the point after, as the TSD sequences a
-route, scaled down to walking: coming within 30 m of it from any side, or
-crossing a threshold through it within 150 m of it, from the side the
-way in comes from. The threshold is square to the way in on the outside
+route, scaled down to walking: reaching a threshold through it within
+150 m of it, from the side the way in comes from, or coming within 30 m
+of it from beyond the threshold, rejoining the route. The threshold is square to the way in on the outside
 of a turn and bisects the turn on its inside; without a turn it is
 square to the way in on both sides. Where no route point comes before
 it (the first, or a direct route's point), the way in starts at the
-phone's first position after it was set. Editing
+phone's first position after it was set; until then, nothing passes it. Editing
 the route keeps navigation on the same point; a point put in its place
 comes next, and if it leaves the route, the one after it does. In the bottom
 row's middle gap, between B2 and B3, the command heading shows the

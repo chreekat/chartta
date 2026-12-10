@@ -24,31 +24,36 @@ void main() {
     expect(destination(const Navigation(), []), isNull);
   });
 
-  test('coming within 30 m of the next route point moves on to the one '
-      'after it', () {
+  test('the first fix with no way in, even beside the point, only marks '
+      'where the way in starts', () {
     final near = Place(lat: at(1).lat + nearby, lon: 24);
     expect(
       arrive(const Navigation(), route, waypoints, null, near),
-      const Navigation(leg: 1),
-    );
-    expect(
-      arrive(const Navigation(), route, waypoints, null, at(2)),
-      Navigation(origin: at(2)),
+      Navigation(origin: near),
     );
   });
 
   test('arriving at a direct route\'s point ends the direct route; at a '
       'route point, the route goes on after it', () {
+    // From the south, through the point.
+    Place south(Place p, double degrees) =>
+        Place(lat: p.lat - degrees, lon: p.lon);
     expect(
-      arrive(const Navigation(direct: 2), route, waypoints, null, at(2)),
+      arrive(
+        Navigation(direct: 2, origin: south(at(2), 0.01)),
+        route,
+        waypoints,
+        south(at(2), nearby),
+        at(2),
+      ),
       const Navigation(leg: 2),
     );
     expect(
       arrive(
-        const Navigation(leg: 1, direct: 4),
+        Navigation(leg: 1, direct: 4, origin: south(at(4), 0.01)),
         route,
         waypoints,
-        null,
+        south(at(4), nearby),
         at(4),
       ),
       const Navigation(leg: 1),
@@ -116,6 +121,17 @@ void main() {
 
     test('abeam, further than 150 m, does not', () {
       expect(arrive(onLeg1, north, points, m(170, 990), m(170, 1010)), onLeg1);
+    });
+
+    test('within 30 m on the way in does not, as on the TSD', () {
+      expect(arrive(onLeg1, north, points, m(0, 960), m(0, 975)), onLeg1);
+    });
+
+    test('within 30 m past the threshold does, rejoining from beyond', () {
+      expect(
+        arrive(onLeg1, north, points, m(10, 1040), m(10, 1025)),
+        const Navigation(leg: 2),
+      );
     });
 
     test('back across the threshold does not', () {

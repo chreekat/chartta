@@ -44,7 +44,7 @@ int? destination(Navigation navigation, List<int> route) =>
     navigation.direct ??
     (navigation.leg < route.length ? route[navigation.leg] : null);
 
-/// How near the destination counts as there, from any side.
+/// How near the destination counts as there, past its threshold.
 const arrivalRadiusKm = 0.03;
 
 /// How far to either side of the destination passing it counts as there.
@@ -53,9 +53,10 @@ const passingReachKm = 0.15;
 /// [navigation] once the phone moves from [previous] to [here]: there at
 /// its destination, a direct route ends, the route going on after its
 /// point if the route visits it; otherwise the route moves on to its next
-/// point. The phone is there within [arrivalRadiusKm] of it, or on
-/// crossing its threshold within [passingReachKm], as the TSD sequences a
-/// route: see [_passed].
+/// point. The phone is there on crossing the point's threshold within
+/// [passingReachKm], or within [arrivalRadiusKm] of the point beyond it,
+/// as the TSD sequences a route (DCS AH-64D manual, p. 310): see
+/// [_threshold]. Without a way in, it is never there.
 Navigation arrive(
   Navigation navigation,
   List<int> route,
@@ -79,17 +80,20 @@ Navigation arrive(
         _ => null,
       } ??
       navigation.origin;
-  final there =
-      distanceKm(here, target.position) <= arrivalRadiusKm ||
-      (from != null &&
-          previous != null &&
-          _passed(
-            from,
-            target.position,
-            position >= 0 ? positionOf(position + 1) : null,
-            previous,
-            here,
-          ));
+  final there = switch (from) {
+    final from? => switch (_threshold(
+      from,
+      target.position,
+      position >= 0 ? positionOf(position + 1) : null,
+    )) {
+      final threshold? =>
+        (previous != null && threshold.crossed(previous, here)) ||
+            (distanceKm(here, target.position) <= arrivalRadiusKm &&
+                threshold.beyond(here)),
+      null => false,
+    },
+    null => false,
+  };
   if (there) {
     return switch (navigation.direct) {
       final direct? when route.contains(direct) => Navigation(
@@ -104,13 +108,12 @@ Navigation arrive(
       : navigation;
 }
 
-/// Whether moving from [previous] to [here] passes [point], coming from
-/// [from] and going on to [next], if any, as the TSD sequences a route
-/// point (DCS AH-64D manual, p. 310): across a threshold through it, within
-/// [passingReachKm] of it, from the side [from] is on. On the outside of a
-/// turn the threshold is square to the way in; on the inside, it bisects
-/// the turn. Without a turn, it is square to the way in on both sides.
-bool _passed(Place from, Place point, Place? next, Place previous, Place here) {
+/// The threshold through [point], coming from [from] and going on to
+/// [next], if any, as the TSD's for a route point (DCS AH-64D manual,
+/// p. 310): on the outside of a turn it is square to the way in; on the
+/// inside, it bisects the turn. Without a turn, it is square to the way in
+/// on both sides. Null when [from] is at [point].
+_Threshold? _threshold(Place from, Place point, Place? next) {
   // Kilometers east and north of [point]: flat enough this close.
   final kmPerLon = _kmPerDegree * cos(point.lat * pi / 180);
   _Vector local(Place p) => _Vector(
@@ -118,7 +121,7 @@ bool _passed(Place from, Place point, Place? next, Place previous, Place here) {
     (p.lat - point.lat) * _kmPerDegree,
   );
   final back = local(from).unit;
-  if (back == null) return false;
+  if (back == null) return null;
   final left = _Vector(-back.y, back.x);
   final right = _Vector(back.y, -back.x);
   final bisector = switch (next) {
@@ -128,26 +131,55 @@ bool _passed(Place from, Place point, Place? next, Place previous, Place here) {
     },
     null => null,
   };
-  final thresholds = switch (bisector) {
+  return _Threshold(local, back, switch (bisector) {
     // A turn, not straight on nor back.
     final inside? when inside.cross(back).abs() > 1e-6 => [
       inside,
       if (left.dot(inside) < 0) left else right,
     ],
     _ => [left, right],
-  };
-  final a = local(previous);
-  final b = local(here);
-  for (final ray in thresholds) {
-    final behind = ray.cross(back).sign;
-    final sideA = ray.cross(a);
-    final sideB = ray.cross(b);
-    if (sideA * behind < 0 || sideB * behind >= 0) continue;
-    final crossing = a + (b - a) * (sideA / (sideA - sideB));
-    final along = crossing.dot(ray);
-    if (along >= 0 && along <= passingReachKm) return true;
+  });
+}
+
+/// A route point's threshold: [rays] from the point, one to each side of
+/// the way in, which comes from along [back].
+final class _Threshold {
+  const _Threshold(this.local, this.back, this.rays);
+
+  /// A place in flat kilometers from the point.
+  final _Vector Function(Place) local;
+
+  final _Vector back;
+  final List<_Vector> rays;
+
+  /// Whether moving from [previous] to [here] reaches the threshold from
+  /// the way in's side, within [passingReachKm] of the point.
+  bool crossed(Place previous, Place here) {
+    final a = local(previous);
+    final b = local(here);
+    for (final ray in rays) {
+      final behind = ray.cross(back).sign;
+      final sideA = ray.cross(a);
+      final sideB = ray.cross(b);
+      // From the way in's side, ending on the threshold or past it.
+      if (sideA * behind <= 0 || sideB * behind > 0) continue;
+      final crossing = a + (b - a) * (sideA / (sideA - sideB));
+      final along = crossing.dot(ray);
+      if (along >= 0 && along <= passingReachKm) return true;
+    }
+    return false;
   }
-  return false;
+
+  /// Whether [here] is past the threshold, on the side away from the way
+  /// in.
+  bool beyond(Place here) {
+    final b = local(here);
+    final side = back.cross(b).sign;
+    // On the way in's line: beyond only on the far side of the point.
+    if (side == 0) return b.dot(back) < 0;
+    final ray = rays.firstWhere((r) => back.cross(r).sign == side);
+    return ray.cross(b) * ray.cross(back) < 0;
+  }
 }
 
 /// Kilometers per degree of latitude.
