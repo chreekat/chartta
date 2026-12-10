@@ -16,6 +16,7 @@ import 'map/map_view.dart';
 import 'map/pick.dart';
 import 'modes/mode.dart';
 import 'points/waypoint.dart';
+import 'routes/closing.dart';
 import 'routes/navigation.dart';
 import 'routes/route.dart';
 import 'ui/hue.dart';
@@ -66,6 +67,19 @@ class _MapPageState extends State<MapPage> {
 
   /// Where navigation stands along [_route].
   Navigation _navigation = const Navigation();
+
+  /// The distances to navigation's destination, for its ETE.
+  Closing _closing = const Closing();
+
+  /// The time to navigation's destination at the pace it has been closing.
+  Duration? get _ete => switch ((
+    waypointNumbered(_waypoints, destination(_navigation, _route)),
+    _tracking.here,
+  )) {
+    (final target?, final here?) when target.index == _closing.destination =>
+      ete(distanceKm(here, target.position), closingSpeed(_closing)),
+    _ => null,
+  };
 
   /// The map's scale at the display's center, once known.
   double? _metersPerPixel;
@@ -147,8 +161,10 @@ class _MapPageState extends State<MapPage> {
     _lifecycle.dispose();
   }
 
-  void _onLocation(LocationEvent event) =>
-      _follow(track(_tracking, event, DateTime.now()));
+  void _onLocation(LocationEvent event) => _follow(
+    track(_tracking, event, DateTime.now()),
+    fix: event is Fix ? event : null,
+  );
 
   /// Checks for a fix if the regular ones have stopped, and redraws, as
   /// what is shown ages with the clock (the present position window's age of the last fix).
@@ -162,15 +178,31 @@ class _MapPageState extends State<MapPage> {
   Future<void> _checkFix() async {
     setState(() => _tracking = checking(_tracking));
     final fix = await phonePosition();
-    if (mounted) _follow(checked(_tracking, fix, DateTime.now()));
+    if (mounted) _follow(checked(_tracking, fix, DateTime.now()), fix: fix);
   }
 
   /// Takes [next] as the tracked position, navigation and, under the crosshairs, the
-  /// map following a move, and the cleared advisories still in force.
-  void _follow(Tracking next) => setState(() {
+  /// map following a move, the distance to the destination at the time of
+  /// its [fix], and the cleared advisories still in force.
+  void _follow(Tracking next, {Fix? fix}) => setState(() {
     if ((_tracking.here, next.here) case (final from, final to?)
         when next.lastFix != _tracking.lastFix) {
       _navigation = arrive(_navigation, _route, _waypoints, from, to);
+      if (fix != null) {
+        final target = waypointNumbered(
+          _waypoints,
+          destination(_navigation, _route),
+        );
+        _closing = switch (target) {
+          final target? => closingAfter(
+            _closing,
+            target.index,
+            fix.at,
+            distanceKm(to, target.position),
+          ),
+          null => const Closing(),
+        };
+      }
       // Crosshairs: the map follows the position.
       if ((mapOf(_mode), _map) case (
         MapMode(centering: Centering.following),
@@ -276,7 +308,7 @@ class _MapPageState extends State<MapPage> {
     }
     final fix = await phonePosition();
     if (fix != null && mounted) {
-      _follow(track(_tracking, fix, DateTime.now()));
+      _follow(track(_tracking, fix, DateTime.now()), fix: fix);
     }
     return fix?.place ?? _tracking.here;
   }
@@ -482,6 +514,7 @@ class _MapPageState extends State<MapPage> {
                 _waypoints,
                 _tracking.here,
               ),
+              waypointEte: _ete,
               advisories: [
                 for (final advisory in _shownAdvisories) advisoryText(advisory),
               ],

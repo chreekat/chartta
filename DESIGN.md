@@ -232,8 +232,14 @@ behind it, and stays there whether POSITION is on or off, as on the TSD; in a
 rounded box like the review window's:
 the index of the point navigation heads to, then its distance from the
 phone in kilometers (`W01  9.1 KM`), the number larger than the rest.
-The distance shows once the phone's position is known; the TSD's ETE is
-left out. Without a point to head to, the window does not show.
+The distance shows once the phone's position is known. Below it, as on
+the TSD, the ETE, in the larger digits: `HH:MM` from five minutes on,
+`M:SS` under. It comes from the closing speed, how fast the
+straight-line distance to the point has shrunk over the last five
+minutes (a line fitted through the distances at each fix's time), so a
+winding trail slows it as it should; it shows once that spans a minute,
+and not below 0.5 km/h or past ten hours. A new point starts the
+distances over. Without a point to head to, the window does not show.
 
 The ROUTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the

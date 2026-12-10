@@ -60,6 +60,7 @@ Future<void> _askNotifications() async {
 Fix _fixOf(Position fix) => Fix(
   Place(lat: fix.latitude, lon: fix.longitude),
   accuracyM: fix.accuracy,
+  at: fix.timestamp,
 );
 
 /// The phone's position, a fix each second, for as

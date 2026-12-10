@@ -25,12 +25,15 @@ final class TrackingStarted extends LocationEvent {
 
 /// A fix.
 final class Fix extends LocationEvent {
-  const Fix(this.place, {required this.accuracyM});
+  const Fix(this.place, {required this.accuracyM, required this.at});
 
   final Place place;
 
   /// The radius, in meters, the true position is likely within.
   final double accuracyM;
+
+  /// When the fix was taken, which may be before it arrived.
+  final DateTime at;
 }
 
 /// The position cannot be read, for [trouble].

@@ -6,7 +6,7 @@ void main() {
   final now = DateTime.utc(2026, 12, 3, 12);
   DateTime ago(int seconds) => now.subtract(Duration(seconds: seconds));
   const here = Place(lat: 68, lon: 24);
-  const fix = Fix(here, accuracyM: 12);
+  final fix = Fix(here, accuracyM: 12, at: now);
 
   group('events', () {
     test('a fix is the position, now, and ends trouble and any check', () {

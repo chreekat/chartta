@@ -9,6 +9,7 @@ import '../geo/geo.dart';
 import 'grid.dart';
 import '../modes/mode.dart';
 import '../points/waypoint.dart';
+import '../routes/closing.dart';
 import 'label_text.dart';
 import 'soft_key.dart';
 
@@ -49,6 +50,7 @@ class Shell extends StatelessWidget {
     this.metersPerPixel,
     this.presentPosition,
     this.waypointStatus,
+    this.waypointEte,
     this.presentPositionFreshness = Freshness.live,
     this.advisories = const [],
     this.onClearAdvisories,
@@ -116,6 +118,9 @@ class Shell extends StatelessWidget {
 
   /// The waypoint status window's point and distance, while it shows.
   final ({String indexText, double? distance})? waypointStatus;
+
+  /// The time to the waypoint status window's point, if known.
+  final Duration? waypointEte;
 
   /// Whether the present position is current; the window fades once not.
   final Freshness presentPositionFreshness;
@@ -732,6 +737,7 @@ class Shell extends StatelessWidget {
                 child: _WaypointStatus(
                   indexText: indexText,
                   distance: distance,
+                  ete: waypointEte,
                 ),
               ),
             if (presentPosition case final lines?)
@@ -884,10 +890,15 @@ class _PositionWindow extends StatelessWidget {
 /// The waypoint status window, as the TSD's: the point's [indexText] and its
 /// [distance] in kilometers, the number larger than the rest.
 class _WaypointStatus extends StatelessWidget {
-  const _WaypointStatus({required this.indexText, required this.distance});
+  const _WaypointStatus({
+    required this.indexText,
+    required this.distance,
+    required this.ete,
+  });
 
   final String indexText;
   final double? distance;
+  final Duration? ete;
 
   @override
   Widget build(BuildContext context) {
@@ -911,6 +922,15 @@ class _WaypointStatus extends StatelessWidget {
               style: style.copyWith(fontSize: 19),
             ),
             TextSpan(text: distance == null ? '   ' : ' KM'),
+            // ETE below, as on the TSD, its line kept while unknown.
+            TextSpan(
+              text:
+                  '\n${switch (ete) {
+                    final ete? => eteText(ete),
+                    null => '',
+                  }.padLeft(6)}',
+              style: style.copyWith(fontSize: 19),
+            ),
           ],
         ),
       ),
