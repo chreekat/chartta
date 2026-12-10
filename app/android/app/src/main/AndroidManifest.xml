@@ -2,6 +2,11 @@
     <!-- Android grants the fine permission only to an app that also asks for the coarse one. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Tracking on with the screen off or the app behind another: see
+         foregroundNotificationConfig in lib/location/gps.dart. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="chartta"
         android:name="${applicationName}"

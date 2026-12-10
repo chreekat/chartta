@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../tracking/tracking.dart';
@@ -44,6 +45,17 @@ Future<Fix?> phonePosition() async {
   }
 }
 
+/// Asks for the notification permission, if the phone wants one, so the
+/// notification tracking holds up shows; tracking goes on without it.
+Future<void> _askNotifications() async {
+  try {
+    await const MethodChannel('chartta/notifications')
+        .invokeMethod<void>('ask');
+  } on Object {
+    // No such channel off Android, or any failure: tracking needs none.
+  }
+}
+
 /// [fix] as the app keeps it.
 Fix _fixOf(Position fix) => Fix(
   Place(lat: fix.latitude, lon: fix.longitude),
@@ -51,11 +63,13 @@ Fix _fixOf(Position fix) => Fix(
 );
 
 /// The phone's position, a fix each second, for as
-/// long as it is listened to: when location is off or refused, it says
-/// so, and tracks again once location comes back on or the app is
-/// [resumed] (where a refused permission may have been granted).
+/// long as it is listened to, the app in front or not: when location is
+/// off or refused, it says so, and tracks again once location comes back
+/// on or the app is [resumed] (where a refused permission may have been
+/// granted).
 Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
   var ask = true;
+  var notificationsAsked = false;
   while (true) {
     final trouble = await _trouble(ask: ask);
     ask = false;
@@ -63,6 +77,11 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
       yield Unavailable(trouble);
       await _either(Geolocator.getServiceStatusStream(), resumed);
       continue;
+    }
+    // After the location prompt, as Android shows one prompt at a time.
+    if (!notificationsAsked) {
+      notificationsAsked = true;
+      await _askNotifications();
     }
     yield const TrackingStarted();
     // Fixes until the position stream fails or ends, or location goes off,
@@ -76,6 +95,14 @@ Stream<LocationEvent> phoneLocation({required Stream<void> resumed}) async* {
           locationSettings: AndroidSettings(
             accuracy: LocationAccuracy.best,
             intervalDuration: const Duration(seconds: 1),
+            // A foreground service, so fixes keep coming with the screen
+            // off or the app behind another, as long as the app runs.
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'Chartta',
+              notificationText: 'Tracking your position',
+              notificationChannelName: 'Position tracking',
+              setOngoing: true,
+            ),
           ),
         ).listen(
           (fix) {

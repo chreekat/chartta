@@ -377,6 +377,11 @@ in force, and shows again if it clears up and later returns. Tracking
 starts again by itself once location comes back on, or when chartta
 returns to the foreground with the permission granted.
 
+Tracking goes on while chartta runs, with the screen off or another app
+in front, under an ongoing notification, `Tracking your position`;
+chartta asks to show notifications once location is granted, and tracks
+either way. There is no turning it off yet.
+
 ## Bearings
 
 Bearings are magnetic, as on the TSD: what a compass in hand reads. The
