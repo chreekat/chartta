@@ -112,15 +112,15 @@ void main() {
     const north = [1, 2, 3, 4];
     const onLeg1 = Navigation(leg: 1);
 
-    test('abeam, within 150 m, moves on', () {
+    test('abeam, within 100 m, moves on', () {
       expect(
-        arrive(onLeg1, north, points, m(130, 990), m(130, 1010)),
+        arrive(onLeg1, north, points, m(90, 990), m(90, 1010)),
         const Navigation(leg: 2),
       );
     });
 
-    test('abeam, further than 150 m, does not', () {
-      expect(arrive(onLeg1, north, points, m(170, 990), m(170, 1010)), onLeg1);
+    test('abeam, further than 100 m, does not', () {
+      expect(arrive(onLeg1, north, points, m(120, 990), m(120, 1010)), onLeg1);
     });
 
     test('within 20 m on the way in does not, as on the TSD', () {

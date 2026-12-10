@@ -49,7 +49,7 @@ int? destination(Navigation navigation, List<int> route) =>
 const arrivalRadiusKm = 0.02;
 
 /// How far to either side of the destination passing it counts as there.
-const passingReachKm = 0.15;
+const passingReachKm = 0.1;
 
 /// [navigation] once the phone moves from [previous] to [here]: there at
 /// its destination, a direct route ends, the route going on after its
