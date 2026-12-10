@@ -68,11 +68,21 @@ void main() {
     expect(closingSpeed(c), closeTo(4, 0.1));
   });
 
-  test('a new destination starts the distances over', () {
+  test('a new destination starts the distances over, keeping the last '
+      'closing speed until they span a minute', () {
     final c = walk(const Closing(), from: 0, seconds: 120, startKm: 5, kmh: 4);
     final next = closingAfter(c, 2, at(120), 3);
     expect(next.destination, 2);
-    expect(closingSpeed(next), isNull);
+    expect(closingSpeed(next), closeTo(4, 1e-6));
+    final settled = walk(
+      next,
+      from: 120,
+      seconds: 120,
+      startKm: 3,
+      kmh: 2,
+      destination: 2,
+    );
+    expect(closingSpeed(settled), closeTo(2, 1e-6));
   });
 
   test('ETE is the distance at the closing speed, none when barely '

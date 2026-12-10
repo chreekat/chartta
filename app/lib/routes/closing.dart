@@ -6,12 +6,16 @@ library;
 /// at the times of the fixes they were taken from, oldest first, kept for
 /// [closingWindow].
 final class Closing {
-  const Closing({this.destination, this.samples = const []});
+  const Closing({this.destination, this.samples = const [], this.carried});
 
   /// The waypoint the distances are to; null without one.
   final int? destination;
 
   final List<(DateTime, double)> samples;
+
+  /// The closing speed to the previous destination, in km/h, if it had
+  /// one.
+  final double? carried;
 }
 
 /// How far back distances count toward the closing speed.
@@ -28,17 +32,22 @@ const minClosingKmh = 0.5;
 const maxEte = Duration(hours: 10);
 
 /// [closing] with the distance [km] to [destination] at [at], those past
-/// [closingWindow] dropped; a new destination starts the distances over.
+/// [closingWindow] dropped; a new destination starts the distances over,
+/// carrying the closing speed so far.
 Closing closingAfter(
   Closing closing,
   int? destination,
   DateTime at,
   double km,
 ) {
-  if (destination == null) return const Closing();
   if (destination != closing.destination) {
-    return Closing(destination: destination, samples: [(at, km)]);
+    return Closing(
+      destination: destination,
+      samples: [if (destination != null) (at, km)],
+      carried: closingSpeed(closing),
+    );
   }
+  if (destination == null) return closing;
   final samples = closing.samples;
   // A fix out of order adds nothing.
   if (samples.isNotEmpty && !at.isAfter(samples.last.$1)) return closing;
@@ -50,17 +59,19 @@ Closing closingAfter(
         if (!sample.$1.isBefore(from)) sample,
       (at, km),
     ],
+    carried: closing.carried,
   );
 }
 
 /// How fast the distance in [closing] shrinks, in km/h: the slope of the
 /// line through its distances over time, so the jitter of single fixes
-/// averages out; null until they span [closingSpan].
+/// averages out; until they span [closingSpan], the speed carried from
+/// the previous destination, if any.
 double? closingSpeed(Closing closing) {
   final samples = closing.samples;
   if (samples.isEmpty ||
       samples.last.$1.difference(samples.first.$1) < closingSpan) {
-    return null;
+    return closing.carried;
   }
   final t0 = samples.first.$1;
   double hoursOf(DateTime t) =>
