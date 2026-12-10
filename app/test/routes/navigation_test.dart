@@ -123,15 +123,27 @@ void main() {
       expect(arrive(onLeg1, north, points, m(170, 990), m(170, 1010)), onLeg1);
     });
 
-    test('within 30 m on the way in does not, as on the TSD', () {
-      expect(arrive(onLeg1, north, points, m(0, 960), m(0, 975)), onLeg1);
+    test('within 20 m on the way in does not, as on the TSD', () {
+      expect(arrive(onLeg1, north, points, m(0, 970), m(0, 985)), onLeg1);
     });
 
-    test('within 30 m past the threshold does, rejoining from beyond', () {
+    test('within 20 m past the threshold does, rejoining from beyond', () {
       expect(
-        arrive(onLeg1, north, points, m(10, 1040), m(10, 1025)),
+        arrive(onLeg1, north, points, m(5, 1030), m(5, 1015)),
         const Navigation(leg: 2),
       );
+      expect(arrive(onLeg1, north, points, m(5, 1040), m(5, 1025)), onLeg1);
+    });
+
+    test('within 20 m of the route\'s last point does from any side, '
+        'ending the route', () {
+      const onLast = Navigation(leg: 3);
+      // Coming east to the fourth point, 15 m short of it.
+      expect(
+        arrive(onLast, north, points, m(970, 2000), m(985, 2000)),
+        const Navigation(leg: 4),
+      );
+      expect(arrive(onLast, north, points, m(960, 2000), m(975, 2000)), onLast);
     });
 
     test('back across the threshold does not', () {

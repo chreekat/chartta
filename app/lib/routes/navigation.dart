@@ -44,8 +44,9 @@ int? destination(Navigation navigation, List<int> route) =>
     navigation.direct ??
     (navigation.leg < route.length ? route[navigation.leg] : null);
 
-/// How near the destination counts as there, past its threshold.
-const arrivalRadiusKm = 0.03;
+/// How near the destination counts as there: past its threshold, or from
+/// any side at a point with none after it.
+const arrivalRadiusKm = 0.02;
 
 /// How far to either side of the destination passing it counts as there.
 const passingReachKm = 0.15;
@@ -56,7 +57,9 @@ const passingReachKm = 0.15;
 /// point. The phone is there on crossing the point's threshold within
 /// [passingReachKm], or within [arrivalRadiusKm] of the point beyond it,
 /// as the TSD sequences a route (DCS AH-64D manual, p. 310): see
-/// [_threshold]. Without a way in, it is never there.
+/// [_threshold]. At a point with none after it, within [arrivalRadiusKm]
+/// from any side is there too. Otherwise, without a way in, it is never
+/// there.
 Navigation arrive(
   Navigation navigation,
   List<int> route,
@@ -80,20 +83,19 @@ Navigation arrive(
         _ => null,
       } ??
       navigation.origin;
-  final there = switch (from) {
-    final from? => switch (_threshold(
-      from,
-      target.position,
-      position >= 0 ? positionOf(position + 1) : null,
-    )) {
-      final threshold? =>
-        (previous != null && threshold.crossed(previous, here)) ||
-            (distanceKm(here, target.position) <= arrivalRadiusKm &&
-                threshold.beyond(here)),
-      null => false,
-    },
-    null => false,
-  };
+  final next = position >= 0 ? positionOf(position + 1) : null;
+  final near = distanceKm(here, target.position) <= arrivalRadiusKm;
+  final there =
+      (near && next == null) ||
+      switch (from) {
+        final from? => switch (_threshold(from, target.position, next)) {
+          final threshold? =>
+            (previous != null && threshold.crossed(previous, here)) ||
+                (near && threshold.beyond(here)),
+          null => false,
+        },
+        null => false,
+      };
   if (there) {
     return switch (navigation.direct) {
       final direct? when route.contains(direct) => Navigation(

@@ -212,8 +212,10 @@ Navigation heads to the route's next point, starting at its first, or
 to a direct route's point (see `DIR`).
 Passing it moves on to the point after, as the TSD sequences a
 route, scaled down to walking: reaching a threshold through it within
-150 m of it, from the side the way in comes from, or coming within 30 m
-of it from beyond the threshold, rejoining the route. The threshold is square to the way in on the outside
+150 m of it, from the side the way in comes from, or coming within 20 m
+of it from beyond the threshold, rejoining the route; at a point with
+none after it (the route's last, or a direct route's point off the
+route), within 20 m from any side. The threshold is square to the way in on the outside
 of a turn and bisects the turn on its inside; without a turn it is
 square to the way in on both sides. Where no route point comes before
 it (the first, or a direct route's point), the way in starts at the
