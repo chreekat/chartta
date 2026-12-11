@@ -79,7 +79,8 @@ The right column, top down, on every sub-page but ROUTE:
   map about it while north is not held up, and does nothing while it
   is. Zoom and orientation stay as they were.
 - `ZOOM`: the zoom selection menu, a bar that takes the right
-  column's place while open, boxed on three sides and open to the
+  column's place while open, as wide as the route window and its
+  scale's margins, boxed on three sides and open to the
   screen's edge, its title `ZOOM` written down its inner border, one
   letter under the other, breaking the line. A drag up in it zooms out, down
   zooms in, about the map's center. A tap in it closes it, as does
@@ -248,7 +249,8 @@ for that `0`.
 
 The ROUTE sub-page's right column is the route window, over R2 to R5: a
 selection menu titled with the current route's name, attached to the
-right edge, listing the
+right edge, as wide as four characters and most of one either side, or
+its longest label if longer, listing the
 route's points by index from the bottom up, the first at R5, then `END`.
 The reviewed point is boxed, and the point navigation heads to
 underlined. `END` is disabled but in ADD format with a point under

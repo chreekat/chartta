@@ -250,6 +250,44 @@ void main() {
     expect(changes.fold(0.0, (a, b) => a + b), closeTo(0.5, 0.02));
   });
 
+  testWidgets('the route window fits four characters and about one '
+      'either side; the swipe menus fit their four-character values in one '
+      'line', (tester) async {
+    const mode = MapMode(subPage: RouteSubPage());
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: mode,
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          routeWindow: routeWindow(mode, [1], const Navigation(), name: 'A'),
+        ),
+      ),
+    );
+    final character = tester.getSize(find.text('W01')).width / 3;
+    final screen = tester.getRect(find.byType(Shell));
+    // The title is written down the window's inner border.
+    final border = tester.getCenter(find.text('A')).dx;
+    expect(
+      screen.right - border,
+      inInclusiveRange(5 * character, 6 * character),
+    );
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(menu: OpenMenu.brightness),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          brightness: 1,
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.text('100%')).height,
+      tester.getSize(find.text('HI')).height,
+    );
+  });
+
   testWidgets('a status window takes the present position window\'s '
       'place', (tester) async {
     Future<Rect> line(

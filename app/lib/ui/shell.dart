@@ -199,7 +199,8 @@ class Shell extends StatelessWidget {
 
   /// A drag menu over the whole column at [edge], titled [title], its face
   /// [scale], sending each vertical drag, up positive, to [onDrag].
-  Widget _dragMenu({
+  Widget _dragMenu(
+    BuildContext context, {
     required _Edge edge,
     required String title,
     required _Scale scale,
@@ -208,6 +209,9 @@ class Shell extends StatelessWidget {
     edge,
     first: 0,
     count: columnSlots,
+    // Its values run to four characters (100%, 360°), inside the scale's
+    // padding.
+    width: _fitted(context, [scale.top, scale.bottom]) + 2 * SoftKey.edgeMargin,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) => onDrag(-details.delta.dy),
@@ -283,16 +287,39 @@ class Shell extends StatelessWidget {
 
   /// [child] over [count] slots of the column at [edge], from slot [first]
   /// (0 at the top).
+  /// The width of a window fitting [labels], as the TSD's route points
+  /// window fits its points: the longest line and most of a character's
+  /// width either side.
+  static double _fitted(BuildContext context, List<String> labels) {
+    final scheme = Theme.of(context).colorScheme;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: 'W',
+        style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final character = painter.width;
+    painter.dispose();
+    final longest = labels
+        .expand((label) => label.split('\n'))
+        // As wide as the TSD's four-character identifiers, at least.
+        .fold(4, (n, line) => math.max(n, line.length));
+    return (longest + 2 * 0.9) * character;
+  }
+
   static Widget _onSlots(
     _Edge edge, {
     required int first,
     required int count,
+    double width = keyWidth,
     required Widget child,
   }) => Positioned(
     left: edge == _Edge.left ? 0 : null,
     right: edge == _Edge.right ? 0 : null,
     bottom: columnBottom + (columnSlots - first - count) * SoftKey.minHeight,
-    width: keyWidth,
+    width: width,
     height: count * SoftKey.minHeight,
     child: child,
   );
@@ -553,6 +580,10 @@ class Shell extends StatelessWidget {
                 _Edge.right,
                 first: 1,
                 count: rows.length,
+                width: _fitted(context, [
+                  for (final row in rows)
+                    if (row != null) row.label,
+                ]),
                 child: _RouteSwipe(
                   axis: Axis.vertical,
                   step: SoftKey.minHeight,
@@ -603,6 +634,7 @@ class Shell extends StatelessWidget {
                 OpenMenu.none => [],
                 OpenMenu.zoom => [
                   _dragMenu(
+                    context,
                     edge: _Edge.right,
                     title: 'ZOOM',
                     scale: const _Scale(top: 'OUT', bottom: 'IN'),
@@ -612,6 +644,7 @@ class Shell extends StatelessWidget {
                 OpenMenu.brightness => [
                   // Beside BRIGHT, which opens it.
                   _dragMenu(
+                    context,
                     edge: _Edge.left,
                     title: 'BRIGHT',
                     scale: _Scale(
@@ -625,6 +658,7 @@ class Shell extends StatelessWidget {
                 OpenMenu.hue => [
                   // Beside HUE, which opens it.
                   _dragMenu(
+                    context,
                     edge: _Edge.left,
                     title: 'HUE',
                     scale: _Scale(
