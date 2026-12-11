@@ -545,8 +545,15 @@ void main() {
       expect(step(del, Action.toggleAdd).$1, add);
     });
 
-    test('no right key shows', () {
-      expect(softKeys(rte).right, isEmpty);
+    test('the right column has only the scroll arrows, at R1 and R6', () {
+      expect(softKeys(rte).right.map((k) => k?.label), [
+        pagingUp,
+        null,
+        null,
+        null,
+        null,
+        pagingDown,
+      ]);
     });
 
     test('the route window lists the route from R5 up, the first point at '
@@ -690,6 +697,39 @@ void main() {
         )!.rows.first?.label,
         'END',
       );
+    });
+
+    test('the arrows at R1 and R6 go to the next or previous page of four '
+        'from wherever a swipe left the window, no further than the ends', () {
+      final route = [for (var i = 1; i <= 9; i++) i];
+      List<String?> shown(Mode mode) => routeWindow(
+        mode,
+        route,
+        const Navigation(),
+        name: 'A',
+      )!.rows.map((r) => r?.label).toList();
+      final right = softKeys(rte).right;
+      final forward = right.first!.action, back = right.last!.action;
+      final (second, _) = step(rte, forward, route: route);
+      expect(shown(second), ['W08', 'W07', 'W06', 'W05']);
+      final (swiped, _) = step(rte, Action.scrollRouteForward, route: route);
+      expect(shown(step(swiped, forward, route: route).$1), [
+        'W08',
+        'W07',
+        'W06',
+        'W05',
+      ]);
+      final (last, _) = step(second, forward, route: route);
+      expect(shown(last), ['END', 'W09', 'W08', 'W07']);
+      expect(step(last, forward, route: route).$1, last);
+      expect(shown(step(last, back, route: route).$1), [
+        'W08',
+        'W07',
+        'W06',
+        'W05',
+      ]);
+      expect(shown(step(swiped, back, route: route).$1), shown(rte));
+      expect(step(rte, back, route: route).$1, rte);
     });
 
     test('a tap on a waypoint reviews it, shown in the status window', () {

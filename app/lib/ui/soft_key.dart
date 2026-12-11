@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
@@ -107,6 +109,18 @@ class SoftKey extends StatelessWidget {
         direction: AxisDirection.right,
         ink: ink,
         paper: paper,
+      ),
+      pagingUp => PagingArrow(
+        direction: AxisDirection.up,
+        ink: ink,
+        paper: paper,
+        size: PagingArrow.short,
+      ),
+      pagingDown => PagingArrow(
+        direction: AxisDirection.down,
+        ink: ink,
+        paper: paper,
+        size: PagingArrow.short,
       ),
       centerMark => Crosshairs(ink: ink, paper: paper),
       expandMark => PagingArrow(
@@ -365,12 +379,16 @@ class PagingArrow extends StatelessWidget {
   final Color paper;
   final Size size;
 
-  /// The size of the TSD's expand arrow: a paging arrow with a short shaft.
+  /// The size of the TSD's expand and route scroll arrows: a paging arrow
+  /// with a short shaft.
   static const short = Size(17, 14);
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: size,
+    // [size] lies along [direction].
+    size: axisDirectionToAxis(direction) == Axis.horizontal
+        ? size
+        : size.flipped,
     painter: _PagingArrowPainter(direction: direction, ink: ink, paper: paper),
   );
 }
@@ -388,7 +406,10 @@ class _PagingArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (w, h) = (size.width, size.height);
+    // Drawn along x, then turned to [direction].
+    final (w, h) = axisDirectionToAxis(direction) == Axis.horizontal
+        ? (size.width, size.height)
+        : (size.height, size.width);
     final neck = w - h * 0.75;
     // Pointing right; mirrored to point left.
     final path = Path()
@@ -400,10 +421,21 @@ class _PagingArrowPainter extends CustomPainter {
       ..lineTo(neck, h * 0.7)
       ..lineTo(0, h * 0.7)
       ..close();
-    if (direction == AxisDirection.left) {
-      canvas
-        ..translate(w, 0)
-        ..scale(-1, 1);
+    switch (direction) {
+      case AxisDirection.right:
+        break;
+      case AxisDirection.left:
+        canvas
+          ..translate(w, 0)
+          ..scale(-1, 1);
+      case AxisDirection.up:
+        canvas
+          ..translate(0, w)
+          ..rotate(-math.pi / 2);
+      case AxisDirection.down:
+        canvas
+          ..translate(h, 0)
+          ..rotate(math.pi / 2);
     }
     canvas
       ..drawPath(path, Paint()..color = paper)

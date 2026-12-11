@@ -478,6 +478,12 @@ enum Action {
   /// A swipe up the route window: toward the route's start.
   scrollRouteBack,
 
+  /// The route window's up arrow: to the next page, toward the END.
+  pageRouteForward,
+
+  /// The route window's down arrow: to the previous page.
+  pageRouteBack,
+
   /// RTM on the ROUTE sub-page, and on the route menu.
   toggleRouteMenu,
 
@@ -577,6 +583,10 @@ typedef SoftKeySpec = ({
 
 /// A paging key's label, drawn as the MPD's hollow arrow.
 const pagingBack = '⇦', pagingForward = '⇨';
+
+/// A paging key's label, drawn as the MPD's hollow arrow pointing up or
+/// down.
+const pagingUp = '⇧', pagingDown = '⇩';
 
 /// The centering key's label, drawn as crosshairs.
 const centerMark = '⌖';
@@ -807,7 +817,24 @@ SoftKeyLayout softKeys(
       right: switch ((menu, subPage)) {
         (OpenMenu.zoom, _) => [],
         // The route window takes R2 to R5; see routeWindow.
-        (_, RouteSubPage()) => [],
+        (_, RouteSubPage()) => [
+          (
+            label: pagingUp,
+            opens: Opens.nothing,
+            display: KeyDisplay.plain,
+            action: Action.pageRouteForward,
+          ),
+          null,
+          null,
+          null,
+          null,
+          (
+            label: pagingDown,
+            opens: Opens.nothing,
+            display: KeyDisplay.plain,
+            action: Action.pageRouteBack,
+          ),
+        ],
         (_, _) => [
           (
             label: 'N-UP',
@@ -1248,6 +1275,36 @@ Mode _menuClosed(Mode mode) => switch (mode) {
           format: page.format == RouteFormat.direct
               ? RouteFormat.plain
               : RouteFormat.direct,
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.pageRouteForward,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          scroll: math.min(
+            (_scrollOf(page, route) ~/ _windowSlots + 1) * _windowSlots,
+            _maxScroll(page, route),
+          ),
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(subPage: final RouteSubPage page) && final map,
+    Action.pageRouteBack,
+  ) =>
+    (
+      map.copyWith(
+        subPage: page.copyWith(
+          scroll: math.max(
+            0,
+            ((_scrollOf(page, route) - 1) ~/ _windowSlots) * _windowSlots,
+          ),
         ),
       ),
       null,

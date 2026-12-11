@@ -255,7 +255,10 @@ underlined. `END` is disabled but in ADD format with a point under
 review: a bar as tall as its
 label, flush with the screen edge. A swipe in the window scrolls it a slot per
 slot's height swiped, down toward the route's end, no further than its
-ends. R1 and R6 are empty.
+ends. The route scroll arrows, short and hollow, sit at R1 (up, toward
+`END`) and R6 (down, toward the first point). The window's pages start
+every four entries; an arrow goes to the next or previous page's start
+from wherever a swipe left the window, no further than its ends.
 
 The ROUTE sub-page's left column:
 
