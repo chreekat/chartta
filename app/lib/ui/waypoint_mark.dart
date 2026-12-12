@@ -5,7 +5,7 @@ import '../points/waypoint.dart' show PointType;
 import 'label_text.dart';
 
 /// How a waypoint is drawn on the map: its type's symbol at its position
-/// and its label beside it, in the soft keys' ink on their paper.
+/// and its label left of it, in the soft keys' ink on their paper.
 abstract final class WaypointMark {
   /// The side of the square a plain waypoint's ring is drawn in: about
   /// half ownpos's width, as on the TSD.
@@ -22,7 +22,7 @@ abstract final class WaypointMark {
     PointType.end => 2 * symbolSize,
   };
 
-  /// The box the label is laid out in, its left edge at the waypoint.
+  /// The box the label is laid out in, its right edge at the waypoint.
   static const Size labelSize = Size(96, 18);
 }
 
@@ -227,9 +227,9 @@ class WaypointLabel extends StatelessWidget {
       KeyDisplay.disabled => (scheme.onSurface, scheme.surface),
     };
     return Padding(
-      padding: EdgeInsets.only(left: WaypointMark.symbolSizeOf(type) / 2 + 2),
+      padding: EdgeInsets.only(right: WaypointMark.symbolSizeOf(type) / 2 + 2),
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: Alignment.centerRight,
         child: Text(
           text,
           style: labelText(ink: ink, paper: paper),

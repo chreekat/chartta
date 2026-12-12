@@ -47,8 +47,9 @@ final class Waypoint {
   /// digits, as the TSD's point index.
   String get indexText => indexTextOf(index);
 
-  /// What the map labels it with.
-  String get mapText => label ?? indexText;
+  /// What the map labels it with: its label, or else its number, at least
+  /// two digits, as the TSD labels a point.
+  String get mapText => label ?? '$index'.padLeft(2, '0');
 
   @override
   bool operator ==(Object other) =>

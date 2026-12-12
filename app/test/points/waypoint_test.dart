@@ -41,8 +41,9 @@ void main() {
   group('label', () {
     const one = [Waypoint(index: 1, position: here)];
 
-    test('labels the waypoint; without it the index does', () {
-      expect(one.single.mapText, 'W01');
+    test('labels the waypoint; without it its number does, two digits, as '
+        'on the TSD', () {
+      expect(one.single.mapText, '01');
       expect(nameWaypoint(one, 1, 'lunch').single.mapText, 'LUNCH');
     });
 

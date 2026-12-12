@@ -30,7 +30,7 @@ int? waypointOnScreen(
   ], screen);
 }
 
-/// How far [waypoint]'s drawn label reaches right of it; see
+/// How far [waypoint]'s drawn label reaches left of it; see
 /// WaypointLabel.
 double _labelWidth(Waypoint waypoint) {
   final painter = TextPainter(
@@ -54,8 +54,9 @@ double _labelWidth(Waypoint waypoint) {
 const double touchSlop = 10;
 
 /// The index of the waypoint whose mark the tap at [tap] touches, given
-/// each waypoint's index, screen position, symbol size and label width in
-/// [marks]; the nearest when it touches several, null when none.
+/// each waypoint's index, screen position, symbol size and label width,
+/// the label left of it, in [marks]; the nearest when it touches several,
+/// null when none.
 int? waypointAt(
   List<({int index, Offset at, double symbolSize, double labelWidth})> marks,
   Offset tap,
@@ -64,9 +65,9 @@ int? waypointAt(
     for (final (:index, :at, :symbolSize, :labelWidth) in marks)
       if ((tap - at).distance <= symbolSize / 2 + touchSlop ||
           Rect.fromLTRB(
-            at.dx,
+            at.dx - labelWidth,
             at.dy - WaypointMark.labelSize.height / 2,
-            at.dx + labelWidth,
+            at.dx,
             at.dy + WaypointMark.labelSize.height / 2,
           ).inflate(touchSlop).contains(tap))
         (index, (tap - at).distance),

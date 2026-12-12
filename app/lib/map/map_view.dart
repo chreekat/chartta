@@ -286,9 +286,9 @@ class _MapViewState extends State<MapView> {
     final half = max(symbol, label.height / 2);
     final mark = (
       at: point.position,
-      left: symbol,
       // See WaypointLabel's padding.
-      right: symbol + 2 + label.width,
+      left: symbol + 2 + label.width,
+      right: symbol,
       up: half,
       down: half,
     );
@@ -446,8 +446,9 @@ class _MapViewState extends State<MapView> {
                   Marker(
                     point: waypoint.position.geographic,
                     size: WaypointMark.labelSize,
-                    // The label's left edge at the point, clear of the symbol.
-                    alignment: Alignment.centerLeft,
+                    // The label's right edge at the point, clear of the
+                    // symbol, as on the TSD.
+                    alignment: Alignment.centerRight,
                     child: WaypointLabel(
                       text: waypoint.mapText,
                       type: waypoint.type,

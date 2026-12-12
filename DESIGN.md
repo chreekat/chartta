@@ -435,9 +435,10 @@ use the phone's own compass or heading, which are not trusted.
   ownpos's width; the other types are line pictograms, twice
   that size: the European parking sign, a bold P in a rounded square, for `PARKING`, a short hollow arrow out of a ring for
   `START`, a cup for `BREAK`, a tent for `NIGHT STOP`, and the arrow into
-  a ring for `END`. Each sits at its position with its label beside
-  it, or its index when it has none, each on the background color like
-  the soft keys.
+  a ring for `END`. Each sits at its position with its label left of
+  it, or its number when it has none, two digits without the `W` (`01`),
+  as the TSD writes a point, each on the background color like the soft
+  keys.
 - The phone's position, ownpos, is a bold ring around black with a dot
   at its exact center, and small antlers on top, in the TSD's ownship
   blue, following the phone while the app is open; the one piece of
