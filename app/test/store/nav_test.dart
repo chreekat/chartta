@@ -128,4 +128,72 @@ void main() {
       expect(readDocs<int>(db, DocTable.waypoint).keys, [2]);
     });
   });
+
+  test('a newer build\'s store survives this build reading it and saving '
+      'its edits', () {
+    final db = bootstrap(sqlite3.openInMemory());
+    addTearDown(db.close);
+    // As a newer build might write it: a point type, a member, a setting
+    // value and a table this build does not know.
+    db.execute('''
+      CREATE TABLE track (id INTEGER PRIMARY KEY, doc TEXT NOT NULL);
+      INSERT INTO track VALUES (1, '{"fixes": []}');
+      INSERT INTO waypoint VALUES
+        (1, '{"lat":68,"lon":24,"type":"shelter","label":"LAAVU","ele":312}'),
+        (2, '{"lat":68.1,"lon":24.1,"type":"waypoint","ele":290}');
+      INSERT INTO setting VALUES ('orientation', '"track-up"');
+    ''');
+    final read = {
+      for (final MapEntry(:key, :value) in readDocs<int>(
+        db,
+        DocTable.waypoint,
+      ).entries)
+        key: waypointFrom(key, value)!,
+    };
+    // What this build saves: point 2 renamed, a new point 3, and point 1,
+    // drawn plain, retyped.
+    var waypoints = [for (final r in read.values) r.waypoint];
+    waypoints = nameWaypoint(waypoints, 2, 'lunch');
+    // Kept off limits by the app; the save holds even if it were not.
+    waypoints = retypeWaypoint(waypoints, 1, PointType.parking);
+    waypoints = [...waypoints, const Waypoint(index: 3, position: here)];
+    final change = docsChanged(
+      before: {
+        for (final r in read.values) r.waypoint.index: waypointDoc(r.waypoint),
+      },
+      after: {for (final w in waypoints) w.index: waypointDoc(w)},
+      offLimits: {
+        for (final r in read.values)
+          if (r.notUnderstood.isNotEmpty) r.waypoint.index: r.notUnderstood,
+      },
+    );
+    writeDocs<int>(
+      db,
+      DocTable.waypoint,
+      patches: change.patches,
+      deleted: change.deleted,
+    );
+    writeSettings(db, {'hue': 10.0});
+    final docs = readDocs<int>(db, DocTable.waypoint);
+    expect(docs[1], {
+      'lat': 68,
+      'lon': 24,
+      'type': 'shelter',
+      'label': 'LAAVU',
+      'ele': 312,
+    });
+    expect(docs[2], {
+      'lat': 68.1,
+      'lon': 24.1,
+      'type': 'waypoint',
+      'ele': 290,
+      'label': 'LUNCH',
+    });
+    expect(
+      docs[3],
+      waypointDoc(const Waypoint(index: 3, position: here))..remove('label'),
+    );
+    expect(readSettings(db)['orientation'], 'track-up');
+    expect(db.select('SELECT doc FROM track').single['doc'], '{"fixes": []}');
+  });
 }
