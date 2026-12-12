@@ -146,7 +146,10 @@ enforceable.
    - **A document's core is forever.** A waypoint's position and a
      route's list of points are written by every version in the same
      form; one that does not read is damage, not a newer format, and
-     reads as no waypoint or an empty route.
+     reads as no waypoint or an empty route. The position is WGS 84
+     latitude and longitude in degrees: other grids (MGRS,
+     ETRS-TM35FIN) are ways of showing it, converted at the display, and
+     a form worth keeping as entered is an added member beside it.
    - **The corpus is the guard.** `app/test/store/corpus/` holds a store
      per format, as SQL, never edited; a test reads every one with the
      current build.
