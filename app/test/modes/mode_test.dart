@@ -1339,8 +1339,46 @@ void routeMenuTests() {
       expect(step(deleting, Action.selectNewRoute), (rtm, null));
     });
 
-    test('lists four routes at a time, the current boxed, each with its first '
-        'six points; swipes scroll through all twelve, no further', () {
+    test('each route\'s box has PTS over its count and KM over its length, '
+        'whole meters under 200 m, held at 999 and 999.9, and nothing '
+        'without points', () {
+      // A tenth of a degree of latitude is about 11.1 km.
+      List<Place> north(int n, double step) => [
+        for (var i = 0; i < n; i++) Place(lat: 68 + i * step, lon: 24),
+      ];
+      expect(routeStats(north(3, 0.1)), ['PTS', '3', '', 'KM', '22.2']);
+      expect(routeStats(north(2, 0.001)), ['PTS', '2', '', 'M', '111']);
+      expect(routeStats(north(1000, 0.1)), ['PTS', '999', '', 'KM', '999.9']);
+      expect(routeStats([]), isEmpty);
+      final waypoints = [
+        for (final (i, place) in north(2, 0.1).indexed)
+          Waypoint(index: i + 1, position: place),
+      ];
+      final columns = routeMenu(
+        rtm,
+        Routes().withRoute([1, 2]),
+        waypoints: waypoints,
+      )!;
+      expect(columns[0].stats, routeStats(north(2, 0.1)));
+      expect(columns[1].stats, isEmpty);
+    });
+
+    test('the preview shows the current route\'s waypoints, only on the '
+        'route menu', () {
+      final waypoints = [
+        Waypoint(index: 1, position: const Place(lat: 68, lon: 24)),
+        Waypoint(index: 2, position: const Place(lat: 68.1, lon: 24)),
+      ];
+      final routes = Routes().withRoute([2, 1]);
+      expect(routePreview(rtm, routes, waypoints), [
+        waypoints[1],
+        waypoints[0],
+      ]);
+      expect(routePreview(rte, routes, waypoints), isNull);
+    });
+
+    test('lists four routes at a time, the current boxed; swipes scroll '
+        'through all twelve, no further', () {
       final routes = Routes()
           .withSequence(1, [1, 2, 3, 4, 5, 6, 7])
           .withCurrent(1);
@@ -1348,7 +1386,6 @@ void routeMenuTests() {
       expect(columns.map((c) => c.name), ['A', 'B', 'C', 'D']);
       expect(columns[1].name, 'B');
       expect(columns[1].display, KeyDisplay.boxed);
-      expect(columns[1].points, ['W01', 'W02', 'W03', 'W04', 'W05', 'W06']);
       expect(columns[0].display, KeyDisplay.plain);
       var mode = rtm as Mode;
       for (var i = 0; i < 10; i++) {

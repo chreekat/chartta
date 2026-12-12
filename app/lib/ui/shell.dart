@@ -42,6 +42,7 @@ class Shell extends StatelessWidget {
     this.routeMenu,
     this.onRouteMenu,
     this.onConfirmRouteDelete,
+    this.routePreview,
     this.onRouteSlot,
     this.pointMenu,
     this.onPointInfo,
@@ -97,6 +98,10 @@ class Shell extends StatelessWidget {
 
   /// YES in the route menu's DELETE.
   final VoidCallback? onConfirmRouteDelete;
+
+  /// The route menu's preview map's waypoints, if it is open: the map
+  /// shows in [previewWindow], or none there without any.
+  final List<Waypoint>? routePreview;
 
   /// The point menu's rows, while it shows.
   final List<PointRow?>? pointMenu;
@@ -165,6 +170,28 @@ class Shell extends StatelessWidget {
   /// bottom: the key's margin, the label's box, and its descent.
   static const double _bottomLabelBaseline =
       SoftKey.edgeMargin + SoftKey.boxMargin + SoftKey.boxWidth + 1;
+
+  /// The route menu's preview map's window on a display of [size]: above
+  /// the top row, clear of the keys, across the display.
+  static Rect previewWindow(Size size) => Rect.fromLTRB(
+    SoftKey.edgeMargin,
+    SoftKey.edgeMargin,
+    size.width - SoftKey.edgeMargin,
+    size.height - _topRowBottom - SoftKey.minHeight - SoftKey.edgeMargin,
+  );
+
+  /// How far in from the map's edges the preview fits its route, on a
+  /// display of [size]: [previewWindow] and a margin inside its frame.
+  static EdgeInsets previewPadding(Size size) {
+    final window = previewWindow(size);
+    const margin = 12.0;
+    return EdgeInsets.fromLTRB(
+      window.left + margin,
+      window.top + margin,
+      size.width - window.right + margin,
+      size.height - window.bottom + margin,
+    );
+  }
 
   /// The top row's height above the display's bottom: just above L1 and
   /// R1.
@@ -497,11 +524,23 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            // RTM and PT MENU are pages of their own; the map stays as it
-            // was under them.
-            if (mode is RouteMenuMode || mode is PointMenuMode)
+            // RTM and PT MENU are pages of their own, RTM's showing the map
+            // in its preview window only, and that untouchable.
+            if (mode is PointMenuMode || mode is RouteMenuMode)
               Positioned.fill(
-                child: ColoredBox(color: Theme.of(context).colorScheme.surface),
+                child: AbsorbPointer(
+                  child: CustomPaint(
+                    painter: _PageCover(
+                      frame: switch (mode) {
+                        RouteMenuMode() => previewWindow(constraints.biggest),
+                        _ => null,
+                      },
+                      open: routePreview?.isNotEmpty ?? false,
+                      paper: Theme.of(context).colorScheme.surface,
+                      ink: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
               ),
             if (routeMenu case final columns?)
               // The routes' names are the top row's keys, T1 to T4.
@@ -1256,7 +1295,7 @@ class _RouteMenuBand extends StatelessWidget {
   static const double _nameHeight =
       SoftKey.edgeMargin + 2 * (SoftKey.boxWidth + SoftKey.boxMargin) + 16.1;
 
-  /// The height of a route's box of points: six lines, its margins and
+  /// The height of a route's box: the TSD's six lines, its margins and
   /// its border.
   static const double _pointsHeight =
       6 * 18 + 2 * SoftKey.edgeMargin + 2 * SoftKey.boxWidth;
@@ -1311,8 +1350,8 @@ class _RouteMenuBand extends StatelessWidget {
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: SoftKey.boxMargin,
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: SoftKey.edgeMargin,
+                                padding: const EdgeInsets.all(
+                                  SoftKey.edgeMargin,
                                 ),
                                 decoration: BoxDecoration(
                                   border: Border.all(
@@ -1324,13 +1363,10 @@ class _RouteMenuBand extends StatelessWidget {
                                   ),
                                 ),
                                 child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    for (final point in column.points)
-                                      Text(
-                                        point,
-                                        style: style,
-                                        softWrap: false,
-                                      ),
+                                    for (final line in column.stats)
+                                      Text(line, style: style, softWrap: false),
                                   ],
                                 ),
                               ),
@@ -1720,4 +1756,56 @@ class _PromptFieldState extends State<_PromptField> {
     decoration: const InputDecoration.collapsed(hintText: null),
     onSubmitted: widget.onSubmitted,
   );
+}
+
+/// A page's background over the map, with [frame], if any, outlined on
+/// it, and the map showing through the frame while [open].
+class _PageCover extends CustomPainter {
+  _PageCover({
+    required this.frame,
+    required this.open,
+    required this.paper,
+    required this.ink,
+  });
+
+  final Rect? frame;
+  final bool open;
+  final Color paper;
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final page = Path()..addRect(Offset.zero & size);
+    final outline = switch (frame) {
+      final frame? => RRect.fromRectAndRadius(
+        frame,
+        const Radius.circular(_StatusWindow.cornerRadius),
+      ),
+      null => null,
+    };
+    canvas.drawPath(switch (outline) {
+      final outline? when open => Path.combine(
+        PathOperation.difference,
+        page,
+        Path()..addRRect(outline),
+      ),
+      _ => page,
+    }, Paint()..color = paper);
+    if (outline != null) {
+      canvas.drawRRect(
+        outline,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = SoftKey.boxWidth,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PageCover old) =>
+      old.frame != frame ||
+      old.open != open ||
+      old.paper != paper ||
+      old.ink != ink;
 }

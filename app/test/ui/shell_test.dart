@@ -1,3 +1,4 @@
+import 'package:chartta/geo/geo.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/points/waypoint.dart';
 import 'package:chartta/routes/navigation.dart';
@@ -409,18 +410,35 @@ void routeMenuTests() {
       mode: mode,
       map: const ColoredBox(color: Colors.green),
       onKey: (_) {},
-      routeMenu: routeMenu(mode, Routes().withRoute([1, 2])),
+      routeMenu: routeMenu(
+        mode,
+        Routes().withRoute([1, 2]),
+        waypoints: const [
+          Waypoint(index: 1, position: Place(lat: 68, lon: 24)),
+          Waypoint(index: 2, position: Place(lat: 68.1, lon: 24)),
+        ],
+      ),
       onRouteMenu: onPress,
     ),
   );
 
-  testWidgets('a tap on a route\'s box of points presses it, as on its name', (
+  testWidgets('a tap on a route\'s box presses it, as on its name', (
     tester,
   ) async {
     final pressed = <int>[];
     await tester.pumpWidget(menu(rtm, onPress: pressed.add));
-    await tester.tap(find.text('W02'));
+    await tester.tap(find.text('KM'));
     expect(pressed, [0]);
+  });
+
+  testWidgets('a route\'s box lists its lines left-justified, a blank one '
+      'keeping its place', (tester) async {
+    await tester.pumpWidget(menu(rtm));
+    final pts = tester.getRect(find.text('PTS'));
+    final count = tester.getRect(find.text('2'));
+    final km = tester.getRect(find.text('KM'));
+    expect([count.left, km.left], [pts.left, pts.left]);
+    expect(km.top - count.bottom, closeTo(count.height, 0.01));
   });
 
   testWidgets('the route menu\'s selection menu is titled RTE, and DEL once '

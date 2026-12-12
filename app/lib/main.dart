@@ -203,11 +203,10 @@ class _MapPageState extends State<MapPage> {
           null => const Closing(),
         };
       }
-      // Crosshairs: the map follows the position.
-      if ((mapOf(_mode), _map) case (
-        MapMode(centering: Centering.following),
-        final map?,
-      )) {
+      // Crosshairs: the map follows the position, but for RTM's preview.
+      if ((mapOf(_mode), _map)
+          case (MapMode(centering: Centering.following), final map?)
+          when routePreview(_mode, _routes, _waypoints) == null) {
         centerOn(map, to);
       }
     }
@@ -375,176 +374,191 @@ class _MapPageState extends State<MapPage> {
                 onSurface: chromeInk(_hue),
               ),
             ),
-            child: Shell(
-              mode: _mode,
-              status: status(
-                _mode,
-                _waypoints,
-                here: _tracking.here,
-                date: DateTime.now(),
-              ),
-              map: MapView(
-                archivePath: path,
-                brightness: _brightness,
-                here: _tracking.here,
-                hereFreshness: freshness(_tracking),
-                accuracyM: switch ((
-                  presentPositionIn(_mode),
-                  freshness(_tracking),
-                )) {
-                  (PresentPosition.shown, Freshness.live) =>
-                    _tracking.accuracyM,
-                  _ => null,
-                },
-                orientation: mapOf(_mode).orientation,
-                waypoints: _waypoints,
-                route: [
-                  for (final index in _route)
-                    ?waypointNumbered(_waypoints, index),
-                ],
-                inactiveRoutes: [
-                  for (final route in inactiveRoutes(_mode, _routes))
-                    [
-                      for (final index in route)
-                        ?waypointNumbered(_waypoints, index),
-                    ],
-                ],
-                direct: waypointNumbered(_waypoints, _navigation.direct),
-                highlighted: highlighted(_mode),
-                drag: mapDrag(_mode),
-                onBox: (indexes) =>
-                    setState(() => _mode = selectForDelete(_mode, indexes)),
-                tap: mapTap(_mode),
-                onTap: _tap,
-                onMapCreated: (controller) => _map = controller,
-                onScale: (metersPerPixel) =>
-                    setState(() => _metersPerPixel = metersPerPixel),
-                centering: mapOf(_mode).centering,
-              ),
-              onKey: _send,
-              brightness: _brightness,
-              onBrightness: (fraction) {
-                setState(
-                  () => _brightness = adjustBrightness(_brightness, fraction),
-                );
-              },
-              hue: _hue,
-              onHue: (fraction) {
-                setState(() => _hue = adjustHue(_hue, fraction));
-              },
-              onConfirmDelete: () {
-                final (mode, waypoints, routes, navigation) = confirmDelete(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Shell(
+                routePreview: routePreview(_mode, _routes, _waypoints),
+                mode: _mode,
+                status: status(
                   _mode,
                   _waypoints,
-                  _routes,
-                  _navigation,
-                );
-                setState(() {
-                  _mode = mode;
-                  _waypoints = waypoints;
-                  _routes = routes;
-                  _navigation = navigation;
-                });
-              },
-              direct: _navigation.direct,
-              waypoints: _waypoints,
-              routeWindow: routeWindow(
-                _mode,
-                _route,
-                _navigation,
-                name: _routes.name,
-              ),
-              routeMenu: routeMenu(_mode, _routes),
-              pointMenu: pointMenu(
-                _mode,
-                _waypoints,
-                here: _tracking.here,
-                date: DateTime.now(),
-              ),
-              onPointInfo: (index) =>
-                  setState(() => _mode = togglePointInfo(_mode, index)),
-              onPointRow: (index) {
-                setState(() => _mode = acquirePoint(_mode, index));
-                if ((_map, waypointNumbered(_waypoints, index)) case (
-                  final map?,
-                  final waypoint?,
-                )) {
-                  centerOn(map, waypoint.position);
-                }
-              },
-              onRouteMenu: (index) {
-                final (mode, routes, navigation) = pressRouteMenu(
-                  _mode,
-                  _routes,
-                  _navigation,
-                  index,
-                );
-                setState(() {
-                  _mode = mode;
-                  _routes = routes;
-                  _navigation = navigation;
-                });
-              },
-              onConfirmRouteDelete: () {
-                final (mode, routes, navigation) = confirmRouteDelete(
-                  _mode,
-                  _routes,
-                  _navigation,
-                );
-                setState(() {
-                  _mode = mode;
-                  _routes = routes;
-                  _navigation = navigation;
-                });
-              },
-              metersPerPixel: _metersPerPixel,
-              presentPosition: presentPositionLines(
-                _mode,
-                _tracking.here,
-                accuracyM: _tracking.accuracyM,
-                freshness: freshness(_tracking),
-                lastFix: _tracking.lastFix,
-                now: DateTime.now(),
-              ),
-              presentPositionFreshness: freshness(_tracking),
-              waypointStatus: waypointStatus(
-                _mode,
-                _navigation,
-                _route,
-                _waypoints,
-                _tracking.here,
-              ),
-              waypointEte: _ete,
-              advisories: [
-                for (final advisory in _shownAdvisories) advisoryText(advisory),
-              ],
-              onClearAdvisories: () =>
-                  setState(() => _cleared = {..._cleared, ..._shownAdvisories}),
-              commandHeading: commandHeading(
-                _navigation,
-                _route,
-                _waypoints,
-                _tracking.here,
-                DateTime.now(),
-              ),
-              onRouteSlot: (position) {
-                final (mode, route, navigation) = pressRouteSlot(
+                  here: _tracking.here,
+                  date: DateTime.now(),
+                ),
+                map: MapView(
+                  archivePath: path,
+                  brightness: _brightness,
+                  here: _tracking.here,
+                  hereFreshness: freshness(_tracking),
+                  accuracyM: switch ((
+                    presentPositionIn(_mode),
+                    freshness(_tracking),
+                  )) {
+                    (PresentPosition.shown, Freshness.live) =>
+                      _tracking.accuracyM,
+                    _ => null,
+                  },
+                  orientation: mapOf(_mode).orientation,
+                  waypoints: _waypoints,
+                  route: [
+                    for (final index in _route)
+                      ?waypointNumbered(_waypoints, index),
+                  ],
+                  inactiveRoutes: [
+                    for (final route in inactiveRoutes(_mode, _routes))
+                      [
+                        for (final index in route)
+                          ?waypointNumbered(_waypoints, index),
+                      ],
+                  ],
+                  direct: waypointNumbered(_waypoints, _navigation.direct),
+                  highlighted: highlighted(_mode),
+                  drag: mapDrag(_mode),
+                  onBox: (indexes) =>
+                      setState(() => _mode = selectForDelete(_mode, indexes)),
+                  tap: mapTap(_mode),
+                  onTap: _tap,
+                  onMapCreated: (controller) => _map = controller,
+                  onScale: (metersPerPixel) =>
+                      setState(() => _metersPerPixel = metersPerPixel),
+                  centering: mapOf(_mode).centering,
+                  preview: switch (routePreview(_mode, _routes, _waypoints)) {
+                    final points? => (
+                      points: points,
+                      // The preview map's window, the map behind it filling
+                      // the display.
+                      padding: Shell.previewPadding(constraints.biggest),
+                    ),
+                    null => null,
+                  },
+                ),
+                onKey: _send,
+                brightness: _brightness,
+                onBrightness: (fraction) {
+                  setState(
+                    () => _brightness = adjustBrightness(_brightness, fraction),
+                  );
+                },
+                hue: _hue,
+                onHue: (fraction) {
+                  setState(() => _hue = adjustHue(_hue, fraction));
+                },
+                onConfirmDelete: () {
+                  final (mode, waypoints, routes, navigation) = confirmDelete(
+                    _mode,
+                    _waypoints,
+                    _routes,
+                    _navigation,
+                  );
+                  setState(() {
+                    _mode = mode;
+                    _waypoints = waypoints;
+                    _routes = routes;
+                    _navigation = navigation;
+                  });
+                },
+                direct: _navigation.direct,
+                waypoints: _waypoints,
+                routeWindow: routeWindow(
                   _mode,
                   _route,
                   _navigation,
-                  position,
-                );
-                setState(() {
-                  _mode = mode;
-                  _route = route;
-                  _navigation = navigation;
-                });
-              },
-              onZoom: (levels) {
-                if (_map case final map?) zoomBy(map, levels);
-              },
-              onText: (text) => _update(enterText(_mode, _waypoints, text)),
-              onChoice: (choice) => _update(choose(_mode, _waypoints, choice)),
+                  name: _routes.name,
+                ),
+                routeMenu: routeMenu(_mode, _routes, waypoints: _waypoints),
+                pointMenu: pointMenu(
+                  _mode,
+                  _waypoints,
+                  here: _tracking.here,
+                  date: DateTime.now(),
+                ),
+                onPointInfo: (index) =>
+                    setState(() => _mode = togglePointInfo(_mode, index)),
+                onPointRow: (index) {
+                  setState(() => _mode = acquirePoint(_mode, index));
+                  if ((_map, waypointNumbered(_waypoints, index)) case (
+                    final map?,
+                    final waypoint?,
+                  )) {
+                    centerOn(map, waypoint.position);
+                  }
+                },
+                onRouteMenu: (index) {
+                  final (mode, routes, navigation) = pressRouteMenu(
+                    _mode,
+                    _routes,
+                    _navigation,
+                    index,
+                  );
+                  setState(() {
+                    _mode = mode;
+                    _routes = routes;
+                    _navigation = navigation;
+                  });
+                },
+                onConfirmRouteDelete: () {
+                  final (mode, routes, navigation) = confirmRouteDelete(
+                    _mode,
+                    _routes,
+                    _navigation,
+                  );
+                  setState(() {
+                    _mode = mode;
+                    _routes = routes;
+                    _navigation = navigation;
+                  });
+                },
+                metersPerPixel: _metersPerPixel,
+                presentPosition: presentPositionLines(
+                  _mode,
+                  _tracking.here,
+                  accuracyM: _tracking.accuracyM,
+                  freshness: freshness(_tracking),
+                  lastFix: _tracking.lastFix,
+                  now: DateTime.now(),
+                ),
+                presentPositionFreshness: freshness(_tracking),
+                waypointStatus: waypointStatus(
+                  _mode,
+                  _navigation,
+                  _route,
+                  _waypoints,
+                  _tracking.here,
+                ),
+                waypointEte: _ete,
+                advisories: [
+                  for (final advisory in _shownAdvisories)
+                    advisoryText(advisory),
+                ],
+                onClearAdvisories: () => setState(
+                  () => _cleared = {..._cleared, ..._shownAdvisories},
+                ),
+                commandHeading: commandHeading(
+                  _navigation,
+                  _route,
+                  _waypoints,
+                  _tracking.here,
+                  DateTime.now(),
+                ),
+                onRouteSlot: (position) {
+                  final (mode, route, navigation) = pressRouteSlot(
+                    _mode,
+                    _route,
+                    _navigation,
+                    position,
+                  );
+                  setState(() {
+                    _mode = mode;
+                    _route = route;
+                    _navigation = navigation;
+                  });
+                },
+                onZoom: (levels) {
+                  if (_map case final map?) zoomBy(map, levels);
+                },
+                onText: (text) => _update(enterText(_mode, _waypoints, text)),
+                onChoice: (choice) =>
+                    _update(choose(_mode, _waypoints, choice)),
+              ),
             ),
           );
         },

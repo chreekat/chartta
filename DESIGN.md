@@ -299,7 +299,11 @@ on a waypoint reviews it, as on the POINT sub-page.
 ## Route menu (RTM)
 
 `RT MENU` opens the route menu, a page of its own: the map gives way to the
-display's background, and comes back as it was. Pressing `RT MENU` again
+display's background, and comes back as it was. Above the top row, in a
+rounded frame across the display, the preview map shows the current
+route, north up, as large as it fits with its points' symbols and
+labels inside the frame; the frame stays empty while the route has no
+points. The preview takes no gestures, and the crosshairs do not move it. Pressing `RT MENU` again
 returns to the ROUTE sub-page; pressing `ROUTE` closes both, back to the main
 page. The bottom row keeps `ROUTE` at B3,
 boxed at partial intensity, and `RT MENU` boxed at B4; no other key of the
@@ -308,9 +312,12 @@ map shows.
 The top row's keys, T1 to T4, are four routes' names at a time; the
 current route has `CURRENT` under its name in smaller text, and its name
 is boxed unless DELETE has chosen another. Below each name, in a tall
-rounded box in that slot's column, are the indexes of the route's first
-six points in order; a tap on the box does what a press on the name
-does. A swipe across the routes scrolls them a slot per
+rounded box in that slot's column, are the route's numbers, left-justified,
+each label over its value: `PTS` over how many points it has, a blank
+line, and `KM` over its length along its straight lines, to a tenth, or
+`M` over whole meters under 200 m; the numbers stop at 999 and 999.9.
+A route without points leaves its box empty. A tap on the box does what
+a press on the name does. A swipe across the routes scrolls them a slot per
 slot's width swiped, left toward `L`, no further than the ends.
 
 The routes come in pages of four, starting at `A`, `E` and `I`. The

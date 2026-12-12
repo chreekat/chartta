@@ -2108,9 +2108,6 @@ const routeMenuColumns = 4;
   MapMode() || PointMenuMode() => null,
 };
 
-/// How many of a route's points the route menu lists.
-const _menuPoints = 6;
-
 /// A route as the route menu lists it: its place in [routeNames], its
 /// name, boxed while chosen, whether it is current, and its first points'
 /// indexes.
@@ -2119,13 +2116,19 @@ typedef RouteColumn = ({
   String name,
   KeyDisplay display,
   bool current,
-  List<String> points,
+
+  /// The lines of the route's box under its name; see [routeStats].
+  List<String> stats,
 });
 
 /// The route menu's columns, left to right, from its scroll on, the route
-/// chosen in DELETE boxed, or else the current one; null off the route
-/// menu.
-List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
+/// chosen in DELETE boxed, or else the current one, each route's points
+/// among [waypoints]; null off the route menu.
+List<RouteColumn>? routeMenu(
+  Mode mode,
+  Routes routes, {
+  List<Waypoint> waypoints = const [],
+}) => switch (mode) {
   RouteMenuMode(:final scroll, :final deleting) => [
     for (var i = scroll; i < scroll + routeMenuColumns; i++)
       (
@@ -2135,10 +2138,41 @@ List<RouteColumn>? routeMenu(Mode mode, Routes routes) => switch (mode) {
             ? KeyDisplay.boxed
             : KeyDisplay.plain,
         current: i == routes.current,
-        points: [
-          for (final p in routes.sequences[i].take(_menuPoints)) indexTextOf(p),
-        ],
+        stats: routeStats([
+          for (final index in routes.sequences[i])
+            ?waypointNumbered(waypoints, index)?.position,
+        ]),
       ),
+  ],
+  MapMode() || PointMenuMode() => null,
+};
+
+/// A route box's lines for the route through [points]: `PTS` over how
+/// many, a blank line, and `KM` over its length to a tenth, or `M` over
+/// whole meters under 200 m, as in the waypoint status window; the
+/// numbers held at 999 and 999.9. None for a route with no points.
+List<String> routeStats(List<Place> points) {
+  if (points.isEmpty) return [];
+  final km = pathKm(points);
+  return [
+    'PTS',
+    '${math.min(points.length, 999)}',
+    '',
+    ...km < 0.2
+        ? ['M', '${(km * 1000).round()}']
+        : ['KM', math.min(km, 999.9).toStringAsFixed(1)],
+  ];
+}
+
+/// The current route's waypoints, for the route menu's preview map;
+/// null off the route menu.
+List<Waypoint>? routePreview(
+  Mode mode,
+  Routes routes,
+  List<Waypoint> waypoints,
+) => switch (mode) {
+  RouteMenuMode() => [
+    for (final index in routes.route) ?waypointNumbered(waypoints, index),
   ],
   MapMode() || PointMenuMode() => null,
 };

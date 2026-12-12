@@ -39,6 +39,16 @@ double distanceKm(Place a, Place b) {
   return 2 * _earthRadiusKm * asin(sqrt(h));
 }
 
+/// The length of the straight lines from each of [points] to the next, in
+/// kilometers.
+double pathKm(List<Place> points) {
+  var km = 0.0;
+  for (var i = 1; i < points.length; i++) {
+    km += distanceKm(points[i - 1], points[i]);
+  }
+  return km;
+}
+
 /// The initial great-circle bearing from [a] to [b], in true degrees,
 /// from 0 up to 360.
 double bearingDegrees(Place a, Place b) {

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:maplibre/maplibre.dart';
@@ -8,8 +9,10 @@ import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
+import '../ui/label_text.dart';
 import '../ui/ownship_mark.dart';
 import '../ui/waypoint_mark.dart';
+import 'fit.dart';
 import 'geographic.dart';
 import 'style.dart';
 
@@ -49,8 +52,14 @@ class MapView extends StatefulWidget {
     required this.onMapCreated,
     required this.onScale,
     required this.centering,
+    this.preview,
     super.key,
   });
+
+  /// The waypoints a preview shows, north up, as large as they fit with
+  /// their labels inside the map inset by its padding; see
+  /// _MapViewState._syncPreview.
+  final ({List<Waypoint> points, EdgeInsets padding})? preview;
 
   final String archivePath;
   final double brightness;
@@ -215,9 +224,82 @@ class _MapViewState extends State<MapView> {
     }
   }
 
+  /// The camera from before a preview, while one shows.
+  CameraPosition? _beforePreview;
+
+  /// Fits the camera to a preview that is new or changed since [old], and
+  /// puts it back as it was once the preview ends.
+  void _syncPreview(MapView old) {
+    final map = _controller;
+    if (map == null) return;
+    final preview = widget.preview;
+    if (preview == null) {
+      if (_beforePreview case final camera?) {
+        map.moveCamera(
+          CameraUpdate.position(
+            center: camera.center,
+            zoom: camera.zoom,
+            bearing: camera.bearing,
+            padding: camera.padding,
+          ),
+        );
+        _beforePreview = null;
+      }
+      return;
+    }
+    if (old.preview case final was?
+        when was.padding == preview.padding &&
+            listEquals(was.points, preview.points)) {
+      return;
+    }
+    _beforePreview ??= map.getCamera();
+    final box = context.findRenderObject();
+    if (preview.points.isEmpty || box is! RenderBox) return;
+    final window = preview.padding.deflateSize(box.size);
+    final fit = fitMarks(
+      [for (final point in preview.points) _markOf(point)],
+      width: window.width,
+      height: window.height,
+    );
+    map.moveCamera(
+      CameraUpdate.position(
+        center: fit.center.geographic,
+        zoom: fit.zoom,
+        bearing: 0,
+        padding: preview.padding,
+      ),
+    );
+  }
+
+  /// How far [point]'s symbol and label reach around it on the map.
+  Mark _markOf(Waypoint point) {
+    final scheme = Theme.of(context).colorScheme;
+    final symbol = WaypointMark.symbolSizeOf(point.type) / 2;
+    final label = TextPainter(
+      text: TextSpan(
+        text: point.mapText,
+        style: labelText(ink: scheme.onSurface, paper: scheme.surface),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final half = max(symbol, label.height / 2);
+    final mark = (
+      at: point.position,
+      left: symbol,
+      // See WaypointLabel's padding.
+      right: symbol + 2 + label.width,
+      up: half,
+      down: half,
+    );
+    label.dispose();
+    return mark;
+  }
+
   @override
   void didUpdateWidget(MapView old) {
     super.didUpdateWidget(old);
+    _syncPreview(old);
     if (_loaded case final style? when widget.brightness != old.brightness) {
       _setBrightness(style, widget.brightness);
     }
