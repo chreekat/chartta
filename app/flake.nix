@@ -58,6 +58,21 @@
       androidSdk = androidComposition.androidsdk;
       sdkRoot = "${androidSdk}/libexec/android-sdk";
 
+      # SQLite's single-file amalgamation, built from nixpkgs' SQLite source, so
+      # the flake pins the SQLite the app bundles; see the sqlite3 hook in
+      # pubspec.yaml.
+      sqliteAmalgamation = pkgs.stdenv.mkDerivation {
+        pname = "sqlite-amalgamation";
+        inherit (pkgs.sqlite) version src;
+        nativeBuildInputs = [
+          pkgs.unzip
+          pkgs.tcl
+        ];
+        configurePhase = "./configure";
+        buildPhase = "make sqlite3.c";
+        installPhase = "mkdir -p $out && cp sqlite3.c sqlite3.h $out/";
+      };
+
       # The maplibre_native plugin with patches/ applied; pubspec_overrides.yaml
       # points pub at the vendor/ copy the shellHook makes of it.
       maplibreNative = pkgs.stdenvNoCC.mkDerivation {
@@ -92,6 +107,10 @@
           pkgs.watchexec
           # For ../bin/phone
           pkgs.python3
+          # To look inside the app's database
+          pkgs.sqlite
+          # Compiles SQLite for the tests on this machine; see pubspec.yaml
+          pkgs.clang
         ];
 
         ANDROID_HOME = sdkRoot;
@@ -111,6 +130,7 @@
             chmod -R u+w vendor/maplibre_native
             echo "${maplibreNative}" > vendor/maplibre_native/.store-path
           fi
+          ln -sfn ${sqliteAmalgamation} vendor/sqlite3
         '';
       };
     };

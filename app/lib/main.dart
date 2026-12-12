@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Action;
 import 'package:maplibre/maplibre.dart' show MapController;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'advisories/advisories.dart';
 import 'dev/service_note.dart';
@@ -19,16 +20,23 @@ import 'points/waypoint.dart';
 import 'routes/closing.dart';
 import 'routes/navigation.dart';
 import 'routes/route.dart';
+import 'store/settings.dart';
+import 'store/store.dart';
 import 'ui/hue.dart';
 import 'ui/shell.dart';
 
-void main() {
-  runApp(const CharttaApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final dir = await getApplicationSupportDirectory();
+  runApp(CharttaApp(store: openStore(p.join(dir.path, 'chartta.sqlite'))));
   noteService();
 }
 
 class CharttaApp extends StatelessWidget {
-  const CharttaApp({super.key});
+  const CharttaApp({required this.store, super.key});
+
+  /// Where the app's state is saved.
+  final Database store;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -41,12 +49,15 @@ class CharttaApp extends StatelessWidget {
       ),
       fontFamily: 'monospace',
     ),
-    home: const MapPage(),
+    home: MapPage(store: store),
   );
 }
 
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  const MapPage({required this.store, super.key});
+
+  /// Where the page's state is saved, each change as it happens.
+  final Database store;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -87,8 +98,25 @@ class _MapPageState extends State<MapPage> {
   /// How bright the map is drawn.
   double _brightness = initialBrightness;
 
+  /// The settings as the store held them when the page opened.
+  late final Settings _read = settingsFrom(readSettings(widget.store));
+
   /// The chrome's hue, in degrees.
-  double _hue = initialHue;
+  late double _hue = switch (_read.hue) {
+    Known(:final value) => value,
+    Absent() || NotUnderstood() => initialHue,
+  };
+
+  /// The settings as last saved, or as read.
+  late Map<String, Object?> _saved = _settings;
+
+  Map<String, Object?> get _settings => settingsDoc(hue: _hue);
+
+  /// The actions that would change a setting the store holds in a form
+  /// this build does not understand.
+  Set<Action> get _offLimits => {
+    if (_read.hue is NotUnderstood) Action.openHueMenu,
+  };
 
   /// The phone's position as tracked.
   Tracking _tracking = const Tracking();
@@ -111,6 +139,18 @@ class _MapPageState extends State<MapPage> {
   void initState() {
     super.initState();
     _listen();
+  }
+
+  /// Every change is saved as it happens.
+  @override
+  void setState(VoidCallback change) {
+    super.setState(change);
+    final settings = _settings;
+    writeSettings(
+      widget.store,
+      settingsChanged(_read, before: _saved, after: settings),
+    );
+    _saved = settings;
   }
 
   /// A hot reload keeps the listeners made before it, with their old code:
@@ -314,6 +354,7 @@ class _MapPageState extends State<MapPage> {
 
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
+    if (_offLimits.contains(action)) return;
     if (action == Action.toggleRouteDirect) {
       final (mode, navigation) = pressDirect(_mode, _navigation);
       setState(() {
@@ -432,6 +473,7 @@ class _MapPageState extends State<MapPage> {
                   },
                 ),
                 onKey: _send,
+                offLimits: _offLimits,
                 brightness: _brightness,
                 onBrightness: (fraction) {
                   setState(

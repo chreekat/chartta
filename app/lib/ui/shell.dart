@@ -43,6 +43,7 @@ class Shell extends StatelessWidget {
     this.onRouteMenu,
     this.onConfirmRouteDelete,
     this.routePreview,
+    this.offLimits = const {},
     this.onRouteSlot,
     this.pointMenu,
     this.onPointInfo,
@@ -102,6 +103,9 @@ class Shell extends StatelessWidget {
   /// The route menu's preview map's waypoints, if it is open: the map
   /// shows in [previewWindow], or none there without any.
   final List<Waypoint>? routePreview;
+
+  /// The actions whose keys show disabled; see softKeys.
+  final Set<Action> offLimits;
 
   /// The point menu's rows, while it shows.
   final List<PointRow?>? pointMenu;
@@ -473,6 +477,10 @@ class Shell extends StatelessWidget {
                     _Edge.left => Alignment.centerLeft,
                     _Edge.right => Alignment.centerRight,
                   },
+                  bar: switch (edge) {
+                    _Edge.left => DisabledBar.left,
+                    _Edge.right => DisabledBar.right,
+                  },
                   onPressed: () => onKey(key.action),
                 ),
               ),
@@ -485,7 +493,12 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = softKeys(mode, direct: direct, waypoints: waypoints);
+    final keys = softKeys(
+      mode,
+      direct: direct,
+      waypoints: waypoints,
+      offLimits: offLimits,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final square = gridSquare(

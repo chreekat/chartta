@@ -116,6 +116,36 @@ enforceable.
    before it is created) **(verified on the phone, 2026-11-25)**; it is
    headed upstream, see `app/README.md`.
 
+8. **Every version reads every version's saved state.** The app saves
+   its state in SQLite (`store/`) as it changes, silently: settings and
+   app state now, navigation data next. Any build must open a store any
+   other build wrote, older or newer, and never damage what it does not
+   understand. This is a hard rule, held by these means:
+
+   - **The database holds only what it enforces.** A table has the key
+     columns the relational algebra needs (a setting's key, later a
+     waypoint's id) and one JSON value or document; every other field
+     lives in the JSON. Tables are only ever added (`CREATE TABLE IF NOT
+     EXISTS`), nothing gates on a schema version, and a new field is a
+     new JSON member with a default.
+   - **Reads are tolerant.** A missing value takes the default; an
+     unknown key, member or table is ignored.
+   - **Writes merge, and write only what changed.** A save is a JSON
+     merge patch (`json_patch`) of the values that changed since they
+     were read, so members a newer build added stay.
+   - **What a build does not understand is off limits.** A value of a
+     known field in a form the build cannot read, likely a newer build's,
+     is never written: the app does without what it sets and disables
+     the keys that would change it. Doing less beats failing or
+     corrupting the store.
+   - **The corpus is the guard.** `app/test/store/corpus/` holds a store
+     per format, as SQL, never edited; a test reads every one with the
+     current build.
+
+   SQLite is the `sqlite3` package, compiled from the amalgamation the
+   flake builds from nixpkgs' SQLite source, on the phone and for the
+   tests alike, so nothing is downloaded at build time.
+
 ## Repository layout
 
     app/                 the Flutter app
@@ -127,6 +157,7 @@ enforceable.
       lib/modes/         Mode sum type, soft-key layout, transitions
       lib/points/        waypoints and their review window
       lib/routes/        the route, and navigation along it
+      lib/store/         the saved state: SQLite, and reading and writing it tolerantly
       lib/tracking/      the tracked position: its events, state and transitions
       lib/ui/            the TSD shell, its soft keys, selection menus, windows and grid
       patches/           our changes to pub packages, applied by flake.nix

@@ -17,6 +17,18 @@ void main() {
   final date = DateTime.utc(2026);
 
   group('MAP mode soft keys', () {
+    test('a key whose action is off limits shows disabled, the rest as '
+        'they were', () {
+      const show = MapMode(subPage: ShowSubPage());
+      final keys = softKeys(show, offLimits: {Action.openHueMenu});
+      final hue = keys.left.firstWhere((k) => k?.label == 'HUE');
+      expect(hue?.display, KeyDisplay.disabled);
+      expect(hue?.action, Action.openHueMenu);
+      final open = softKeys(show);
+      expect(keys.right, open.right);
+      expect(keys.bottom, open.bottom);
+    });
+
     test('N-UP is boxed while north is up and plain while free', () {
       final up = softKeys(const MapMode(orientation: MapOrientation.northUp))
           .right;

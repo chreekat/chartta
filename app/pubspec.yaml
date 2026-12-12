@@ -34,6 +34,7 @@ dependencies:
   maplibre: ^0.4.0
   path: ^1.9.1
   path_provider: ^2.1.6
+  sqlite3: ^3.9.3
 
 
 dev_dependencies:
@@ -89,3 +90,11 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+hooks:
+  user_defines:
+    sqlite3:
+      # Compiled from the amalgamation the dev shell links into vendor/, for
+      # every target, rather than downloaded; see flake.nix.
+      source: source
+      path: vendor/sqlite3/sqlite3.c

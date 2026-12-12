@@ -606,8 +606,42 @@ typedef SoftKeyLayout = ({
 });
 
 /// The soft keys of [mode], with a direct route to the waypoint [direct],
-/// if any, among [waypoints].
+/// if any, among [waypoints], those sending an action in [offLimits]
+/// disabled.
 SoftKeyLayout softKeys(
+  Mode mode, {
+  int? direct,
+  List<Waypoint> waypoints = const [],
+  Set<Action> offLimits = const {},
+}) => _offLimits(
+  _softKeys(mode, direct: direct, waypoints: waypoints),
+  offLimits,
+);
+
+/// [layout] with each key sending an action in [offLimits] disabled.
+SoftKeyLayout _offLimits(SoftKeyLayout layout, Set<Action> offLimits) {
+  if (offLimits.isEmpty) return layout;
+  List<SoftKeySpec?> keys(List<SoftKeySpec?> row) => [
+    for (final key in row)
+      if (key != null && offLimits.contains(key.action))
+        (
+          label: key.label,
+          opens: key.opens,
+          display: KeyDisplay.disabled,
+          action: key.action,
+        )
+      else
+        key,
+  ];
+  return (
+    top: keys(layout.top),
+    left: keys(layout.left),
+    right: keys(layout.right),
+    bottom: keys(layout.bottom),
+  );
+}
+
+SoftKeyLayout _softKeys(
   Mode mode, {
   int? direct,
   List<Waypoint> waypoints = const [],
