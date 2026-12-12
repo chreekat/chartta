@@ -458,6 +458,14 @@ void routeMenuTests() {
     expect(pressed, [0]);
   });
 
+  testWidgets('CURRENT under the current route\'s name is as large as the '
+      'name, as on the TSD', (tester) async {
+    await tester.pumpWidget(menu(rtm));
+    double? size(String text) =>
+        tester.widget<Text>(find.text(text)).style?.fontSize;
+    expect(size('CURRENT'), size('A'));
+  });
+
   testWidgets('a route\'s box lists its lines left-justified, a blank one '
       'keeping its place', (tester) async {
     await tester.pumpWidget(menu(rtm));

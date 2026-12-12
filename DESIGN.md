@@ -311,7 +311,7 @@ boxed at partial intensity, and `RT MENU` boxed at B4; no other key of the
 map shows.
 
 The top row's keys, T1 to T4, are four routes' names at a time; the
-current route has `CURRENT` under its name in smaller text, and its name
+current route has `CURRENT` under its name, as large, and its name
 is boxed unless DELETE has chosen another. Below each name, in a tall
 rounded box in that slot's column, are the route's numbers, left-justified,
 each label over its value: `PTS` over how many points it has, a blank

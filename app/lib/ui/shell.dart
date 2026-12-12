@@ -1285,8 +1285,8 @@ class _RouteSlideState extends State<_RouteSlide>
 
 /// The route menu's routes, [columns] in the top row's slots across
 /// [width]: each route's name as the slot's key, sending its place to
-/// [onPress], `CURRENT` under the current one, and its first points in a
-/// box below. A swipe across scrolls it a slot at a time.
+/// [onPress], `CURRENT` under the current one, and its numbers in a box
+/// below. A swipe across scrolls it a slot at a time.
 class _RouteMenuBand extends StatelessWidget {
   const _RouteMenuBand({
     required this.columns,
@@ -1344,13 +1344,14 @@ class _RouteMenuBand extends StatelessWidget {
                           padding: const EdgeInsets.only(top: _nameHeight),
                           child: Column(
                             children: [
-                              // Smaller than the names, as on the TSD.
+                              // As large as the names, as on the TSD.
                               SizedBox(
-                                height: 14,
+                                height: style.fontSize! * style.height!,
                                 child: column.current
                                     ? Text(
                                         'CURRENT',
-                                        style: style.copyWith(fontSize: 10),
+                                        style: style,
+                                        softWrap: false,
                                       )
                                     : null,
                               ),
