@@ -118,7 +118,9 @@ enforceable.
 
 8. **Every version reads every version's saved state.** The app saves
    its state in SQLite (`store/`) as it changes, silently: settings and
-   app state now, navigation data next. Any build must open a store any
+   app state now (the hue, the map's brightness, its options and its
+   camera, saved when the map comes to rest outside RTM's preview; the
+   app reopens on the main page), navigation data next. Any build must open a store any
    other build wrote, older or newer, and never damage what it does not
    understand. This is a hard rule, held by these means:
 

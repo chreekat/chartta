@@ -64,7 +64,10 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  Mode _mode = const MapMode();
+  /// The settings as the store held them when the page opened.
+  late final Settings _read = settingsFrom(readSettings(widget.store));
+
+  late Mode _mode = startingMap(_read);
 
   MapController? _map;
   List<Waypoint> _waypoints = const [];
@@ -96,27 +99,27 @@ class _MapPageState extends State<MapPage> {
   double? _metersPerPixel;
 
   /// How bright the map is drawn.
-  double _brightness = initialBrightness;
-
-  /// The settings as the store held them when the page opened.
-  late final Settings _read = settingsFrom(readSettings(widget.store));
+  late double _brightness = valueOr(_read.brightness, initialBrightness);
 
   /// The chrome's hue, in degrees.
-  late double _hue = switch (_read.hue) {
-    Known(:final value) => value,
-    Absent() || NotUnderstood() => initialHue,
-  };
+  late double _hue = valueOr(_read.hue, initialHue);
+
+  /// Where the map's camera last came to rest, or started.
+  late Camera? _camera = valueOr(_read.camera, null);
 
   /// The settings as last saved, or as read.
   late Map<String, Object?> _saved = _settings;
 
-  Map<String, Object?> get _settings => settingsDoc(hue: _hue);
+  Map<String, Object?> get _settings => settingsDoc(
+    hue: _hue,
+    brightness: _brightness,
+    map: mapOf(_mode),
+    camera: _camera,
+  );
 
   /// The actions that would change a setting the store holds in a form
   /// this build does not understand.
-  Set<Action> get _offLimits => {
-    if (_read.hue is NotUnderstood) Action.openHueMenu,
-  };
+  late final Set<Action> _offLimits = offLimitsOf(_read);
 
   /// The phone's position as tracked.
   Tracking _tracking = const Tracking();
@@ -459,6 +462,8 @@ class _MapPageState extends State<MapPage> {
                   tap: mapTap(_mode),
                   onTap: _tap,
                   onMapCreated: (controller) => _map = controller,
+                  camera: valueOr(_read.camera, null),
+                  onCameraRest: (camera) => setState(() => _camera = camera),
                   onScale: (metersPerPixel) =>
                       setState(() => _metersPerPixel = metersPerPixel),
                   centering: mapOf(_mode).centering,

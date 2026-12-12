@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:chartta/geo/geo.dart';
+import 'package:chartta/modes/mode.dart';
 import 'package:chartta/store/settings.dart';
 import 'package:chartta/store/store.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -14,7 +16,7 @@ void main() {
     final path = '${dir.path}/chartta.sqlite';
     final first = openStore(path);
     expect(settingsFrom(readSettings(first)).hue, const Absent<double>());
-    writeSettings(first, settingsDoc(hue: 200));
+    writeSettings(first, {'hue': 200.0});
     first.close();
     final again = openStore(path);
     addTearDown(again.close);
@@ -61,24 +63,90 @@ void main() {
 
   test('a save writes only what changed, and never a setting not '
       'understood', () {
-    final before = settingsDoc(hue: 120);
-    final after = settingsDoc(hue: 130);
+    Map<String, Object?> doc(double hue) =>
+        settingsDoc(hue: hue, brightness: 0.7, map: const MapMode());
     expect(
-      settingsChanged((hue: const Absent()), before: before, after: after),
+      settingsChanged(settingsFrom({}), before: doc(120), after: doc(130)),
       {'hue': 130.0},
     );
     expect(
-      settingsChanged((hue: const Known(120)), before: before, after: before),
+      settingsChanged(
+        settingsFrom({'hue': 120}),
+        before: doc(120),
+        after: doc(120),
+      ),
       isEmpty,
     );
     expect(
       settingsChanged(
-        (hue: const NotUnderstood()),
-        before: before,
-        after: after,
+        settingsFrom({'hue': 'green'}),
+        before: doc(120),
+        after: doc(130),
       ),
       isEmpty,
     );
+  });
+
+  test('the options, brightness and camera saved are the ones read back, '
+      'and the app opens on the main page with them', () {
+    const map = MapMode(
+      orientation: MapOrientation.free,
+      centering: Centering.following,
+      presentPosition: PresentPosition.shown,
+      waypointData: WaypointData.shown,
+      bezel: Bezel.hidden,
+      grid: Grid.hidden,
+      inactiveRoutes: InactiveRoutes.hidden,
+      subPage: ShowSubPage(),
+    );
+    const camera = (
+      center: Place(lat: 68, lon: 24.1),
+      zoom: 12.5,
+      bearing: 30.0,
+    );
+    final db = fresh();
+    addTearDown(db.close);
+    writeSettings(
+      db,
+      settingsDoc(hue: 10, brightness: 0.5, map: map, camera: camera),
+    );
+    final read = settingsFrom(readSettings(db));
+    expect(startingMap(read), map.copyWith(subPage: const NoSubPage()));
+    expect(read.brightness, const Known(0.5));
+    expect(read.camera, const Known(camera));
+    expect(startingMap(settingsFrom({})), const MapMode());
+  });
+
+  test('a camera lacking its bearing faces north; one this build cannot read '
+      'is not understood', () {
+    expect(
+      settingsFrom({
+        'camera': {'lat': 68, 'lon': 24, 'zoom': 10},
+      }).camera,
+      const Known((center: Place(lat: 68, lon: 24), zoom: 10.0, bearing: 0.0)),
+    );
+    for (final camera in [
+      {'lat': 68, 'lon': 24},
+      {'lat': 'north', 'lon': 24, 'zoom': 10},
+      {'lat': 68, 'lon': 24, 'zoom': 10, 'bearing': 'up'},
+    ]) {
+      expect(settingsFrom({'camera': camera}).camera, isA<NotUnderstood>());
+    }
+  });
+
+  test('an option or brightness not understood puts its key off limits and '
+      'keeps its default', () {
+    final read = settingsFrom({
+      'orientation': 'track-up',
+      'brightness': 7,
+      'grid': 'hidden',
+    });
+    expect(offLimitsOf(read), {
+      Action.toggleNorthUp,
+      Action.openBrightnessMenu,
+    });
+    expect(startingMap(read).orientation, const MapMode().orientation);
+    expect(startingMap(read).grid, Grid.hidden);
   });
 
   test('opening keeps tables and rows this build does not know', () {
@@ -92,8 +160,36 @@ void main() {
 
   group('every store in the corpus reads with this build', () {
     // What each store in test/store/corpus/ holds, as this build reads it.
-    final expected = <String, Settings>{
-      '001-hue.sql': (hue: const Known(200.0)),
+    final expected = <String, void Function(Settings)>{
+      '001-hue.sql': (read) {
+        expect(read.hue, const Known(200.0));
+        expect(startingMap(read), const MapMode());
+      },
+      '002-settings.sql': (read) {
+        expect(read.hue, const Known(200.0));
+        expect(read.brightness, const Known(0.5));
+        expect(
+          startingMap(read),
+          const MapMode(
+            orientation: MapOrientation.free,
+            centering: Centering.following,
+            presentPosition: PresentPosition.shown,
+            waypointData: WaypointData.shown,
+            bezel: Bezel.hidden,
+            grid: Grid.hidden,
+            inactiveRoutes: InactiveRoutes.hidden,
+          ),
+        );
+        expect(
+          read.camera,
+          const Known((
+            center: Place(lat: 68, lon: 24.1),
+            zoom: 12.5,
+            bearing: 30.0,
+          )),
+        );
+        expect(offLimitsOf(read), isEmpty);
+      },
     };
     final files = Directory('test/store/corpus')
         .listSync()
@@ -113,7 +209,7 @@ void main() {
         final db = sqlite3.openInMemory();
         addTearDown(db.close);
         db.execute(file.readAsStringSync());
-        expect(settingsFrom(readSettings(bootstrap(db))), expected[name]);
+        expected[name]!(settingsFrom(readSettings(bootstrap(db))));
       });
     }
   });

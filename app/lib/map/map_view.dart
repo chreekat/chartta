@@ -53,8 +53,19 @@ class MapView extends StatefulWidget {
     required this.onScale,
     required this.centering,
     this.preview,
+    this.camera,
+    this.onCameraRest,
     super.key,
   });
+
+  /// Where the map's camera starts: its center, zoom and bearing; a fixed
+  /// start when null.
+  final ({Place center, double zoom, double bearing})? camera;
+
+  /// The camera each time the map comes to rest, but not while a preview
+  /// holds it.
+  final void Function(({Place center, double zoom, double bearing}) camera)?
+  onCameraRest;
 
   /// The waypoints a preview shows, north up, as large as they fit with
   /// their labels inside the map inset by its padding; see
@@ -316,7 +327,15 @@ class _MapViewState extends State<MapView> {
         MapLibreMap(
           options: MapOptions(
             style: _style,
-            initCamera: _initialCamera,
+            initCamera: switch (widget.camera) {
+              (:final center, :final zoom, :final bearing) =>
+                CameraUpdate.position(
+                  center: center.geographic,
+                  zoom: zoom,
+                  bearing: bearing,
+                ),
+              null => _initialCamera,
+            },
             // While following, the map moves only about its center; see
             // _move.
             movements: switch (widget.centering) {
@@ -341,6 +360,15 @@ class _MapViewState extends State<MapView> {
             widget.onMapCreated(controller);
           },
           onCameraMove: (event) => _reportScale(event.camera.center),
+          onCameraMoveEnd: (event) {
+            if (widget.preview != null || _beforePreview != null) return;
+            final camera = event.camera;
+            widget.onCameraRest?.call((
+              center: camera.center.place,
+              zoom: camera.zoom,
+              bearing: camera.bearing,
+            ));
+          },
           onStyleLoaded: (style) {
             if (_controller case final map?) {
               _reportScale(map.getCamera().center);
