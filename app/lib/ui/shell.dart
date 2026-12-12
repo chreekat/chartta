@@ -447,8 +447,8 @@ class Shell extends StatelessWidget {
     vertical: SoftKey.edgeMargin,
   );
 
-  /// Each key's cell is as wide as the column or its label, whichever is
-  /// wider, so the whole label takes the touch.
+  /// Each key's cell is as wide as its label and its margins, so the
+  /// whole label takes the touch, and the map beside a short one too.
   Widget _column(_Edge edge, List<SoftKeySpec?> keys) => Positioned(
     left: edge == _Edge.left ? 0 : null,
     right: edge == _Edge.right ? 0 : null,
@@ -465,18 +465,15 @@ class Shell extends StatelessWidget {
             height: SoftKey.minHeight,
             child: switch (key) {
               final key? => IntrinsicWidth(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: keyWidth),
-                  child: SoftKey(
-                    label: key.label,
-                    opens: key.opens,
-                    display: key.display,
-                    alignment: switch (edge) {
-                      _Edge.left => Alignment.centerLeft,
-                      _Edge.right => Alignment.centerRight,
-                    },
-                    onPressed: () => onKey(key.action),
-                  ),
+                child: SoftKey(
+                  label: key.label,
+                  opens: key.opens,
+                  display: key.display,
+                  alignment: switch (edge) {
+                    _Edge.left => Alignment.centerLeft,
+                    _Edge.right => Alignment.centerRight,
+                  },
+                  onPressed: () => onKey(key.action),
                 ),
               ),
               null => null,

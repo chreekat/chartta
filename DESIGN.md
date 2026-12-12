@@ -53,8 +53,9 @@ page, so ROUTE never moves. The fourth starts at its line too, its box
 clear of the third's. The heading takes the taps that land on it. The top row's
 texts sit at one height, a key without a page arrow keeping the arrow's
 room empty, as on the TSD. A key is at least 56 dp tall, and its whole
-cell takes the touch; a side key's cell widens to its label, so all of
-a long label does too. A sub-page's
+cell takes the touch; a side key's cell is as wide as its label and a
+margin, so all of a long label takes it, and the map beside a short one
+keeps its taps. A sub-page's
 status window, a boxed line of text, sits in the present position
 window's place, which no sub-page with a status window shows, as the
 TSD's review window sits just above its bottom row; or above the

@@ -382,6 +382,33 @@ void main() {
 }
 
 void showTests() {
+  testWidgets('a side key takes taps on its label, a margin past its end, '
+      'and its full height, leaving the map beside a short label', (
+    tester,
+  ) async {
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: RouteSubPage()),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+        ),
+      ),
+    );
+    final label = tester.getRect(find.text('ADD'));
+    await tester.tapAt(label.centerRight + const Offset(SoftKey.edgeMargin, 0));
+    await tester.tapAt(
+      Offset(label.center.dx, label.center.dy - SoftKey.minHeight / 2 + 2),
+    );
+    expect(keys, [Action.toggleAdd, Action.toggleAdd]);
+    keys.clear();
+    await tester.tapAt(
+      label.centerRight + const Offset(2 * SoftKey.edgeMargin + 4, 0),
+    );
+    expect(keys, isEmpty);
+  });
+
   testWidgets('a tap anywhere on a long side label presses its key', (
     tester,
   ) async {
