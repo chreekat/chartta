@@ -5,17 +5,10 @@ import 'package:chartta/map/route_marks.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('the route lines take the brightest levels from the top: the '
-      'current route full and the others partial, or under a direct route '
-      'partial and dim', () {
-    expect(routeIntensities(null), (
-      route: LineIntensity.full,
-      inactive: LineIntensity.partial,
-    ));
-    expect(routeIntensities(3), (
-      route: LineIntensity.partial,
-      inactive: LineIntensity.dim,
-    ));
+  test('the route is drawn at full intensity, or partial while a direct '
+      'route takes the full', () {
+    expect(routeIntensity(null), LineIntensity.full);
+    expect(routeIntensity(3), LineIntensity.partial);
   });
 
   test('each leg has a chevron halfway along it, pointing from its start '

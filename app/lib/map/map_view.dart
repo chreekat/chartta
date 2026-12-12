@@ -44,7 +44,6 @@ class MapView extends StatefulWidget {
     required this.orientation,
     required this.waypoints,
     required this.route,
-    required this.inactiveRoutes,
     required this.direct,
     required this.highlighted,
     required this.tap,
@@ -91,9 +90,6 @@ class MapView extends StatefulWidget {
 
   /// The route's waypoints, in order.
   final List<Waypoint> route;
-
-  /// The other routes' waypoints, each in order, drawn dimmed.
-  final List<List<Waypoint>> inactiveRoutes;
 
   /// The waypoint a direct route goes to, if one is set.
   final Waypoint? direct;
@@ -412,22 +408,6 @@ class _MapViewState extends State<MapView> {
                   OwnshipSymbol.blue.withValues(alpha: 0.6),
                 ),
               ),
-            if (widget.inactiveRoutes.isNotEmpty)
-              PolylineLayer(
-                polylines: [
-                  for (final route in widget.inactiveRoutes)
-                    Feature(
-                      geometry: LineString.from([
-                        for (final waypoint in route)
-                          waypoint.position.geographic,
-                      ]),
-                    ),
-                ],
-                color: .literal(
-                  _inkAt(routeIntensities(widget.direct?.index).inactive),
-                ),
-                width: const .literal(2.5),
-              ),
             if (widget.route.length > 1)
               PolylineLayer(
                 polylines: [
@@ -438,9 +418,7 @@ class _MapViewState extends State<MapView> {
                     ]),
                   ),
                 ],
-                color: .literal(
-                  _inkAt(routeIntensities(widget.direct?.index).route),
-                ),
+                color: .literal(_inkAt(routeIntensity(widget.direct?.index))),
                 width: const .literal(2.5),
               ),
             if ((widget.here, widget.direct) case (final here?, final direct?))
@@ -477,9 +455,7 @@ class _MapViewState extends State<MapView> {
                     child: Transform.rotate(
                       angle: heading,
                       child: RouteChevron(
-                        ink: _inkAt(
-                          routeIntensities(widget.direct?.index).route,
-                        ),
+                        ink: _inkAt(routeIntensity(widget.direct?.index)),
                       ),
                     ),
                   ),

@@ -1,5 +1,5 @@
-/// How the routes are marked on the map: how bright each line is, and
-/// the chevrons that show which way the current one runs. Pure Dart.
+/// How the route is marked on the map: how bright its line is, and the
+/// chevrons that show which way it runs. Pure Dart.
 library;
 
 import 'dart:math';
@@ -9,22 +9,19 @@ import '../geo/geo.dart';
 /// How bright a route's line is drawn, as a fraction of the ink.
 enum LineIntensity {
   full(1),
-  partial(0.5),
-  dim(0.3);
+  partial(0.5);
 
   const LineIntensity(this.alpha);
 
   final double alpha;
 }
 
-/// How bright the current route and the other routes are drawn: the
-/// levels filled from the top, a direct route to [direct], if any, taking
-/// the full one.
-({LineIntensity route, LineIntensity inactive}) routeIntensities(int? direct) =>
-    switch (direct) {
-      int() => (route: LineIntensity.partial, inactive: LineIntensity.dim),
-      null => (route: LineIntensity.full, inactive: LineIntensity.partial),
-    };
+/// How bright the current route is drawn: full, or partial while a
+/// direct route to [direct] takes the full intensity.
+LineIntensity routeIntensity(int? direct) => switch (direct) {
+  int() => LineIntensity.partial,
+  null => LineIntensity.full,
+};
 
 /// A chevron halfway along each leg of the route through [points], and
 /// which way it points: the direction of the leg on a north-up Web

@@ -249,7 +249,6 @@ final class MapMode extends Mode {
     this.waypointData = WaypointData.hidden,
     this.bezel = Bezel.shown,
     this.grid = Grid.shown,
-    this.inactiveRoutes = InactiveRoutes.shown,
   });
 
   final MapOrientation orientation;
@@ -260,7 +259,6 @@ final class MapMode extends Mode {
   final WaypointData waypointData;
   final Bezel bezel;
   final Grid grid;
-  final InactiveRoutes inactiveRoutes;
 
   MapMode copyWith({
     MapOrientation? orientation,
@@ -271,7 +269,6 @@ final class MapMode extends Mode {
     WaypointData? waypointData,
     Bezel? bezel,
     Grid? grid,
-    InactiveRoutes? inactiveRoutes,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
@@ -281,7 +278,6 @@ final class MapMode extends Mode {
     waypointData: waypointData ?? this.waypointData,
     bezel: bezel ?? this.bezel,
     grid: grid ?? this.grid,
-    inactiveRoutes: inactiveRoutes ?? this.inactiveRoutes,
   );
 
   @override
@@ -294,8 +290,7 @@ final class MapMode extends Mode {
       other.presentPosition == presentPosition &&
       other.waypointData == waypointData &&
       other.bezel == bezel &&
-      other.grid == grid &&
-      other.inactiveRoutes == inactiveRoutes;
+      other.grid == grid;
 
   @override
   int get hashCode => Object.hash(
@@ -307,13 +302,12 @@ final class MapMode extends Mode {
     waypointData,
     bezel,
     grid,
-    inactiveRoutes,
   );
 
   @override
   String toString() =>
       'MapMode($orientation, $centering, $subPage, $menu, $presentPosition, '
-      '$waypointData, $bezel, $grid, $inactiveRoutes)';
+      '$waypointData, $bezel, $grid)';
 }
 
 /// What a press on a route does in the route menu.
@@ -420,9 +414,6 @@ enum Bezel { shown, hidden }
 /// Whether the grid and its status window show (SHOW's GRID).
 enum Grid { shown, hidden }
 
-/// Whether the routes but the current one show (SHOW's INACTIVE ROUTES).
-enum InactiveRoutes { shown, hidden }
-
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
   toggleNorthUp,
@@ -461,7 +452,6 @@ enum Action {
 
   /// TYPE> in EDIT format.
   editType,
-  toggleInactiveRoutes,
 
   /// DEL on the ROUTE sub-page.
   toggleRouteDelete,
@@ -655,7 +645,6 @@ SoftKeyLayout _softKeys(
     :final waypointData,
     :final bezel,
     :final grid,
-    :final inactiveRoutes,
   ) =>
     (
       top: [null, null, null, null],
@@ -894,18 +883,6 @@ SoftKeyLayout _softKeys(
             display: KeyDisplay.plain,
             action: Action.openZoomMenu,
           ),
-          if (subPage is ShowSubPage) ...[
-            null,
-            (
-              label: 'INACTIVE\nROUTES',
-              opens: Opens.nothing,
-              display: switch (inactiveRoutes) {
-                InactiveRoutes.shown => KeyDisplay.boxed,
-                InactiveRoutes.hidden => KeyDisplay.plain,
-              },
-              action: Action.toggleInactiveRoutes,
-            ),
-          ],
         ],
       },
       bottom: [
@@ -1136,15 +1113,6 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       waypointData: switch (map.waypointData) {
         WaypointData.shown => WaypointData.hidden,
         WaypointData.hidden => WaypointData.shown,
-      },
-    ),
-    null,
-  ),
-  (final MapMode map, Action.toggleInactiveRoutes) => (
-    map.copyWith(
-      inactiveRoutes: switch (map.inactiveRoutes) {
-        InactiveRoutes.shown => InactiveRoutes.hidden,
-        InactiveRoutes.hidden => InactiveRoutes.shown,
       },
     ),
     null,
@@ -2210,17 +2178,6 @@ List<Waypoint>? routePreview(
   ],
   MapMode() || PointMenuMode() => null,
 };
-
-/// The routes but the current one that [mode] draws on the map, dimmed:
-/// each of two points or more, while INACTIVE ROUTES is on.
-List<List<int>> inactiveRoutes(Mode mode, Routes routes) =>
-    switch (mapOf(mode).inactiveRoutes) {
-      InactiveRoutes.shown => [
-        for (final (i, sequence) in routes.sequences.indexed)
-          if (i != routes.current && sequence.length > 1) sequence,
-      ],
-      InactiveRoutes.hidden => [],
-    };
 
 /// A press on the route at [index] in the route menu: in NEW, [routes]
 /// with it current, navigation starting at its first point, a direct

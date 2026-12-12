@@ -1596,42 +1596,8 @@ void showTests() {
       expect(step(opened, Action.closeMenu), (show, null));
     });
 
-    test('INACTIVE ROUTES at R5, on at first, boxed while shown, and '
-        'toggling it', () {
-      expect(softKeys(show).right[4], (
-        label: 'INACTIVE\nROUTES',
-        opens: Opens.nothing,
-        display: KeyDisplay.boxed,
-        action: Action.toggleInactiveRoutes,
-      ));
-      expect(softKeys(const MapMode()).right.length, 3);
-      final (bare, _) = step(show, Action.toggleInactiveRoutes);
-      expect((bare as MapMode).inactiveRoutes, InactiveRoutes.hidden);
-      expect(softKeys(bare).right[4]?.display, KeyDisplay.plain);
-      expect(step(bare, Action.toggleInactiveRoutes).$1, show);
-    });
-
-    test('the map draws the routes but the current one, of two points or '
-        'more, while INACTIVE ROUTES is on', () {
-      final routes = Routes()
-          .withRoute([1, 2])
-          .withCurrent(1)
-          .withRoute([3, 4, 5])
-          .withCurrent(2)
-          .withRoute([6])
-          .withCurrent(3)
-          .withRoute([7, 8]);
-      expect(inactiveRoutes(const MapMode(), routes), [
-        [1, 2],
-        [3, 4, 5],
-      ]);
-      expect(
-        inactiveRoutes(
-          const MapMode(inactiveRoutes: InactiveRoutes.hidden),
-          routes,
-        ),
-        isEmpty,
-      );
+    test('the right column is the main page\'s, R4 to R6 empty', () {
+      expect(softKeys(show).right, softKeys(const MapMode()).right);
     });
 
     test('POSITION is not on it', () {

@@ -88,11 +88,6 @@ The right column, top down, on every sub-page but ROUTE:
   changing page or sub-page. The map
   outside it works as usual.
 
-On the SHOW sub-page, the right column also has:
-
-- `INACTIVE ROUTES` at R5, on two lines, maintained: the routes but the
-  current one, on at first, boxed while shown.
-
 The left column:
 
 - `SHOW` at L1 on the main page and the SHOW and ROUTE sub-pages,
@@ -206,12 +201,9 @@ to be walked; one at a time is current, `A` at first. The current route
 is the one navigation follows and the ROUTE sub-page edits, drawn on the
 map as a straight green line from each point to the next, on every
 sub-page, with an open chevron halfway along each leg, as wide as the
-line, pointing the way the route runs. The other routes of two points or
-more are drawn the same way, without chevrons, while `INACTIVE ROUTES`
-is on. The lines take the brightest intensities from the top: the
-current route full and the others partial, or, under a direct route,
-the direct line full, the current route partial and the others dimmer
-still. (Paths, which follow trails and streets, are another thing,
+line, pointing the way the route runs, at full intensity, or partial
+under a direct route. The other routes are not drawn on the map, as on
+the TSD; the route menu's preview shows a route once it is current. (Paths, which follow trails and streets, are another thing,
 not built.) Deleting a waypoint takes it out of every route too.
 
 Navigation heads to the route's next point, starting at its first, or
@@ -293,7 +285,7 @@ The ROUTE sub-page's left column:
   format a tap on any waypoint, or a press on a window slot, sets a
   direct route to its point and ends DIR format. Navigation then heads
   straight there: a full-intensity line from the phone to the point,
-  the route's lines a step dimmer (see the routes above). While the direct route is set
+  the route line at partial intensity. While the direct route is set
   the key is boxed, and a press on it ends the direct route, navigation
   going on along the route. Passing the point ends it too; if the route
   visits it, it goes on from the point after.

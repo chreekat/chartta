@@ -75,7 +75,6 @@ typedef Settings = ({
   Stored<WaypointData> waypointData,
   Stored<Bezel> bezel,
   Stored<Grid> grid,
-  Stored<InactiveRoutes> inactiveRoutes,
   Stored<Camera> camera,
   Stored<int> currentRoute,
   Stored<Navigation> navigation,
@@ -98,10 +97,6 @@ const _waypointData = {
 };
 const _bezels = {'shown': Bezel.shown, 'hidden': Bezel.hidden};
 const _grids = {'shown': Grid.shown, 'hidden': Grid.hidden};
-const _inactiveRoutes = {
-  'shown': InactiveRoutes.shown,
-  'hidden': InactiveRoutes.hidden,
-};
 
 /// The settings among [stored]; keys this build does not know are
 /// ignored.
@@ -124,7 +119,6 @@ Settings settingsFrom(Map<String, Object?> stored) => (
   waypointData: _read(stored, 'waypointData', _choice(_waypointData)),
   bezel: _read(stored, 'bezel', _choice(_bezels)),
   grid: _read(stored, 'grid', _choice(_grids)),
-  inactiveRoutes: _read(stored, 'inactiveRoutes', _choice(_inactiveRoutes)),
   camera: _read(stored, 'camera', _camera),
   currentRoute: _read(stored, 'currentRoute', (value) {
     final index = routeNames.indexOf(value is String ? value : '');
@@ -212,7 +206,6 @@ MapMode startingMap(Settings settings) {
     waypointData: valueOr(settings.waypointData, fresh.waypointData),
     bezel: valueOr(settings.bezel, fresh.bezel),
     grid: valueOr(settings.grid, fresh.grid),
-    inactiveRoutes: valueOr(settings.inactiveRoutes, fresh.inactiveRoutes),
   );
 }
 
@@ -229,7 +222,6 @@ Set<Action> offLimitsOf(Settings settings) => {
     (settings.waypointData, Action.toggleWaypointData),
     (settings.bezel, Action.toggleBezel),
     (settings.grid, Action.toggleGrid),
-    (settings.inactiveRoutes, Action.toggleInactiveRoutes),
   ])
     if (stored is NotUnderstood) action,
 };
@@ -254,7 +246,6 @@ Map<String, Object?> settingsDoc({
   'waypointData': _name(_waypointData, map.waypointData),
   'bezel': _name(_bezels, map.bezel),
   'grid': _name(_grids, map.grid),
-  'inactiveRoutes': _name(_inactiveRoutes, map.inactiveRoutes),
   if (camera case (:final center, :final zoom, :final bearing))
     'camera': {
       'lat': center.lat,
@@ -289,7 +280,6 @@ Map<String, Object?> settingsChanged(
     'waypointData': read.waypointData,
     'bezel': read.bezel,
     'grid': read.grid,
-    'inactiveRoutes': read.inactiveRoutes,
     'camera': read.camera,
     'currentRoute': read.currentRoute,
     'navigation': read.navigation,

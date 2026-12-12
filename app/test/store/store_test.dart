@@ -99,7 +99,6 @@ void main() {
       waypointData: WaypointData.shown,
       bezel: Bezel.hidden,
       grid: Grid.hidden,
-      inactiveRoutes: InactiveRoutes.hidden,
       subPage: ShowSubPage(),
     );
     const camera = (
@@ -215,7 +214,6 @@ void main() {
             waypointData: WaypointData.shown,
             bezel: Bezel.hidden,
             grid: Grid.hidden,
-            inactiveRoutes: InactiveRoutes.hidden,
           ),
         );
         expect(
