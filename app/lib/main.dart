@@ -20,6 +20,7 @@ import 'points/waypoint.dart';
 import 'routes/closing.dart';
 import 'routes/navigation.dart';
 import 'routes/route.dart';
+import 'store/nav.dart';
 import 'store/settings.dart';
 import 'store/store.dart';
 import 'ui/hue.dart';
@@ -67,20 +68,43 @@ class _MapPageState extends State<MapPage> {
   /// The settings as the store held them when the page opened.
   late final Settings _read = settingsFrom(readSettings(widget.store));
 
+  /// The waypoints as the store held them when the page opened, with
+  /// what of each this build did not understand.
+  late final List<ReadWaypoint> _readWaypoints = [
+    for (final MapEntry(:key, :value) in readDocs<int>(
+      widget.store,
+      DocTable.waypoint,
+    ).entries)
+      ?waypointFrom(key, value),
+  ];
+
   late Mode _mode = startingMap(_read);
 
   MapController? _map;
-  List<Waypoint> _waypoints = const [];
+  late List<Waypoint> _waypoints = [
+    for (final read in _readWaypoints) read.waypoint,
+  ]..sort((a, b) => a.index.compareTo(b.index));
+
+  /// The members of each saved waypoint's document this build did not
+  /// understand, which it leaves alone, by waypoint number.
+  late final Map<int, Set<String>> _notUnderstood = {
+    for (final read in _readWaypoints)
+      if (read.notUnderstood.isNotEmpty)
+        read.waypoint.index: read.notUnderstood,
+  };
 
   /// Every route, as waypoint indexes in order, one of them current.
-  Routes _routes = Routes();
+  late Routes _routes = routesFrom(
+    readDocs<String>(widget.store, DocTable.route),
+    current: valueOr(_read.currentRoute, 0),
+  );
 
   /// The current route.
   List<int> get _route => _routes.route;
   set _route(List<int> route) => _routes = _routes.withRoute(route);
 
   /// Where navigation stands along [_route].
-  Navigation _navigation = const Navigation();
+  late Navigation _navigation = valueOr(_read.navigation, const Navigation());
 
   /// The distances to navigation's destination, for its ETE.
   Closing _closing = const Closing();
@@ -110,7 +134,17 @@ class _MapPageState extends State<MapPage> {
   /// The settings as last saved, or as read.
   late Map<String, Object?> _saved = _settings;
 
+  /// The waypoints and routes as last saved, or as read.
+  late var _savedWaypoints = _waypointDocs;
+  late var _savedRoutes = routeDocs(_routes);
+
+  Map<int, Map<String, Object?>> get _waypointDocs => {
+    for (final w in _waypoints) w.index: waypointDoc(w),
+  };
+
   Map<String, Object?> get _settings => settingsDoc(
+    currentRoute: _routes.current,
+    navigation: _navigation,
     hue: _hue,
     brightness: _brightness,
     map: mapOf(_mode),
@@ -119,7 +153,16 @@ class _MapPageState extends State<MapPage> {
 
   /// The actions that would change a setting the store holds in a form
   /// this build does not understand.
-  late final Set<Action> _offLimits = offLimitsOf(_read);
+  late final Set<Action> _offLimitSettings = offLimitsOf(_read);
+
+  /// The actions that would change what the store holds in a form this
+  /// build does not understand: a setting, or the reviewed waypoint.
+  Set<Action> get _offLimits => {
+    ..._offLimitSettings,
+    if (reviewed(_mode) case final index?
+        when _notUnderstood.containsKey(index))
+      Action.togglePointPrompt,
+  };
 
   /// The phone's position as tracked.
   Tracking _tracking = const Tracking();
@@ -154,6 +197,28 @@ class _MapPageState extends State<MapPage> {
       settingsChanged(_read, before: _saved, after: settings),
     );
     _saved = settings;
+    final waypoints = _waypointDocs;
+    final (:patches, :deleted) = docsChanged(
+      before: _savedWaypoints,
+      after: waypoints,
+      offLimits: _notUnderstood,
+    );
+    writeDocs(
+      widget.store,
+      DocTable.waypoint,
+      patches: patches,
+      deleted: deleted,
+    );
+    // A number deleted may come back as a new waypoint, all its own.
+    _notUnderstood.removeWhere((index, _) => deleted.contains(index));
+    _savedWaypoints = waypoints;
+    final routes = routeDocs(_routes);
+    writeDocs(
+      widget.store,
+      DocTable.route,
+      patches: docsChanged(before: _savedRoutes, after: routes).patches,
+    );
+    _savedRoutes = routes;
   }
 
   /// A hot reload keeps the listeners made before it, with their old code:

@@ -118,9 +118,11 @@ enforceable.
 
 8. **Every version reads every version's saved state.** The app saves
    its state in SQLite (`store/`) as it changes, silently: settings and
-   app state now (the hue, the map's brightness, its options and its
-   camera, saved when the map comes to rest outside RTM's preview; the
-   app reopens on the main page), navigation data next. Any build must open a store any
+   app state (the hue, the map's brightness, its options, its camera,
+   saved when the map comes to rest outside RTM's preview, the current
+   route and where navigation stands; the app reopens on the main page),
+   and navigation data (waypoints and routes), apart so it can be
+   exported later. Any build must open a store any
    other build wrote, older or newer, and never damage what it does not
    understand. This is a hard rule, held by these means:
 
@@ -138,8 +140,13 @@ enforceable.
    - **What a build does not understand is off limits.** A value of a
      known field in a form the build cannot read, likely a newer build's,
      is never written: the app does without what it sets and disables
-     the keys that would change it. Doing less beats failing or
+     the keys that would change it (an unknown point type draws a plain
+     waypoint, and its `TYPE>` is disabled). Doing less beats failing or
      corrupting the store.
+   - **A document's core is forever.** A waypoint's position and a
+     route's list of points are written by every version in the same
+     form; one that does not read is damage, not a newer format, and
+     reads as no waypoint or an empty route.
    - **The corpus is the guard.** `app/test/store/corpus/` holds a store
      per format, as SQL, never edited; a test reads every one with the
      current build.

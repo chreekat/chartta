@@ -7,6 +7,8 @@ import 'dart:convert';
 import '../geo/geo.dart';
 import '../map/brightness.dart';
 import '../modes/mode.dart';
+import '../routes/navigation.dart';
+import '../routes/route.dart';
 
 /// A setting as read from the store.
 sealed class Stored<T> {
@@ -75,6 +77,8 @@ typedef Settings = ({
   Stored<Grid> grid,
   Stored<InactiveRoutes> inactiveRoutes,
   Stored<Camera> camera,
+  Stored<int> currentRoute,
+  Stored<Navigation> navigation,
 });
 
 // The stored names of the options' values, fixed whatever the code calls
@@ -122,7 +126,31 @@ Settings settingsFrom(Map<String, Object?> stored) => (
   grid: _read(stored, 'grid', _choice(_grids)),
   inactiveRoutes: _read(stored, 'inactiveRoutes', _choice(_inactiveRoutes)),
   camera: _read(stored, 'camera', _camera),
+  currentRoute: _read(stored, 'currentRoute', (value) {
+    final index = routeNames.indexOf(value is String ? value : '');
+    return index < 0 ? null : index;
+  }),
+  navigation: _read(stored, 'navigation', _navigation),
 );
+
+/// A stored navigation: the leg, and the direct route's waypoint and the
+/// origin, each none when null or absent.
+Navigation? _navigation(Object? value) {
+  if (value case {'leg': final int leg} when leg >= 0) {
+    final direct = value['direct'];
+    if (direct != null && direct is! int) return null;
+    final origin = switch (value['origin']) {
+      null => (null,),
+      {'lat': final num lat, 'lon': final num lon}
+          when lat.abs() <= 90 && lon.abs() <= 180 =>
+        (Place(lat: lat.toDouble(), lon: lon.toDouble()),),
+      _ => null,
+    };
+    if (origin == null) return null;
+    return Navigation(leg: leg, direct: direct as int?, origin: origin.$1);
+  }
+  return null;
+}
 
 /// The option among [names] a stored value names.
 T? Function(Object? value) _choice<T>(Map<String, T> names) =>
@@ -207,13 +235,16 @@ Set<Action> offLimitsOf(Settings settings) => {
 };
 
 /// The app's settings as stored settings' values: the chrome's [hue], the
-/// map's [brightness], [map]'s options, and the map's [camera], once
-/// known.
+/// map's [brightness], [map]'s options, the map's [camera], once known,
+/// the [currentRoute]'s place among the routes, and [navigation], what it
+/// lacks null.
 Map<String, Object?> settingsDoc({
   required double hue,
   required double brightness,
   required MapMode map,
   Camera? camera,
+  int currentRoute = 0,
+  Navigation navigation = const Navigation(),
 }) => {
   'hue': hue,
   'brightness': brightness,
@@ -231,6 +262,15 @@ Map<String, Object?> settingsDoc({
       'zoom': zoom,
       'bearing': bearing % 360,
     },
+  'currentRoute': routeNames[currentRoute],
+  'navigation': {
+    'leg': navigation.leg,
+    'direct': navigation.direct,
+    'origin': switch (navigation.origin) {
+      final origin? => {'lat': origin.lat, 'lon': origin.lon},
+      null => null,
+    },
+  },
 };
 
 /// The values in [after] that differ from [before], but none [read] did
@@ -251,6 +291,8 @@ Map<String, Object?> settingsChanged(
     'grid': read.grid,
     'inactiveRoutes': read.inactiveRoutes,
     'camera': read.camera,
+    'currentRoute': read.currentRoute,
+    'navigation': read.navigation,
   };
   return {
     for (final MapEntry(:key, :value) in after.entries)

@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:chartta/geo/geo.dart';
 import 'package:chartta/modes/mode.dart';
+import 'package:chartta/points/waypoint.dart';
+import 'package:chartta/routes/navigation.dart';
+import 'package:chartta/store/nav.dart';
 import 'package:chartta/store/settings.dart';
 import 'package:chartta/store/store.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -117,6 +120,41 @@ void main() {
     expect(startingMap(settingsFrom({})), const MapMode());
   });
 
+  test('the current route and navigation saved are the ones read back; '
+      'ones not understood are not', () {
+    const navigation = Navigation(
+      leg: 2,
+      direct: 5,
+      origin: Place(lat: 68, lon: 24),
+    );
+    final db = fresh();
+    addTearDown(db.close);
+    Map<String, Object?> doc(Navigation navigation) => settingsDoc(
+      hue: 1,
+      brightness: 0.7,
+      map: const MapMode(),
+      currentRoute: 3,
+      navigation: navigation,
+    );
+    writeSettings(db, doc(navigation));
+    var read = settingsFrom(readSettings(db));
+    expect(read.currentRoute, const Known(3));
+    expect(read.navigation, const Known(navigation));
+    // A direct route ended and no origin: the stored ones go.
+    writeSettings(db, doc(const Navigation(leg: 2)));
+    read = settingsFrom(readSettings(db));
+    expect(read.navigation, const Known(Navigation(leg: 2)));
+    expect(
+      settingsFrom({
+        'currentRoute': 'M',
+        'navigation': {'leg': -1},
+      }),
+      isA<Settings>()
+          .having((s) => s.currentRoute, 'currentRoute', isA<NotUnderstood>())
+          .having((s) => s.navigation, 'navigation', isA<NotUnderstood>()),
+    );
+  });
+
   test('a camera lacking its bearing faces north; one this build cannot read '
       'is not understood', () {
     expect(
@@ -160,12 +198,12 @@ void main() {
 
   group('every store in the corpus reads with this build', () {
     // What each store in test/store/corpus/ holds, as this build reads it.
-    final expected = <String, void Function(Settings)>{
-      '001-hue.sql': (read) {
+    final expected = <String, void Function(Settings, Database)>{
+      '001-hue.sql': (read, _) {
         expect(read.hue, const Known(200.0));
         expect(startingMap(read), const MapMode());
       },
-      '002-settings.sql': (read) {
+      '002-settings.sql': (read, _) {
         expect(read.hue, const Known(200.0));
         expect(read.brightness, const Known(0.5));
         expect(
@@ -190,6 +228,43 @@ void main() {
         );
         expect(offLimitsOf(read), isEmpty);
       },
+      '003-nav.sql': (read, db) {
+        expect(read.currentRoute, const Known(1));
+        expect(
+          read.navigation,
+          const Known(Navigation(leg: 1, origin: Place(lat: 68, lon: 24))),
+        );
+        expect(
+          [
+            for (final MapEntry(:key, :value) in readDocs<int>(
+              db,
+              DocTable.waypoint,
+            ).entries)
+              waypointFrom(key, value)!.waypoint,
+          ],
+          const [
+            Waypoint(
+              index: 1,
+              position: Place(lat: 68, lon: 24.1),
+              type: PointType.start,
+            ),
+            Waypoint(
+              index: 2,
+              position: Place(lat: 68.05, lon: 24.15),
+              label: 'LUNCH',
+              type: PointType.rest,
+            ),
+            Waypoint(
+              index: 4,
+              position: Place(lat: 68.1, lon: 24.2),
+              type: PointType.night,
+            ),
+          ],
+        );
+        final routes = routesFrom(readDocs<String>(db, DocTable.route));
+        expect(routes.sequences[0], isEmpty);
+        expect(routes.sequences[1], [1, 2, 4]);
+      },
     };
     final files = Directory('test/store/corpus')
         .listSync()
@@ -209,7 +284,7 @@ void main() {
         final db = sqlite3.openInMemory();
         addTearDown(db.close);
         db.execute(file.readAsStringSync());
-        expected[name]!(settingsFrom(readSettings(bootstrap(db))));
+        expected[name]!(settingsFrom(readSettings(bootstrap(db))), db);
       });
     }
   });
