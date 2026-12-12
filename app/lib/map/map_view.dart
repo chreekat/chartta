@@ -11,9 +11,11 @@ import '../modes/mode.dart' as modes;
 import '../points/waypoint.dart';
 import '../ui/label_text.dart';
 import '../ui/ownship_mark.dart';
+import '../ui/route_chevron.dart';
 import '../ui/waypoint_mark.dart';
 import 'fit.dart';
 import 'geographic.dart';
+import 'route_marks.dart';
 import 'style.dart';
 
 /// Pallastunturi, the middle of the first test area.
@@ -316,6 +318,11 @@ class _MapViewState extends State<MapView> {
     }
   }
 
+  /// The chrome's ink at [intensity].
+  Color _inkAt(LineIntensity intensity) =>
+      Theme.of(context).colorScheme.onSurface
+          .withValues(alpha: intensity.alpha);
+
   @override
   Widget build(BuildContext context) => Listener(
     onPointerDown: _down,
@@ -416,10 +423,8 @@ class _MapViewState extends State<MapView> {
                       ]),
                     ),
                 ],
-                // Dimmer than the current route, even at partial intensity.
                 color: .literal(
-                  Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.3),
+                  _inkAt(routeIntensities(widget.direct?.index).inactive),
                 ),
                 width: const .literal(2.5),
               ),
@@ -433,13 +438,9 @@ class _MapViewState extends State<MapView> {
                     ]),
                   ),
                 ],
-                // Partial intensity while a direct route is drawn.
-                color: .literal(switch (widget.direct) {
-                  Waypoint() => Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.5),
-                  null => Theme.of(context).colorScheme.onSurface,
-                }),
+                color: .literal(
+                  _inkAt(routeIntensities(widget.direct?.index).route),
+                ),
                 width: const .literal(2.5),
               ),
             if ((widget.here, widget.direct) case (final here?, final direct?))
@@ -464,6 +465,23 @@ class _MapViewState extends State<MapView> {
                     point: here.geographic,
                     size: const Size.square(OwnshipSymbol.size),
                     child: OwnshipSymbol(freshness: widget.hereFreshness),
+                  ),
+                // Which way the route runs.
+                for (final (:at, :heading) in legChevrons([
+                  for (final waypoint in widget.route) waypoint.position,
+                ]))
+                  Marker(
+                    point: at.geographic,
+                    size: const Size.square(RouteChevron.size),
+                    rotate: true,
+                    child: Transform.rotate(
+                      angle: heading,
+                      child: RouteChevron(
+                        ink: _inkAt(
+                          routeIntensities(widget.direct?.index).route,
+                        ),
+                      ),
+                    ),
                   ),
                 for (final waypoint in widget.waypoints) ...[
                   Marker(

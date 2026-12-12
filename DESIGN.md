@@ -205,9 +205,13 @@ There are twelve routes, `A` to `L`, each waypoints in the order they are
 to be walked; one at a time is current, `A` at first. The current route
 is the one navigation follows and the ROUTE sub-page edits, drawn on the
 map as a straight green line from each point to the next, on every
-sub-page. The other routes of two points or more are drawn the same way,
-dimmed below even the current route's partial intensity, while
-`INACTIVE ROUTES` is on. (Paths, which follow trails and streets, are another thing,
+sub-page, with an open chevron halfway along each leg, as wide as the
+line, pointing the way the route runs. The other routes of two points or
+more are drawn the same way, without chevrons, while `INACTIVE ROUTES`
+is on. The lines take the brightest intensities from the top: the
+current route full and the others partial, or, under a direct route,
+the direct line full, the current route partial and the others dimmer
+still. (Paths, which follow trails and streets, are another thing,
 not built.) Deleting a waypoint takes it out of every route too.
 
 Navigation heads to the route's next point, starting at its first, or
@@ -289,7 +293,7 @@ The ROUTE sub-page's left column:
   format a tap on any waypoint, or a press on a window slot, sets a
   direct route to its point and ends DIR format. Navigation then heads
   straight there: a full-intensity line from the phone to the point,
-  the route line at partial intensity. While the direct route is set
+  the route's lines a step dimmer (see the routes above). While the direct route is set
   the key is boxed, and a press on it ends the direct route, navigation
   going on along the route. Passing the point ends it too; if the route
   visits it, it goes on from the point after.
