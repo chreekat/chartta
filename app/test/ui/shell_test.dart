@@ -11,6 +11,47 @@ import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
+/// The Shell showing the route window over [route] on the ROUTE sub-page.
+Shell routeShell(
+  List<int> route, {
+  void Function(Action action)? onKey,
+  void Function(int position)? onRouteSlot,
+}) {
+  const mode = MapMode(subPage: RouteSubPage());
+  return Shell(
+    mode: mode,
+    map: const ColoredBox(color: Colors.green),
+    onKey: onKey ?? (_) {},
+    routeWindow: routeWindow(
+      mode,
+      route,
+      const Navigation(),
+      name: 'A',
+      peek: Shell.peek,
+    ),
+    listScroll: listScroll(mode, route, 0),
+    onRouteSlot: onRouteSlot,
+  );
+}
+
+/// A drag from [from] by [by], past the touch slop, slow enough and held
+/// still before lifting, so it does not fling; then whatever settling it
+/// starts.
+Future<void> slowDrag(WidgetTester tester, Offset from, Offset by) async {
+  final gesture = await tester.startGesture(from);
+  final slop = by / by.distance * (kTouchSlop + 1);
+  await gesture.moveBy(slop);
+  await tester.pump(const Duration(milliseconds: 20));
+  const parts = 10;
+  for (var i = 0; i < parts; i++) {
+    await gesture.moveBy(by / parts.toDouble());
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pump(const Duration(milliseconds: 300));
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
 /// The key [mode]'s layout puts at [slot] of [row], found by the label the
 /// layout gives it, so a test of a slot does not depend on which key is
 /// there.
@@ -194,14 +235,11 @@ void main() {
   ) async {
     final pressed = <int>[];
     final keys = <Action>[];
-    const mode = MapMode(subPage: RouteSubPage());
     await tester.pumpWidget(
       host(
-        Shell(
-          mode: mode,
-          map: const ColoredBox(color: Colors.green),
+        routeShell(
+          [1, 2, 3, 4, 5, 6, 7, 8],
           onKey: keys.add,
-          routeWindow: routeWindow(mode, [1, 2], const Navigation(), name: 'A'),
           onRouteSlot: pressed.add,
         ),
       ),
@@ -216,17 +254,52 @@ void main() {
     );
     await tester.tap(find.text('W02'));
     expect(pressed, [1]);
-    await tester.dragFrom(
+    await slowDrag(
+      tester,
       w02.center,
-      const Offset(0, 2 * SoftKey.minHeight + kTouchSlop + 10),
+      const Offset(0, 2 * SoftKey.minHeight + 10),
     );
     expect(keys, [Action.scrollRouteForward, Action.scrollRouteForward]);
     keys.clear();
-    await tester.dragFrom(
-      w01.center,
-      const Offset(0, -(SoftKey.minHeight + kTouchSlop + 10)),
-    );
+    await slowDrag(tester, w01.center, const Offset(0, -SoftKey.minHeight));
     expect(keys, [Action.scrollRouteBack]);
+  });
+
+  testWidgets('a list moves with the finger and settles on a slot when let '
+      'go', (tester) async {
+    await tester.pumpWidget(host(routeShell([1, 2, 3, 4, 5, 6, 7, 8])));
+    final w01 = tester.getRect(find.widgetWithText(SoftKey, 'W01'));
+    final gesture = await tester.startGesture(w01.center);
+    await gesture.moveBy(const Offset(0, kTouchSlop + 1));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    expect(
+      tester.getRect(find.widgetWithText(SoftKey, 'W01')).top,
+      closeTo(w01.top + 20, 1),
+    );
+    // The point after the window's top comes in above it.
+    expect(find.widgetWithText(SoftKey, 'W05'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.widgetWithText(SoftKey, 'W01')), w01);
+  });
+
+  testWidgets('a flick glides on past where the finger left the list, no '
+      'further than its end', (tester) async {
+    final keys = <Action>[];
+    await tester.pumpWidget(
+      host(routeShell([1, 2, 3, 4, 5, 6, 7, 8], onKey: keys.add)),
+    );
+    await tester.fling(
+      find.widgetWithText(SoftKey, 'W02'),
+      const Offset(0, SoftKey.minHeight),
+      3000,
+    );
+    await tester.pumpAndSettle();
+    // Nine entries, four in view.
+    expect(keys, List.filled(5, Action.scrollRouteForward));
   });
 
   testWidgets('the brightness menu shows the brightness, and a drag up its '
@@ -254,17 +327,7 @@ void main() {
   testWidgets('the route window fits four characters and about one '
       'either side; the swipe menus fit their four-character values in one '
       'line', (tester) async {
-    const mode = MapMode(subPage: RouteSubPage());
-    await tester.pumpWidget(
-      host(
-        Shell(
-          mode: mode,
-          map: const ColoredBox(color: Colors.green),
-          onKey: (_) {},
-          routeWindow: routeWindow(mode, [1], const Navigation(), name: 'A'),
-        ),
-      ),
-    );
+    await tester.pumpWidget(host(routeShell([1])));
     final character = tester.getSize(find.text('W01')).width / 3;
     final screen = tester.getRect(find.byType(Shell));
     // The title is written down the window's inner border.
@@ -444,7 +507,9 @@ void routeMenuTests() {
           Waypoint(index: 1, position: Place(lat: 68, lon: 24)),
           Waypoint(index: 2, position: Place(lat: 68.1, lon: 24)),
         ],
+        peek: Shell.peek,
       ),
+      listScroll: listScroll(mode, const [], 0),
       onRouteMenu: onPress,
     ),
   );

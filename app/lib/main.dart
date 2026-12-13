@@ -572,13 +572,21 @@ class _MapPageState extends State<MapPage> {
                   _route,
                   _navigation,
                   name: _routes.name,
+                  peek: Shell.peek,
                 ),
-                routeMenu: routeMenu(_mode, _routes, waypoints: _waypoints),
+                routeMenu: routeMenu(
+                  _mode,
+                  _routes,
+                  waypoints: _waypoints,
+                  peek: Shell.peek,
+                ),
+                listScroll: listScroll(_mode, _route, _waypoints.length),
                 pointMenu: pointMenu(
                   _mode,
                   _waypoints,
                   here: _tracking.here,
                   date: DateTime.now(),
+                  peek: Shell.peek,
                 ),
                 onPointInfo: (index) =>
                     setState(() => _mode = togglePointInfo(_mode, index)),

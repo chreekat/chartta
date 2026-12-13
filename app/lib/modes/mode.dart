@@ -1961,18 +1961,21 @@ typedef RouteRow = ({
 /// name, and its rows top down, the route running from the bottom up to
 /// its END, null where a slot is empty. The reviewed point is boxed, the
 /// point [navigation] heads to underlined, and END disabled but in ADD
-/// format with a point to put there. Null off the ROUTE sub-page.
+/// format with a point to put there; [peek] more at each end, for a
+/// swipe to bring in. Null off the ROUTE sub-page.
 ({String title, List<RouteRow?> rows})? routeWindow(
   Mode mode,
   List<int> route,
   Navigation navigation, {
   required String name,
+  int peek = 0,
 }) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) => (
     title: name,
     rows: [
-      for (var slot = _windowSlots - 1; slot >= 0; slot--)
+      for (var slot = _windowSlots - 1 + peek; slot >= -peek; slot--)
         switch (_scrollOf(page, route) + slot) {
+          < 0 => null,
           final position when position < route.length => (
             label: indexTextOf(route[position]),
             display: route[position] == page.reviewing
@@ -2146,26 +2149,31 @@ typedef RouteColumn = ({
 
 /// The route menu's columns, left to right, from its scroll on, the route
 /// chosen in DELETE boxed, or else the current one, each route's points
-/// among [waypoints]; null off the route menu.
-List<RouteColumn>? routeMenu(
+/// among [waypoints]; [peek] more at each end, for a swipe to bring in,
+/// null past the routes. Null off the route menu.
+List<RouteColumn?>? routeMenu(
   Mode mode,
   Routes routes, {
   List<Waypoint> waypoints = const [],
+  int peek = 0,
 }) => switch (mode) {
   RouteMenuMode(:final scroll, :final deleting) => [
-    for (var i = scroll; i < scroll + routeMenuColumns; i++)
-      (
-        index: i,
-        name: routeNames[i],
-        display: i == (deleting ?? routes.current)
-            ? KeyDisplay.boxed
-            : KeyDisplay.plain,
-        current: i == routes.current,
-        stats: routeStats([
-          for (final index in routes.sequences[i])
-            ?waypointNumbered(waypoints, index)?.position,
-        ]),
-      ),
+    for (var i = scroll - peek; i < scroll + routeMenuColumns + peek; i++)
+      if (i < 0 || i >= routeNames.length)
+        null
+      else
+        (
+          index: i,
+          name: routeNames[i],
+          display: i == (deleting ?? routes.current)
+              ? KeyDisplay.boxed
+              : KeyDisplay.plain,
+          current: i == routes.current,
+          stats: routeStats([
+            for (final index in routes.sequences[i])
+              ?waypointNumbered(waypoints, index)?.position,
+          ]),
+        ),
   ],
   MapMode() || PointMenuMode() => null,
 };
@@ -2256,6 +2264,26 @@ List<Waypoint>? routePreview(
   ),
 );
 
+/// The open list's scroll, [at], and the furthest it goes, [last]: the
+/// route window's over [route], the route menu's, or the point menu's over
+/// [points] waypoints; null with none open.
+({int at, int last})? listScroll(Mode mode, List<int> route, int points) =>
+    switch (mode) {
+      MapMode(subPage: final RouteSubPage page) => (
+        at: _scrollOf(page, route),
+        last: _maxScroll(page, route),
+      ),
+      RouteMenuMode(:final scroll) => (
+        at: scroll,
+        last: routeNames.length - routeMenuColumns,
+      ),
+      PointMenuMode(:final scroll) => (
+        at: scroll,
+        last: _lastPointPage(points),
+      ),
+      MapMode() => null,
+    };
+
 /// How many waypoints the point menu shows at a time, one on each side
 /// key's line.
 const pointMenuRows = 6;
@@ -2282,18 +2310,20 @@ typedef PointRow = ({int index, List<String> lines, KeyDisplay display});
 /// The point menu's rows, top down, from its scroll on, [waypoints] in
 /// index order: each one line, or the review's lines, with its bearing on
 /// [date] and distance from [here], while expanded; null past the last
-/// waypoint, and off the point menu.
+/// waypoint, and off the point menu; [peek] more at each end, for a
+/// swipe to bring in.
 List<PointRow?>? pointMenu(
   Mode mode,
   List<Waypoint> waypoints, {
   required Place? here,
   required DateTime date,
+  int peek = 0,
 }) => switch (mode) {
   PointMenuMode(:final scroll, :final expanded) => () {
     final listed = [...waypoints]..sort((a, b) => a.index.compareTo(b.index));
     return [
-      for (var i = scroll; i < scroll + pointMenuRows; i++)
-        if (listed.elementAtOrNull(i) case final waypoint?)
+      for (var i = scroll - peek; i < scroll + pointMenuRows + peek; i++)
+        if (i >= 0 ? listed.elementAtOrNull(i) : null case final waypoint?)
           waypoint.index == expanded
               ? (
                   index: waypoint.index,

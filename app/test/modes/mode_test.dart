@@ -422,6 +422,27 @@ void main() {
     (Mode, List<int>) edit((Mode, List<int>, Navigation) result) =>
         (result.$1, result.$2);
 
+    test('with a peek, the route window holds that many more entries past '
+        'each end, none beyond the route; its scroll stops with END at the '
+        'top', () {
+      final rows = routeWindow(
+        rte,
+        [1, 2, 3, 4, 5],
+        const Navigation(),
+        name: 'A',
+        peek: 1,
+      )!.rows;
+      expect(rows.map((row) => row?.label), [
+        'W05',
+        'W04',
+        'W03',
+        'W02',
+        'W01',
+        null,
+      ]);
+      expect(listScroll(rte, [1, 2, 3, 4, 5], 0), (at: 0, last: 2));
+    });
+
     void expectEdit((Mode, List<int>) result, Mode mode, List<int> route) {
       expect(result.$1, mode);
       expect(result.$2, route);
@@ -1401,8 +1422,15 @@ void routeMenuTests() {
         Routes().withRoute([1, 2]),
         waypoints: waypoints,
       )!;
-      expect(columns[0].stats, routeStats(north(2, 0.1)));
-      expect(columns[1].stats, isEmpty);
+      expect(columns[0]!.stats, routeStats(north(2, 0.1)));
+      expect(columns[1]!.stats, isEmpty);
+    });
+
+    test('with a peek, holds that many more routes past each end, none '
+        'beyond A or L; its scroll stops with L at the right', () {
+      final columns = routeMenu(rtm, Routes(), peek: 1)!;
+      expect(columns.map((c) => c?.name), [null, 'A', 'B', 'C', 'D', 'E']);
+      expect(listScroll(rtm, const [], 0), (at: 0, last: 8));
     });
 
     test('the preview shows the current route\'s waypoints, only on the '
@@ -1425,15 +1453,20 @@ void routeMenuTests() {
           .withSequence(1, [1, 2, 3, 4, 5, 6, 7])
           .withCurrent(1);
       final columns = routeMenu(rtm, routes)!;
-      expect(columns.map((c) => c.name), ['A', 'B', 'C', 'D']);
-      expect(columns[1].name, 'B');
-      expect(columns[1].display, KeyDisplay.boxed);
-      expect(columns[0].display, KeyDisplay.plain);
+      expect(columns.map((c) => c!.name), ['A', 'B', 'C', 'D']);
+      expect(columns[1]!.name, 'B');
+      expect(columns[1]!.display, KeyDisplay.boxed);
+      expect(columns[0]!.display, KeyDisplay.plain);
       var mode = rtm as Mode;
       for (var i = 0; i < 10; i++) {
         mode = step(mode, Action.scrollRoutesForward).$1;
       }
-      expect(routeMenu(mode, routes)!.map((c) => c.name), ['I', 'J', 'K', 'L']);
+      expect(routeMenu(mode, routes)!.map((c) => c!.name), [
+        'I',
+        'J',
+        'K',
+        'L',
+      ]);
       expect(step(rtm, Action.scrollRoutesBack).$1, rtm);
       expect(routeMenu(rte, routes), isNull);
     });
@@ -1442,7 +1475,7 @@ void routeMenuTests() {
         'from wherever a swipe left it, and stop at the ends; PAGE counts '
         'the page started at or before the first route shown', () {
       List<String> names(Mode mode) => [
-        for (final c in routeMenu(mode, Routes())!) c.name,
+        for (final c in routeMenu(mode, Routes())!) c!.name,
       ];
       Mode press(Mode mode, Action action) => step(mode, action).$1;
       expect(routeMenuPage(rtm), (page: 1, pages: 3));
@@ -1483,7 +1516,7 @@ void routeMenuTests() {
         'current, for YES or NO', () {
       const deleting = RouteMenuMode(map: rte, select: RouteSelect.delete);
       final routes = Routes().withRoute([1, 2]);
-      expect(routeMenu(deleting, routes)![0].display, KeyDisplay.boxed);
+      expect(routeMenu(deleting, routes)![0]!.display, KeyDisplay.boxed);
       final (chosen, same, navigation) = pressRouteMenu(
         deleting,
         routes,
@@ -1497,13 +1530,13 @@ void routeMenuTests() {
       expect(same, routes);
       expect(navigation, const Navigation(leg: 1));
       final columns = routeMenu(chosen, routes)!;
-      expect(columns.map((c) => c.display), [
+      expect(columns.map((c) => c!.display), [
         KeyDisplay.plain,
         KeyDisplay.plain,
         KeyDisplay.boxed,
         KeyDisplay.plain,
       ]);
-      expect(columns.map((c) => c.current), [true, false, false, false]);
+      expect(columns.map((c) => c!.current), [true, false, false, false]);
     });
 
     test('YES empties the chosen route, navigation following; NO keeps it; '
@@ -1692,6 +1725,14 @@ void pointMenuTests() {
           position: Place(lon: 24, lat: 68 + i / 100),
         ),
     ];
+
+    test('with a peek, holds that many more waypoints past each end, none '
+        'beyond the list; its scroll goes to the last page start', () {
+      final waypoints = numbered(8);
+      final rows = pointMenu(ptm, waypoints, here: null, date: date, peek: 1)!;
+      expect(rows.map((row) => row?.index), [null, 1, 2, 3, 4, 5, 6, 7]);
+      expect(listScroll(ptm, const [], 8), (at: 0, last: 6));
+    });
 
     test('PT MENU at B4 on the POINT sub-page opens it, a page of its own', () {
       for (final subPage in [

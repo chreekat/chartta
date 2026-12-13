@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Action;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/gestures.dart' show kMinFlingVelocity;
 
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
@@ -40,6 +42,7 @@ class Shell extends StatelessWidget {
     this.waypoints = const [],
     this.routeWindow,
     this.routeMenu,
+    this.listScroll,
     this.onRouteMenu,
     this.onConfirmRouteDelete,
     this.routePreview,
@@ -92,7 +95,15 @@ class Shell extends StatelessWidget {
   final void Function(int position)? onRouteSlot;
 
   /// The route menu's columns, while it shows.
-  final List<RouteColumn>? routeMenu;
+  final List<RouteColumn?>? routeMenu;
+
+  /// The open list's scroll and how far it goes: the route window's, the
+  /// route menu's or the point menu's.
+  final ({int at, int last})? listScroll;
+
+  /// How many entries past each end of a list [routeWindow], [routeMenu]
+  /// and [pointMenu] hold, for a swipe to bring in.
+  static const peek = 1;
 
   /// A press on the route at this place in the route menu.
   final void Function(int index)? onRouteMenu;
@@ -254,64 +265,65 @@ class Shell extends StatelessWidget {
   /// The point menu's [rows], one on each side key's line, each with its
   /// expand key at the right edge. A swipe scrolls them a row at a time,
   /// up toward the last waypoint.
-  Widget _pointRows(List<PointRow?> rows, {required int scroll}) => Positioned(
+  Widget _pointRows(
+    List<PointRow?> rows, {
+    required ({int at, int last}) scroll,
+  }) => Positioned(
     left: 0,
     right: 0,
     bottom: columnBottom,
     height: columnSlots * SoftKey.minHeight,
-    child: _RouteSwipe(
+    child: _Scroller(
       axis: Axis.vertical,
-      step: SoftKey.minHeight,
       // A swipe up brings the later waypoints up.
-      forward: Action.scrollPointsBack,
-      back: Action.scrollPointsForward,
+      direction: AxisDirection.up,
+      step: SoftKey.minHeight,
+      slots: columnSlots,
+      at: scroll.at,
+      last: scroll.last,
+      forward: Action.scrollPointsForward,
+      back: Action.scrollPointsBack,
       onScroll: onKey,
-      child: _RouteSlide(
-        axis: Axis.vertical,
-        shift: SoftKey.minHeight,
-        scroll: scroll,
-        child: Column(
-          children: [
-            for (final row in rows)
-              SizedBox(
-                height: SoftKey.minHeight,
-                child: switch (row) {
-                  (:final index, :final lines, :final display) =>
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onPointRow?.call(index),
-                      child: Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: SoftKey.edgeMargin,
-                            ),
-                            child: _PointRowText(
-                              lines: lines,
-                              expanded: display == KeyDisplay.boxed,
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: SizedBox(
-                              width: keyWidth / 2,
-                              child: SoftKey(
-                                label: expandMark,
-                                display: display,
-                                alignment: Alignment.centerRight,
-                                onPressed: () => onPointInfo?.call(index),
-                              ),
-                            ),
-                          ),
-                        ],
+      child: Column(
+        children: [
+          for (final row in rows)
+            SizedBox(
+              height: SoftKey.minHeight,
+              child: switch (row) {
+                (:final index, :final lines, :final display) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPointRow?.call(index),
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: SoftKey.edgeMargin,
+                        ),
+                        child: _PointRowText(
+                          lines: lines,
+                          expanded: display == KeyDisplay.boxed,
+                        ),
                       ),
-                    ),
-                  null => null,
-                },
-              ),
-          ],
-        ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(
+                          width: keyWidth / 2,
+                          child: SoftKey(
+                            label: expandMark,
+                            display: display,
+                            alignment: Alignment.centerRight,
+                            onPressed: () => onPointInfo?.call(index),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                null => null,
+              },
+            ),
+        ],
       ),
     ),
   );
@@ -552,7 +564,7 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            if (routeMenu case final columns?)
+            if ((routeMenu, listScroll) case (final columns?, final scroll?))
               // The routes' names are the top row's keys, T1 to T4.
               Positioned(
                 left: rowInset(constraints.maxWidth),
@@ -560,6 +572,7 @@ class Shell extends StatelessWidget {
                 top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
                 child: _RouteMenuBand(
                   columns: columns,
+                  scroll: scroll,
                   width: constraints.maxWidth,
                   onPress: onRouteMenu ?? (_) {},
                   onScroll: onKey,
@@ -619,62 +632,60 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            if ((mode, pointMenu) case (
-              PointMenuMode(:final scroll),
-              final rows?,
-            ))
+            if ((pointMenu, listScroll) case (final rows?, final scroll?))
               _pointRows(rows, scroll: scroll),
-            if (routeWindow case (:final title, :final rows))
+            if ((routeWindow, listScroll) case (
+              (:final title, :final rows),
+              final scroll?,
+            ))
               _onSlots(
                 _Edge.right,
                 first: 1,
-                count: rows.length,
+                count: rows.length - 2 * Shell.peek,
                 width: _fitted(context, [
                   for (final row in rows)
                     if (row != null) row.label,
                 ]),
-                child: _RouteSwipe(
+                child: _Scroller(
                   axis: Axis.vertical,
+                  // The route runs up the window.
+                  direction: AxisDirection.down,
                   step: SoftKey.minHeight,
+                  slots: rows.length - 2 * Shell.peek,
+                  at: scroll.at,
+                  last: scroll.last,
                   forward: Action.scrollRouteForward,
                   back: Action.scrollRouteBack,
                   onScroll: onKey,
-                  child: _SelectionMenu(
+                  frame: (view) => _SelectionMenu(
                     edge: _Edge.right,
                     title: title,
-                    child: _RouteSlide(
-                      axis: Axis.vertical,
-                      // The route runs up the window.
-                      shift: -SoftKey.minHeight,
-                      // The route position at R5, the window's bottom.
-                      scroll: rows.last?.position,
-                      child: Column(
-                        children: [
-                          for (final row in rows)
-                            SizedBox(
-                              height: SoftKey.minHeight,
-                              child: switch (row) {
-                                (
-                                  :final label,
-                                  :final display,
-                                  :final underline,
-                                  :final position,
-                                ) =>
-                                  SoftKey(
-                                    label: label,
-                                    display: display,
-                                    underline: underline,
-                                    alignment: Alignment.center,
-                                    bar: DisabledBar.right,
-                                    onPressed: () =>
-                                        onRouteSlot?.call(position),
-                                  ),
-                                null => null,
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
+                    child: view,
+                  ),
+                  child: Column(
+                    children: [
+                      for (final row in rows)
+                        SizedBox(
+                          height: SoftKey.minHeight,
+                          child: switch (row) {
+                            (
+                              :final label,
+                              :final display,
+                              :final underline,
+                              :final position,
+                            ) =>
+                              SoftKey(
+                                label: label,
+                                display: display,
+                                underline: underline,
+                                alignment: Alignment.center,
+                                bar: DisabledBar.right,
+                                onPressed: () => onRouteSlot?.call(position),
+                              ),
+                            null => null,
+                          },
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -1135,155 +1146,194 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) => old.square != square;
 }
 
-/// Turns swipes along [axis] over [child] into scrolls sent to [onScroll],
-/// one per [step] swiped: down, or left, sends [forward], the other way
-/// [back].
-class _RouteSwipe extends StatefulWidget {
-  const _RouteSwipe({
+/// A list of [slots] entries along [axis], each [step] long, scrolled to
+/// [at] of at most [last]: [child] lays out one more entry at each end, out
+/// of view. A swipe moves the list with the finger, a flick glides on, and
+/// either comes to rest on an entry, sending [forward] for each entry the
+/// list moves on and [back] for each it moves back; [direction] is the
+/// way along the axis a swipe moves it on. [frame] wraps the list's view,
+/// inside the swipe. Any other scroll jumps.
+class _Scroller extends StatefulWidget {
+  const _Scroller({
     required this.axis,
+    required this.direction,
     required this.step,
+    required this.slots,
+    required this.at,
+    required this.last,
     required this.forward,
     required this.back,
     required this.onScroll,
+    this.frame = _unframed,
     required this.child,
   });
 
   final Axis axis;
+  final AxisDirection direction;
   final double step;
+  final int slots;
+  final int at;
+  final int last;
   final Action forward;
   final Action back;
   final void Function(Action action) onScroll;
+  final Widget Function(Widget view) frame;
   final Widget child;
 
+  static Widget _unframed(Widget view) => view;
+
   @override
-  State<_RouteSwipe> createState() => _RouteSwipeState();
+  State<_Scroller> createState() => _ScrollerState();
 }
 
-class _RouteSwipeState extends State<_RouteSwipe> {
-  /// How far the swipe has gone since its last scroll, forward positive.
-  double _travel = 0;
+class _ScrollerState extends State<_Scroller>
+    with SingleTickerProviderStateMixin {
+  /// Where the list is, in entries, between scrolls.
+  late double _position = widget.at.toDouble();
 
-  final _ledger = _SwipeLedger();
+  /// The scroll sent for, which [_Scroller.at] reaches once it is applied.
+  late int _sent = widget.at;
 
-  void _swipe(DragUpdateDetails details) {
-    _travel += switch (widget.axis) {
-      Axis.vertical => details.delta.dy,
-      Axis.horizontal => -details.delta.dx,
-    };
-    while (_travel.abs() >= widget.step) {
-      final forward = _travel > 0;
-      _ledger.sent++;
-      widget.onScroll(forward ? widget.forward : widget.back);
-      _travel -= forward ? widget.step : -widget.step;
+  late final Ticker _ticker = createTicker(_tick);
+
+  /// The list's position over time while it moves on its own, and when it
+  /// comes to rest.
+  double Function(double seconds)? _path;
+  double _rest = 0;
+
+  /// How far a swipe along the axis moves the list on, in entries per
+  /// pixel.
+  double get _perPixel =>
+      switch (widget.direction) {
+        AxisDirection.down || AxisDirection.right => 1,
+        AxisDirection.up || AxisDirection.left => -1,
+      } /
+      widget.step;
+
+  double _along(Offset offset) => switch (widget.axis) {
+    Axis.vertical => offset.dy,
+    Axis.horizontal => offset.dx,
+  };
+
+  void _moveTo(double position) {
+    setState(() => _position = position.clamp(0, widget.last.toDouble()));
+    final nearest = _position.round();
+    while (_sent != nearest) {
+      final on = nearest > _sent;
+      _sent += on ? 1 : -1;
+      widget.onScroll(on ? widget.forward : widget.back);
     }
   }
 
   @override
-  Widget build(BuildContext context) => _Swiping(
-    ledger: _ledger,
-    child: switch (widget.axis) {
-      Axis.vertical => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) => _travel = 0,
-        onVerticalDragUpdate: _swipe,
-        child: widget.child,
-      ),
-      Axis.horizontal => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) => _travel = 0,
-        onHorizontalDragUpdate: _swipe,
-        child: widget.child,
-      ),
-    },
-  );
-}
-
-/// The scrolls a swipe has sent that its slide has not seen yet.
-class _SwipeLedger {
-  int sent = 0;
-}
-
-/// Hands a swipe's [ledger] down to the slide inside it.
-class _Swiping extends InheritedWidget {
-  const _Swiping({required this.ledger, required super.child});
-
-  final _SwipeLedger ledger;
-
-  @override
-  bool updateShouldNotify(_Swiping old) => old.ledger != ledger;
-}
-
-/// [child], a scrolled list, sliding fast along [axis] into place when a
-/// swipe around it scrolls it from one [scroll] to another, starting
-/// [shift] away per step; any other scroll jumps.
-class _RouteSlide extends StatefulWidget {
-  const _RouteSlide({
-    required this.axis,
-    required this.shift,
-    required this.scroll,
-    required this.child,
-  });
-
-  final Axis axis;
-  final double shift;
-  final int? scroll;
-  final Widget child;
-
-  @override
-  State<_RouteSlide> createState() => _RouteSlideState();
-}
-
-class _RouteSlideState extends State<_RouteSlide>
-    with SingleTickerProviderStateMixin {
-  late final _slide = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 80),
-  );
-
-  /// Where the list starts its slide from, along the axis.
-  double _from = 0;
-
-  double get _offset => _from * (1 - Curves.easeOut.transform(_slide.value));
-
-  @override
-  void didUpdateWidget(_RouteSlide old) {
+  void didUpdateWidget(_Scroller old) {
     super.didUpdateWidget(old);
-    final ledger = context.getInheritedWidgetOfExactType<_Swiping>()?.ledger;
-    final swiped = (ledger?.sent ?? 0) > 0;
-    ledger?.sent = 0;
-    if ((old.scroll, widget.scroll) case (final was?, final now?)
-        when now != was) {
-      if (swiped) {
-        // From where the rows show now, so steps mid-slide run on smoothly.
-        _from = _offset + (now - was) * widget.shift;
-        _slide.forward(from: 0);
-      } else {
-        _from = 0;
-        _slide.value = 1;
+    if (widget.at != _sent) {
+      _ticker.stop();
+      _position = widget.at.toDouble();
+      _sent = widget.at;
+    }
+  }
+
+  void _start(DragStartDetails _) => _ticker.stop();
+
+  void _update(DragUpdateDetails details) =>
+      _moveTo(_position + _along(details.delta) * _perPixel);
+
+  void _end(DragEndDetails details) {
+    final from = _position;
+    final pixelsPerSecond = _along(details.velocity.pixelsPerSecond);
+    if (pixelsPerSecond.abs() >= kMinFlingVelocity) {
+      // The flick's glide, stretched to end on an entry.
+      final glide = ClampingScrollSimulation(
+        position: 0,
+        velocity: pixelsPerSecond * _perPixel * widget.step,
+      );
+      final reach = glide.x(double.maxFinite) / widget.step;
+      final to = (from + reach).round().clamp(0, widget.last);
+      final stretch = reach.abs() < 1e-6 ? 0.0 : (to - from) / reach;
+      var end = 0.0;
+      while (!glide.isDone(end)) {
+        end += 0.05;
       }
+      _go((t) => from + stretch * glide.x(t) / widget.step, end);
+    } else {
+      // Settling on the nearest entry.
+      final to = from.round();
+      const settle = 0.12;
+      _go(
+        (t) => from + (to - from) * Curves.easeOut.transform(t / settle),
+        settle,
+      );
+    }
+  }
+
+  void _go(double Function(double seconds) path, double rest) {
+    _path = path;
+    _rest = rest;
+    _ticker
+      ..stop()
+      ..start();
+  }
+
+  void _tick(Duration elapsed) {
+    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    if (t >= _rest) {
+      _ticker.stop();
+      _moveTo(_path!(_rest).roundToDouble());
+    } else {
+      _moveTo(_path!(t));
     }
   }
 
   @override
   void dispose() {
-    _slide.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ClipRect(
-    child: AnimatedBuilder(
-      animation: _slide,
-      builder: (context, child) => Transform.translate(
-        offset: switch (widget.axis) {
-          Axis.vertical => Offset(0, _offset),
-          Axis.horizontal => Offset(_offset, 0),
+  Widget build(BuildContext context) {
+    // The list as laid out for [_Scroller.at], moved by how far it is past
+    // that, the entry out of view before the first moved off.
+    final past = (_position - widget.at) * _perPixel.sign * widget.step;
+    final length = (widget.slots + 2) * widget.step;
+    final view = ClipRect(
+      child: OverflowBox(
+        alignment: switch (widget.axis) {
+          Axis.vertical => Alignment.topCenter,
+          Axis.horizontal => Alignment.centerLeft,
         },
-        child: child,
+        minHeight: widget.axis == Axis.vertical ? length : null,
+        maxHeight: widget.axis == Axis.vertical ? length : null,
+        minWidth: widget.axis == Axis.horizontal ? length : null,
+        maxWidth: widget.axis == Axis.horizontal ? length : null,
+        child: Transform.translate(
+          offset: switch (widget.axis) {
+            Axis.vertical => Offset(0, past - widget.step),
+            Axis.horizontal => Offset(past - widget.step, 0),
+          },
+          child: widget.child,
+        ),
       ),
-      child: widget.child,
-    ),
-  );
+    );
+    return switch (widget.axis) {
+      Axis.vertical => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: _start,
+        onVerticalDragUpdate: _update,
+        onVerticalDragEnd: _end,
+        child: widget.frame(view),
+      ),
+      Axis.horizontal => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: _start,
+        onHorizontalDragUpdate: _update,
+        onHorizontalDragEnd: _end,
+        child: widget.frame(view),
+      ),
+    };
+  }
 }
 
 /// The route menu's routes, [columns] in the top row's slots across
@@ -1293,12 +1343,15 @@ class _RouteSlideState extends State<_RouteSlide>
 class _RouteMenuBand extends StatelessWidget {
   const _RouteMenuBand({
     required this.columns,
+    required this.scroll,
     required this.width,
     required this.onPress,
     required this.onScroll,
   });
 
-  final List<RouteColumn> columns;
+  /// The routes in view, and one more at each end, null past the routes.
+  final List<RouteColumn?> columns;
+  final ({int at, int last}) scroll;
   final double width;
   final void Function(int index) onPress;
   final void Function(Action action) onScroll;
@@ -1319,26 +1372,30 @@ class _RouteMenuBand extends StatelessWidget {
     final ink = scheme.onSurface;
     final style = labelText(ink: ink, paper: scheme.surface);
     final columnWidth = Shell.rowSlotWidth(width);
-    return _RouteSwipe(
-      axis: Axis.horizontal,
-      step: columnWidth,
-      forward: Action.scrollRoutesForward,
-      back: Action.scrollRoutesBack,
-      onScroll: onScroll,
-      child: ClipRect(
-        child: _RouteSlide(
-          axis: Axis.horizontal,
-          shift: columnWidth,
-          scroll: columns.firstOrNull?.index,
-          child: Row(
-            children: [
-              for (final column in columns) ...[
-                SizedBox(
-                  width: columnWidth,
-                  // The route's points start just under its name, over the
-                  // lower part of the name's cell, which still picks it, and
-                  // a tap on them picks it too.
-                  child: Stack(
+    return SizedBox(
+      // The name, CURRENT under it, and the route's box.
+      height: _nameHeight + style.fontSize! * style.height! + _pointsHeight,
+      child: _Scroller(
+        axis: Axis.horizontal,
+        direction: AxisDirection.left,
+        step: columnWidth,
+        slots: columns.length - 2 * Shell.peek,
+        at: scroll.at,
+        last: scroll.last,
+        forward: Action.scrollRoutesForward,
+        back: Action.scrollRoutesBack,
+        onScroll: onScroll,
+        child: Row(
+          children: [
+            for (final column in columns) ...[
+              SizedBox(
+                width: columnWidth,
+                child: switch (column) {
+                  null => null,
+                  // The route's points start just under its name, over
+                  // the lower part of the name's cell, which still picks
+                  // it, and a tap on them picks it too.
+                  final column => Stack(
                     children: [
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -1397,10 +1454,10 @@ class _RouteMenuBand extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-              ],
+                },
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
