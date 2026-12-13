@@ -48,6 +48,17 @@ void main() {
       expect(lines[1].trim(), isEmpty);
     });
 
+    test('measures distance and ETE through the places on the way, the '
+        'bearing still straight to the point', () {
+      final lines = reviewLines(
+        waypoint,
+        here: const Place(lon: 24.0921, lat: 68.0921),
+        date: date,
+        via: const [Place(lon: 24.0921, lat: 68.0)],
+      );
+      expect(lines[0], endsWith('ETE 07:22 ETA 07:22'));
+      expect(lines[1], endsWith('347°M  29.5 KM'));
+    });
 
     test('marks the southern and western hemispheres', () {
       final south = Waypoint(

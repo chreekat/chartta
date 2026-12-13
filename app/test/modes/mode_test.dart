@@ -901,6 +901,36 @@ void main() {
       );
     });
 
+    test('on the ROUTE sub-page, measures a route point ahead along the '
+        'route; on the POINT sub-page, straight', () {
+      const here = Place(lon: 24.0921, lat: 68.0921);
+      final start = Waypoint(index: 2, position: const Place(lon: 24, lat: 68));
+      final waypoints = [lunch, start];
+      Status? reviewIn(SubPage subPage) => status(
+        MapMode(subPage: subPage),
+        waypoints,
+        here: here,
+        date: date,
+        route: const [2, 1],
+        navigation: const Navigation(),
+      );
+      expect(
+        reviewIn(const RouteSubPage(reviewing: 1)),
+        PointReview(
+          reviewLines(
+            lunch,
+            here: here,
+            date: date,
+            via: [start.position],
+          ).join('\n'),
+        ),
+      );
+      expect(
+        reviewIn(const PointSubPage(reviewing: 1)),
+        PointReview(reviewLines(lunch, here: here, date: date).join('\n')),
+      );
+    });
+
     test('marks it reviewed', () {
       expect(reviewed(const MapMode(subPage: PointSubPage(reviewing: 1))), 1);
       expect(reviewed(const MapMode(subPage: PointSubPage())), isNull);

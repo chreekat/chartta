@@ -11,16 +11,18 @@ import 'waypoint.dart';
 const int _width = 43;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
-/// columns, with its magnetic bearing on [date], distance from [here],
-/// and the planned ETE and ETA from [date] on, if [here] is known. Columns for data not kept yet stay blank.
+/// columns, with its magnetic bearing on [date], distance from [here]
+/// through the places [via], and the planned ETE and ETA from [date] on,
+/// if [here] is known. Columns for data not kept yet stay blank.
 List<String> reviewLines(
   Waypoint waypoint, {
   required Place? here,
   required DateTime date,
+  List<Place> via = const [],
 }) {
   final (bearing, distance, times) = switch (here) {
     final here? => () {
-      final km = distanceKm(here, waypoint.position);
+      final km = pathKm([here, ...via, waypoint.position]);
       final ete = plannedEte(km);
       return (
         '${headingText(magneticBearing(here, waypoint.position, date))}°M',

@@ -44,6 +44,25 @@ int? destination(Navigation navigation, List<int> route) =>
     navigation.direct ??
     (navigation.leg < route.length ? route[navigation.leg] : null);
 
+/// The route points navigation passes on its way to the waypoint [index],
+/// from the next one on, if [route] visits it there and no direct route is
+/// set, as the TSD measures a route point (DCS AH-64D manual, p. 312);
+/// otherwise none, the way being straight.
+List<Place> routeVia(
+  Navigation navigation,
+  List<int> route,
+  List<Waypoint> waypoints,
+  int index,
+) {
+  if (navigation.direct != null || navigation.leg > route.length) return [];
+  final at = route.indexOf(index, navigation.leg);
+  if (at < 0) return [];
+  return [
+    for (final i in route.sublist(navigation.leg, at))
+      ?waypointNumbered(waypoints, i)?.position,
+  ];
+}
+
 /// How near the destination counts as there: past its threshold, or from
 /// any side at a point with none after it.
 const arrivalRadiusKm = 0.02;

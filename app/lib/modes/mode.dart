@@ -1517,6 +1517,8 @@ Status? status(
   List<Waypoint> waypoints, {
   Place? here,
   required DateTime date,
+  List<int> route = const [],
+  Navigation navigation = const Navigation(),
 }) {
   if (mode case MapMode(subPage: PointSubPage(prompt: PointPrompt.point))) {
     return const TextPrompt(prompt: 'POINT:', limit: indexLimit);
@@ -1534,7 +1536,22 @@ Status? status(
     final waypoint = waypointNumbered(waypoints, index);
     return waypoint == null
         ? null
-        : PointReview(reviewLines(waypoint, here: here, date: date).join('\n'));
+        : PointReview(
+            reviewLines(
+              waypoint,
+              here: here,
+              date: date,
+              via: switch (mode) {
+                MapMode(subPage: RouteSubPage()) => routeVia(
+                  navigation,
+                  route,
+                  waypoints,
+                  index,
+                ),
+                _ => const [],
+              },
+            ).join('\n'),
+          );
   }
   return switch (mode) {
     MapMode(subPage: PointAdd(naming: final index?, :final field)) =>

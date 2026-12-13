@@ -294,7 +294,11 @@ The ROUTE sub-page's left column:
   visits it, it goes on from the point after.
 
 Outside a format, a press on a window slot reviews its point, and a tap
-on a waypoint reviews it, as on the POINT sub-page.
+on a waypoint reviews it, as on the POINT sub-page. For a point the
+route still comes to, the review's distance and planned times run
+along the route, through its points from the next one on, as on the
+TSD; under a direct route, or for a point passed or off the route, they
+are straight.
 
 ## Route menu (RTM)
 

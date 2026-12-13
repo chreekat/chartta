@@ -492,6 +492,8 @@ class _MapPageState extends State<MapPage> {
                   _waypoints,
                   here: _tracking.here,
                   date: DateTime.now(),
+                  route: _route,
+                  navigation: _navigation,
                 ),
                 map: MapView(
                   archivePath: path,

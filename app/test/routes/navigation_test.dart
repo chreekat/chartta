@@ -24,6 +24,19 @@ void main() {
     expect(destination(const Navigation(), []), isNull);
   });
 
+  test('the way to a route point ahead runs through the route points '
+      'before it; to one passed, off the route or under a direct route, it '
+      'is straight', () {
+    expect(routeVia(const Navigation(), route, waypoints, 3), [at(1), at(2)]);
+    expect(routeVia(const Navigation(leg: 1), route, waypoints, 2), isEmpty);
+    expect(routeVia(const Navigation(leg: 2), route, waypoints, 1), isEmpty);
+    expect(routeVia(const Navigation(), route, waypoints, 4), isEmpty);
+    expect(
+      routeVia(const Navigation(direct: 4), route, waypoints, 3),
+      isEmpty,
+    );
+  });
+
   test('the first fix with no way in, even beside the point, only marks '
       'where the way in starts', () {
     final near = Place(lat: at(1).lat + nearby, lon: 24);
