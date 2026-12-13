@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/gestures.dart' show kMinFlingVelocity;
+import 'package:flutter/physics.dart' show SpringSimulation;
 
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
@@ -1196,6 +1197,13 @@ class _ScrollerState extends State<_Scroller>
 
   late final Ticker _ticker = createTicker(_tick);
 
+  /// The spring that latches a glide onto its entry, in entries.
+  static final _latch = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 600,
+    ratio: 0.4,
+  );
+
   /// The list's position over time while it moves on its own, and when it
   /// comes to rest.
   double Function(double seconds)? _path;
@@ -1244,19 +1252,35 @@ class _ScrollerState extends State<_Scroller>
     final from = _position;
     final pixelsPerSecond = _along(details.velocity.pixelsPerSecond);
     if (pixelsPerSecond.abs() >= kMinFlingVelocity) {
-      // The flick's glide, stretched to end on an entry.
+      // The flick's glide, free until it reaches the entry nearest where it
+      // would stop, then latched onto that entry by a spring, overshooting
+      // it a little if it comes in fast.
       final glide = ClampingScrollSimulation(
         position: 0,
         velocity: pixelsPerSecond * _perPixel * widget.step,
       );
-      final reach = glide.x(double.maxFinite) / widget.step;
-      final to = (from + reach).round().clamp(0, widget.last);
-      final stretch = reach.abs() < 1e-6 ? 0.0 : (to - from) / reach;
-      var end = 0.0;
-      while (!glide.isDone(end)) {
-        end += 0.05;
+      double glideAt(double t) => from + glide.x(t) / widget.step;
+      final to = glideAt(double.maxFinite).round().clamp(0, widget.last);
+      final side = (from - to).sign;
+      var latch = 0.0;
+      while (!glide.isDone(latch) && (glideAt(latch) - to).sign == side) {
+        latch += 0.001;
       }
-      _go((t) => from + stretch * glide.x(t) / widget.step, end);
+      final spring = SpringSimulation(
+        _latch,
+        glideAt(latch),
+        to.toDouble(),
+        glide.dx(latch) / widget.step,
+        tolerance: const Tolerance(distance: 0.005, velocity: 0.05),
+      );
+      var rest = 0.0;
+      while (!spring.isDone(rest)) {
+        rest += 0.01;
+      }
+      _go(
+        (t) => t < latch ? glideAt(t) : spring.x(t - latch),
+        latch + rest,
+      );
     } else {
       // Settling on the nearest entry.
       final to = from.round();
