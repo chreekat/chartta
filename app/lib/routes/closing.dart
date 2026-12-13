@@ -65,7 +65,7 @@ Closing closingAfter(
 
 /// How fast the distance in [closing] shrinks, in km/h: the slope of the
 /// line through its distances over time, so the jitter of single fixes
-/// averages out; until they span [closingSpan], the speed carried from
+/// averages out, and a winding trail slows it as it should; until they span [closingSpan], the speed carried from
 /// the previous destination, if any.
 double? closingSpeed(Closing closing) {
   final samples = closing.samples;

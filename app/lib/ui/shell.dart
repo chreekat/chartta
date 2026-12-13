@@ -13,7 +13,7 @@ import '../routes/closing.dart';
 import 'label_text.dart';
 import 'soft_key.dart';
 
-/// The TSD shell of DESIGN.md: [map] fills the display, and [mode]'s soft
+/// The TSD shell: [map] fills the display, and [mode]'s soft
 /// keys are drawn over its edges: a left and a right column of slots above
 /// a bottom row ending at the bottom right corner. A key press sends the
 /// key's action to [onKey]. [status], if any, shows in a window above the
@@ -207,7 +207,7 @@ class Shell extends StatelessWidget {
   static const double _waypointTuck = SoftKey.edgeMargin;
 
   /// The present position window's bottom above the display's: just above
-  /// the bottom row.
+  /// the bottom row, where the TSD's review window sits.
   static const double _positionWindowBottom =
       SoftKey.minHeight + SoftKey.edgeMargin;
 
@@ -797,6 +797,7 @@ class Shell extends StatelessWidget {
                     // the TSD.
                     child: _Readout(
                       headingText(heading),
+                      // A little larger than the keys' labels.
                       fontSize: 16,
                       margin: const EdgeInsets.fromLTRB(
                         SoftKey.edgeMargin,
@@ -833,8 +834,9 @@ class Shell extends StatelessWidget {
                   freshness: presentPositionFreshness,
                 ),
               ),
-            // In the present position window's place, or above the
-            // keyboard while one is up.
+            // In the present position window's place, free since no
+            // sub-page with a status window shows that window, or above
+            // the keyboard while one is up.
             if (status case final status?)
               Positioned(
                 left: SoftKey.edgeMargin,
@@ -940,7 +942,8 @@ const _windowShadow = [
 ];
 
 /// The present position window: [lines] in the review window's rounded
-/// box, centered, faded once the position is [Freshness.stale].
+/// box, centered, faded like ownpos once the position is
+/// [Freshness.stale].
 class _PositionWindow extends StatelessWidget {
   const _PositionWindow({required this.lines, required this.freshness});
 
@@ -1030,7 +1033,7 @@ class _WaypointStatus extends StatelessWidget {
 }
 
 /// A readout in a rounded box, as the TSD draws the command heading and
-/// the grid status: [text] at [fontSize].
+/// the grid status: [text] at [fontSize], casting no shadow.
 class _Readout extends StatelessWidget {
   const _Readout(
     this.text, {
@@ -1064,8 +1067,6 @@ class _Readout extends StatelessWidget {
   }
 }
 
-/// The display grid: lines [square] apart, one crossing at the center,
-/// thin and translucent dark over the map, as on the TSD.
 /// The bezel, after the MPD's: a tick where each button's line meets the
 /// display edge, and the control area framed.
 class _Bezel extends CustomPainter {
@@ -1109,6 +1110,8 @@ class _Bezel extends CustomPainter {
   bool shouldRepaint(_Bezel old) => false;
 }
 
+/// The display grid: lines [square] apart, one crossing at the center,
+/// thin and translucent dark over the map, as on the TSD.
 class _GridPainter extends CustomPainter {
   _GridPainter({required this.square});
 
@@ -1722,7 +1725,8 @@ class _Choices extends StatelessWidget {
 }
 
 /// A prompt's text field, holding [initial] at first, taking up to
-/// [limit] characters, uppercase, and sending them to [onSubmitted].
+/// [limit] characters, uppercase, and sending them to [onSubmitted]; the
+/// keyboard comes up as it opens.
 class _PromptField extends StatefulWidget {
   const _PromptField({
     required this.initial,

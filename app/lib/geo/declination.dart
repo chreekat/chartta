@@ -115,6 +115,8 @@ double declination(Place place, DateTime date) => declinationAt(
 );
 
 /// The bearing from [a] to [b] against magnetic north at [a] on [date],
-/// in degrees from 0 up to 360: what a compass reads.
+/// in degrees from 0 up to 360: what a compass reads. In Lapland the
+/// declination is around 13° east, enough to miss a point by hundreds of
+/// meters over a few kilometers walking a true bearing on a compass.
 double magneticBearing(Place a, Place b, DateTime date) =>
     (bearingDegrees(a, b) - declination(a, date)) % 360;

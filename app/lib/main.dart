@@ -500,6 +500,8 @@ class _MapPageState extends State<MapPage> {
                   brightness: _brightness,
                   here: _tracking.here,
                   hereFreshness: freshness(_tracking),
+                  // Only beside the present position window, and only
+                  // for a current fix.
                   accuracyM: switch ((
                     presentPositionIn(_mode),
                     freshness(_tracking),
@@ -582,6 +584,7 @@ class _MapPageState extends State<MapPage> {
                     setState(() => _mode = togglePointInfo(_mode, index)),
                 onPointRow: (index) {
                   setState(() => _mode = acquirePoint(_mode, index));
+                  // The acquisition centers the map on the point.
                   if ((_map, waypointNumbered(_waypoints, index)) case (
                     final map?,
                     final waypoint?,

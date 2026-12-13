@@ -27,7 +27,7 @@ const _initialCamera = CameraUpdate.position(
 /// The map, drawn by MapLibre from the archive at [archivePath], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
 /// as a line, the phone at [here], and a direct route from it to
-/// [direct]. DESIGN.md's gestures only:
+/// [direct]. Only these gestures, every other one doing nothing:
 /// pan, scale-only pinch, the rotation gesture
 /// while the orientation is free, and, when [tap] is set, a tap sending
 /// where it touched to [onTap]. While [drag] selects, a one-finger drag
@@ -83,12 +83,13 @@ class MapView extends StatefulWidget {
   final Freshness hereFreshness;
 
   /// The radius, in meters, the phone is likely within of [here], drawn
-  /// as a ring around it; none when null.
+  /// as a faint disc around it; none when null.
   final double? accuracyM;
   final modes.MapOrientation orientation;
   final List<Waypoint> waypoints;
 
-  /// The route's waypoints, in order.
+  /// The current route's waypoints, in order; the TSD draws no other
+  /// route.
   final List<Waypoint> route;
 
   /// The waypoint a direct route goes to, if one is set.
@@ -522,7 +523,8 @@ Future<void> perform(
 Future<void> centerOn(MapController map, Place place) =>
     map.moveCamera(CameraUpdate.position(center: place.geographic));
 
-/// Zooms the map in by [levels], or out when they are negative.
+/// Zooms the map in by [levels], or out when they are negative, about
+/// its center.
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
 

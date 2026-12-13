@@ -46,7 +46,7 @@ class SoftKey extends StatelessWidget {
   final DisabledBar bar;
   final VoidCallback onPressed;
 
-  /// The minimum height a gloved thumb can hit without looking (DESIGN.md).
+  /// The minimum height a gloved thumb can hit without looking.
   static const double minHeight = 56;
 
   /// The margin between the label and its box, on each side.

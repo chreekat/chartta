@@ -1,4 +1,4 @@
-/// The TSD page model of DESIGN.md as data: which mode the display is in,
+/// The TSD page model as data: which mode the display is in,
 /// which soft keys that mode shows, and what a key press does. Pure Dart.
 library;
 
@@ -21,8 +21,9 @@ enum MapOrientation {
   free,
 }
 
-/// Whether the map follows the phone's position (the crosshairs), or the user moves
-/// it freely.
+/// Whether the map follows the phone's position (the crosshairs), as the
+/// TSD's center mode keeps the map on the aircraft, or the user moves it
+/// freely.
 enum Centering { free, following }
 
 /// The selection menu open over a side column, if any.
@@ -91,7 +92,7 @@ final class PointDelete extends SubPage {
   final int? reviewing;
 
   /// The indexes of the waypoints a drag selected, the ones YES deletes,
-  /// while MULTIPLE is on; null while it is off.
+  /// while MULTIPLE, which the TSD lacks, is on; null while it is off.
   final Set<int>? many;
 
   @override
@@ -140,7 +141,8 @@ final class PointAdd extends SubPage {
 enum PointField { type, label }
 
 /// The POINT sub-page in EDIT format: changing a waypoint's type and
-/// label.
+/// label. The TSD's edits the label, coordinates and altitude, never the
+/// type.
 final class PointEdit extends SubPage {
   const PointEdit({this.reviewing, this.field});
 
@@ -365,7 +367,8 @@ final class RouteMenuMode extends Mode {
 }
 
 /// PT MENU: the point menu, a page of its own over the [map] it returns
-/// to.
+/// to; the TSD's COORD sub-page, without its acquisition sources, search
+/// or other databases.
 final class PointMenuMode extends Mode {
   const PointMenuMode({required this.map, this.scroll = 0, this.expanded});
 
@@ -731,6 +734,7 @@ SoftKeyLayout _softKeys(
                 action: Action.toggleBezel,
               ),
               (
+                // The TSD keeps it at T5 of its MAP sub-page.
                 label: 'GRID',
                 opens: Opens.nothing,
                 display: switch (grid) {
@@ -2046,7 +2050,7 @@ typedef RouteRow = ({
 
 /// A press on DIR: with a direct route set, [navigation] without it,
 /// going on along the route; otherwise [mode] into DIR format, or out of
-/// it.
+/// it: momentary and maintained at once (DCS AH-64D manual, p. 169).
 (Mode, Navigation) pressDirect(Mode mode, Navigation navigation) =>
     switch ((mode, navigation.direct)) {
       (MapMode(subPage: RouteSubPage(format: RouteFormat.direct)), _) ||

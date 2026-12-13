@@ -4,13 +4,13 @@ A trip planning app for multi-day hiking. First target: a class of wilderness
 guide trainees. Nothing of that exists yet.
 
 [VISION.md](VISION.md) says what chartta is for, [DESIGN.md](DESIGN.md)
-how it looks and handles, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
+the principles it looks and handles by, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
 built.
 
 ## Status
 
 `app/` shows MML's raster `maastokartta` on the phone from an archive that
-`pipeline/` built. [DESIGN.md](DESIGN.md) describes what the app does.
+`pipeline/` built. The code and its tests describe what the app does.
 The app never talks to MML and no build carries the API key; the key is
 used only by the pipeline, on the laptop.
 

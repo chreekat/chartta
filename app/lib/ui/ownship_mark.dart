@@ -10,7 +10,8 @@ class OwnshipSymbol extends StatelessWidget {
 
   final Freshness freshness;
 
-  /// The TSD's ownship blue, sampled from the DCS AH-64D's display.
+  /// The TSD's ownship blue, sampled from the DCS AH-64D's display; the
+  /// one chrome color HUE leaves alone.
   static const Color blue = Color(0xFF2CF0EC);
 
   /// The side of the square the symbol is drawn in, centered on the
