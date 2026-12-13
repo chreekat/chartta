@@ -14,8 +14,9 @@ void main() {
       type: PointType.rest,
     );
 
-    test('shows index, type, label, coordinates, magnetic bearing and '
-        'distance, in their columns, blank where data is not kept', () {
+    test('shows index, type, label, planned ETE and ETA, coordinates, '
+        'magnetic bearing and distance, in their columns, blank where data '
+        'is not kept', () {
       expect(
         reviewLines(
           waypoint,
@@ -23,9 +24,9 @@ void main() {
           date: date,
         ),
         [
-          'W01 BREAK      LUNCH                  ',
-          '                        347°M   9.0 KM',
-          'N68 10.39 E024 5.53                   ',
+          'W01 BREAK      LUNCH    ETE 02:15 ETA 02:15',
+          '                             347°M   9.0 KM',
+          'N68 10.39 E024 5.53                        ',
         ],
       );
     });
@@ -36,14 +37,17 @@ void main() {
           waypoint,
           here: const Place(lon: 24.0, lat: 68.0),
           date: date,
-        )[1].substring(24, 29),
+        )[1].substring(29, 34),
         '358°M',
       );
     });
 
-    test('leaves bearing and distance blank without a position', () {
-      expect(reviewLines(waypoint, here: null, date: date)[1].trim(), isEmpty);
+    test('leaves bearing, distance, ETE and ETA blank without a position', () {
+      final lines = reviewLines(waypoint, here: null, date: date);
+      expect(lines[0].trimRight(), 'W01 BREAK      LUNCH');
+      expect(lines[1].trim(), isEmpty);
     });
+
 
     test('marks the southern and western hemispheres', () {
       final south = Waypoint(

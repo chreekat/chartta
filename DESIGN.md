@@ -183,15 +183,18 @@ On the POINT sub-page outside ADD format, a tap on a waypoint's symbol or
 label reviews it: its label turns inverse, and the status window shows
 it in the TSD's review layout, three lines in fixed columns:
 
-    W01 BREAK      LUNCH
-                            347°M   9.0 KM
+    W01 BREAK      LUNCH    ETE 02:15 ETA 14:05
+                                 347°M   9.0 KM
     N68 10.39 E024 5.53
 
-index, type, where the TSD has its identifier, and label; magnetic bearing (marked `M`) and distance from
-the phone's position, blank until a fix arrives; latitude and longitude
-in degrees and
-minutes. The TSD's identification, ETE, ETA, datum, MGRS, altitude (to
-be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
+index, type, where the TSD has its identifier, and label; the planned
+ETE, `HH:MM` as the waypoint status window's, and the ETA, the clock
+time it leads to; magnetic bearing (marked `M`) and distance from the
+phone's position; latitude and longitude in degrees and minutes. All
+but the index, type, label and coordinates are blank until a fix
+arrives. The planned times are at 4 km/h over the distance, never the
+measured closing speed. The TSD's identification, datum, MGRS, altitude
+(to be in meters) and NM columns stay blank. Another tap on the reviewed waypoint
 ends the review, as do a tap clear of every waypoint, ADD, and closing
 the sub-page. The review sits above the map, not on it: its box fits
 its text, centered, with rounded corners.
