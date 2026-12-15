@@ -24,17 +24,30 @@ void main() {
     expect(destination(const Navigation(), []), isNull);
   });
 
-  test('the way to a route point ahead runs through the route points '
-      'before it; to one passed, off the route or under a direct route, it '
-      'is straight', () {
+  test('the way to a route point runs along the route: ahead, through the '
+      'points before it; passed, back through the points passed since; off '
+      'the route or under a direct route, it is straight', () {
     expect(routeVia(const Navigation(), route, waypoints, 3), [at(1), at(2)]);
     expect(routeVia(const Navigation(leg: 1), route, waypoints, 2), isEmpty);
-    expect(routeVia(const Navigation(leg: 2), route, waypoints, 1), isEmpty);
+    expect(routeVia(const Navigation(leg: 2), route, waypoints, 1), [at(2)]);
+    expect(routeVia(const Navigation(leg: 2), route, waypoints, 2), isEmpty);
+    expect(routeVia(const Navigation(leg: 3), route, waypoints, 1), [
+      at(3),
+      at(2),
+    ]);
     expect(routeVia(const Navigation(), route, waypoints, 4), isEmpty);
-    expect(
-      routeVia(const Navigation(direct: 4), route, waypoints, 3),
-      isEmpty,
-    );
+    expect(routeVia(const Navigation(direct: 4), route, waypoints, 3), isEmpty);
+  });
+
+  test('a point the route visits twice is reviewed at its visit ahead, '
+      'else at its nearest visit passed', () {
+    const loop = [1, 2, 3, 1, 4];
+    expect(routeVia(const Navigation(leg: 2), loop, waypoints, 1), [at(3)]);
+    expect(routeVia(const Navigation(leg: 1), loop, waypoints, 1), [
+      at(2),
+      at(3),
+    ]);
+    expect(routeVia(const Navigation(leg: 5), loop, waypoints, 1), [at(4)]);
   });
 
   test('the first fix with no way in, even beside the point, only marks '

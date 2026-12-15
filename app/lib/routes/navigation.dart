@@ -44,23 +44,28 @@ int? destination(Navigation navigation, List<int> route) =>
     navigation.direct ??
     (navigation.leg < route.length ? route[navigation.leg] : null);
 
-/// The route points navigation passes on its way to the waypoint [index],
-/// from the next one on, if [route] visits it there and no direct route is
-/// set, as the TSD measures a route point (DCS AH-64D manual, p. 312);
-/// otherwise none, the way being straight.
+/// The route points on the way from the phone to the waypoint [index]
+/// along [route], as the TSD measures a route point (DCS AH-64D manual,
+/// p. 312): to a point ahead, those from the next one on; to one passed,
+/// those from the last one passed back. The nearest visit ahead wins, else
+/// the nearest passed. None, the way being straight, under a direct route
+/// or when [route] does not visit [index].
 List<Place> routeVia(
   Navigation navigation,
   List<int> route,
   List<Waypoint> waypoints,
   int index,
 ) {
-  if (navigation.direct != null || navigation.leg > route.length) return [];
-  final at = route.indexOf(index, navigation.leg);
-  if (at < 0) return [];
-  return [
-    for (final i in route.sublist(navigation.leg, at))
-      ?waypointNumbered(waypoints, i)?.position,
-  ];
+  final leg = navigation.leg;
+  if (navigation.direct != null || leg > route.length) return [];
+  final ahead = route.indexOf(index, leg);
+  final behind = leg > 0 ? route.lastIndexOf(index, leg - 1) : -1;
+  final via = switch ((ahead, behind)) {
+    (>= 0, _) => route.sublist(leg, ahead),
+    (_, >= 0) => route.sublist(behind + 1, leg).reversed,
+    _ => const <int>[],
+  };
+  return [for (final i in via) ?waypointNumbered(waypoints, i)?.position];
 }
 
 /// How near the destination counts as there: past its threshold, or from
