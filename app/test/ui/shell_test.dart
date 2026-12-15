@@ -381,6 +381,44 @@ void main() {
     expect(status.bottom, moreOrLessEquals(position.bottom, epsilon: 1));
   });
 
+  testWidgets('the waypoint status window gives the closing speed under '
+      'the index and the ETE ending under the distance\'s last digit; 0 and '
+      'no ETE while unknown, at the same size', (tester) async {
+    Future<void> pump({double? closingKmh, Duration? ete}) => tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          waypointStatus: (indexText: 'W02', distance: 12.3),
+          waypointClosingKmh: closingKmh,
+          waypointEte: ete,
+        ),
+      ),
+    );
+    Finder text(String shown) =>
+        find.byWidgetPredicate((w) => w is Text && w.data?.trim() == shown);
+    Rect window() => tester.getRect(
+      find.ancestor(of: text('W02'), matching: find.byType(Container)).first,
+    );
+
+    await pump(closingKmh: -4.6, ete: const Duration(hours: 2, minutes: 40));
+    final index = tester.getRect(text('W02'));
+    final distance = tester.getRect(text('12.3'));
+    final closing = tester.getRect(text('-5'));
+    final ete = tester.getRect(text('02:40'));
+    expect(closing.left, index.left);
+    expect(closing.top, greaterThanOrEqualTo(index.bottom));
+    expect(ete.right, distance.right);
+    expect(ete.top, greaterThanOrEqualTo(distance.bottom));
+    final known = window();
+
+    await pump();
+    expect(tester.getRect(text('0')).left, index.left);
+    expect(find.textContaining(':'), findsNothing);
+    expect(window(), known);
+  });
+
   testWidgets('advisories show in a strip across the top, and CLR clears '
       'them', (tester) async {
     var cleared = 0;

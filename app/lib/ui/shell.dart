@@ -56,6 +56,7 @@ class Shell extends StatelessWidget {
     this.metersPerPixel,
     this.presentPosition,
     this.waypointStatus,
+    this.waypointClosingKmh,
     this.waypointEte,
     this.presentPositionFreshness = Freshness.live,
     this.advisories = const [],
@@ -139,6 +140,10 @@ class Shell extends StatelessWidget {
 
   /// The waypoint status window's point and distance, while it shows.
   final ({String indexText, double? distance})? waypointStatus;
+
+  /// How fast the waypoint status window's point draws near, in km/h, if
+  /// known.
+  final double? waypointClosingKmh;
 
   /// The time to the waypoint status window's point, if known.
   final Duration? waypointEte;
@@ -833,6 +838,7 @@ class Shell extends StatelessWidget {
                 child: _WaypointStatus(
                   indexText: indexText,
                   distance: distance,
+                  closingKmh: waypointClosingKmh,
                   ete: waypointEte,
                 ),
               ),
@@ -986,59 +992,78 @@ class _PositionWindow extends StatelessWidget {
 }
 
 /// The waypoint status window, as the TSD's: the point's [indexText] and its
-/// [distance] in kilometers, the number larger than the rest.
+/// [distance] in kilometers above the [closingKmh] toward it and the [ete],
+/// the numbers larger than the rest.
 class _WaypointStatus extends StatelessWidget {
   const _WaypointStatus({
     required this.indexText,
     required this.distance,
+    required this.closingKmh,
     required this.ete,
   });
 
   final String indexText;
   final double? distance;
+  final double? closingKmh;
   final Duration? ete;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    final large = style.copyWith(fontSize: 19);
+    // Fixed columns, blank until known, so the window keeps its size.
+    const indexColumns = 3;
+    const distanceColumns = 7;
     return Container(
       padding: _windowPadding,
       decoration: _infoWindow(scheme),
-      child: Text.rich(
-        TextSpan(
-          style: style,
-          children: [
-            // Fixed columns, blank until known, so the window keeps its
-            // size.
-            TextSpan(text: indexText.padRight(3)),
-            // Whole meters under 200 m.
-            TextSpan(
-              text: switch (distance) {
-                final km? when km < 0.2 => (km * 1000).round().toString(),
-                final km? => km.toStringAsFixed(1),
-                null => '',
-              }.padLeft(7),
-              style: style.copyWith(fontSize: 19),
-            ),
-            TextSpan(
-              text: switch (distance) {
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(indexText.padRight(indexColumns), style: style),
+              // Whole meters under 200 m.
+              Text(
+                switch (distance) {
+                  final km? when km < 0.2 => (km * 1000).round().toString(),
+                  final km? => km.toStringAsFixed(1),
+                  null => '',
+                }.padLeft(distanceColumns),
+                style: large,
+              ),
+              Text(switch (distance) {
                 final km? when km < 0.2 => ' M ',
                 _? => ' KM',
                 null => '   ',
-              },
-            ),
-            // ETE below, as on the TSD: a lone 0 while unknown.
-            TextSpan(
-              text:
-                  '\n${switch (ete) {
-                    final ete? => eteText(ete),
-                    null => '0',
-                  }.padLeft(6)}',
-              style: style.copyWith(fontSize: 19),
-            ),
-          ],
-        ),
+              }, style: style),
+            ],
+          ),
+          // The closing speed from under the index, 0 while unknown; the
+          // ETE ending under the distance's last digit, as on the TSD.
+          Stack(
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(' ' * indexColumns, style: style),
+                  Text(' ' * distanceColumns, style: large),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                child: Text('${closingKmh?.round() ?? 0}', style: large),
+              ),
+              if (ete case final ete?)
+                Positioned(right: 0, child: Text(eteText(ete), style: large)),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1277,10 +1302,7 @@ class _ScrollerState extends State<_Scroller>
       while (!spring.isDone(rest)) {
         rest += 0.01;
       }
-      _go(
-        (t) => t < latch ? glideAt(t) : spring.x(t - latch),
-        latch + rest,
-      );
+      _go((t) => t < latch ? glideAt(t) : spring.x(t - latch), latch + rest);
     } else {
       // Settling on the nearest entry.
       final to = from.round();

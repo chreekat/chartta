@@ -106,8 +106,15 @@ class _MapPageState extends State<MapPage> {
   /// Where navigation stands along [_route].
   late Navigation _navigation = valueOr(_read.navigation, const Navigation());
 
-  /// The distances to navigation's destination, for its ETE.
+  /// The distances to navigation's destination, for its closing speed and
+  /// ETE.
   Closing _closing = const Closing();
+
+  /// How fast navigation's destination draws near, in km/h, if known.
+  double? get _closingKmh =>
+      destination(_navigation, _route) == _closing.destination
+      ? closingSpeed(_closing)
+      : null;
 
   /// The time to navigation's destination at the pace it has been closing.
   Duration? get _ete => switch ((
@@ -115,7 +122,7 @@ class _MapPageState extends State<MapPage> {
     _tracking.here,
   )) {
     (final target?, final here?) when target.index == _closing.destination =>
-      ete(distanceKm(here, target.position), closingSpeed(_closing)),
+      ete(distanceKm(here, target.position), _closingKmh),
     _ => null,
   };
 
@@ -642,6 +649,7 @@ class _MapPageState extends State<MapPage> {
                   _waypoints,
                   _tracking.here,
                 ),
+                waypointClosingKmh: _closingKmh,
                 waypointEte: _ete,
                 advisories: [
                   for (final advisory in _shownAdvisories)
