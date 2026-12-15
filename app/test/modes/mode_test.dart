@@ -656,7 +656,7 @@ void main() {
     });
 
     test('END follows the last point, disabled but in ADD format with a '
-        'point under review', () {
+        'point chosen', () {
       expect(
         routeWindow(rte, [], const Navigation(), name: 'A')!.rows.last?.display,
         KeyDisplay.disabled,
@@ -765,22 +765,116 @@ void main() {
       expect(step(rte, back, route: route).$1, rte);
     });
 
-    test('a tap on a waypoint reviews it, shown in the status window', () {
-      expect(mapTap(rte), MapTap.reviewWaypoint);
-      expect(mapTap(add), MapTap.reviewWaypoint);
-      final reviewing = review(add, 3);
-      expect(reviewed(reviewing), 3);
+    test('outside a format, a tap reviews a route point, or a direct '
+        'route\'s point, shown in the status window; a tap on any other '
+        'waypoint does nothing, and one clear of every waypoint ends the '
+        'review', () {
+      const route = [1, 2];
+      expect(mapTap(rte), MapTap.pickOnRoute);
+      final reviewing = pickOnRoute(rte, route, const Navigation(), 2);
+      expect(reviewed(reviewing), 2);
       expect(
-        status(reviewing, waypoints, date: date),
+        status(reviewing, waypoints, date: date, route: route),
         PointReview(
-          routeReviewLines(waypoints[2], here: null, date: date).join('\n'),
+          routeReviewLines(waypoints[1], here: null, date: date).join('\n'),
         ),
+      );
+      expect(
+        reviewed(pickOnRoute(rte, route, const Navigation(direct: 5), 5)),
+        5,
+      );
+      expect(pickOnRoute(reviewing, route, const Navigation(), 5), reviewing);
+      expect(pickOnRoute(reviewing, route, const Navigation(), null), rte);
+    });
+
+    test('in ADD format, a tap chooses a waypoint off the route to add, its '
+        'label highlighted and END enabled, with no review; a tap on a '
+        'route point does nothing', () {
+      const route = [1, 2];
+      expect(mapTap(add), MapTap.pickOnRoute);
+      final choosing = pickOnRoute(add, route, const Navigation(), 3);
+      expect(highlighted(choosing), {3});
+      expect(
+        routeWindow(
+          choosing,
+          route,
+          const Navigation(),
+          name: 'A',
+        )!.rows[1]?.display,
+        KeyDisplay.plain,
+      );
+      expect(status(choosing, waypoints, date: date, route: route), isNull);
+      expect(pickOnRoute(choosing, route, const Navigation(), 1), choosing);
+      expect(pickOnRoute(add, route, const Navigation(), 2), add);
+    });
+
+    test('in ADD format, POINT> at L1, the chosen point under it, opens a '
+        'prompt for a point, boxed while it is open', () {
+      const asking = MapMode(
+        subPage: RouteSubPage(
+          format: RouteFormat.add,
+          prompt: PointPrompt.point,
+        ),
+      );
+      expect(softKeys(add).left[0], (
+        label: 'POINT>',
+        opens: Opens.nothing,
+        display: KeyDisplay.plain,
+        action: Action.togglePointPrompt,
+      ));
+      expect(
+        softKeys(
+          const MapMode(
+            subPage: RouteSubPage(format: RouteFormat.add, reviewing: 3),
+          ),
+        ).left[0]?.label,
+        'POINT>\nW03',
+      );
+      expect(step(add, Action.togglePointPrompt).$1, asking);
+      expect(softKeys(asking).left[0]?.display, KeyDisplay.boxed);
+      expect(step(asking, Action.togglePointPrompt).$1, add);
+      expect(
+        status(asking, waypoints, date: date),
+        const TextPrompt(prompt: 'POINT:', limit: indexLimit),
       );
     });
 
-    test('in ADD format, a route slot takes the reviewed waypoint, the '
+    test('in ADD format, entering the index of a waypoint off the route '
+        'chooses it; one on the route, or naming none, just closes the '
+        'prompt', () {
+      const route = [1, 2];
+      const asking = MapMode(
+        subPage: RouteSubPage(
+          format: RouteFormat.add,
+          prompt: PointPrompt.point,
+        ),
+      );
+      for (final text in ['W03', 'w3', '3']) {
+        expect(enterText(asking, waypoints, text, route: route), (
+          const MapMode(
+            subPage: RouteSubPage(format: RouteFormat.add, reviewing: 3),
+          ),
+          waypoints,
+        ));
+      }
+      for (final text in ['W02', 'W09', 'lunch']) {
+        expect(enterText(asking, waypoints, text, route: route), (
+          add,
+          waypoints,
+        ));
+      }
+    });
+
+    test('entering or leaving ADD format ends the review or the choice', () {
+      expect(step(review(rte, 1), Action.toggleAdd).$1, add);
+      expect(step(review(add, 3), Action.toggleAdd).$1, rte);
+      expect(step(review(add, 3), Action.toggleRouteDelete).$1, del);
+      expect(step(review(rte, 1), Action.toggleRouteDelete).$1, review(del, 1));
+    });
+
+    test('in ADD format, a route slot takes the chosen waypoint, the '
         'point there moving one later, staying in ADD format', () {
-      final reviewing = review(add, 3);
+      final reviewing = pickOnRoute(add, [1, 2], const Navigation(), 3);
       expectEdit(
         edit(pressRouteSlot(reviewing, [1, 2], const Navigation(), 2)),
         add,

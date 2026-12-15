@@ -372,6 +372,9 @@ class _MapPageState extends State<MapPage> {
       case MapTap.reviewWaypoint:
         final index = _waypointAt(screen);
         setState(() => _mode = review(_mode, index));
+      case MapTap.pickOnRoute:
+        final index = _waypointAt(screen);
+        setState(() => _mode = pickOnRoute(_mode, _route, _navigation, index));
       case MapTap.leaveRoute:
         if (_waypointAt(screen) case final index?) {
           final (mode, route, navigation) = leaveRouteAt(
@@ -681,7 +684,8 @@ class _MapPageState extends State<MapPage> {
                 onZoom: (levels) {
                   if (_map case final map?) zoomBy(map, levels);
                 },
-                onText: (text) => _update(enterText(_mode, _waypoints, text)),
+                onText: (text) =>
+                    _update(enterText(_mode, _waypoints, text, route: _route)),
                 onChoice: (choice) =>
                     _update(choose(_mode, _waypoints, choice)),
               ),

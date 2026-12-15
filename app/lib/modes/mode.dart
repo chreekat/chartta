@@ -80,7 +80,7 @@ final class PointSubPage extends SubPage {
   String toString() => 'PointSubPage(reviewing: $reviewing, $prompt)';
 }
 
-/// Whether POINT>'s prompt for a point to review is open.
+/// Whether POINT>'s prompt for a point is open.
 enum PointPrompt { none, point }
 
 /// The POINT sub-page in DEL format: deleting a waypoint, or with
@@ -203,21 +203,38 @@ final class RouteSubPage extends SubPage {
     this.format = RouteFormat.plain,
     this.reviewing,
     this.scroll = 0,
+    this.prompt = PointPrompt.none,
   });
 
   final RouteFormat format;
 
-  /// The index of the waypoint under review, if any.
+  /// The index of the waypoint under review, if any; in ADD format, of the
+  /// one chosen to add, unreviewed.
   final int? reviewing;
 
   /// How many entries the route window is scrolled past, from the route's
   /// start; see [routeWindow].
   final int scroll;
 
-  RouteSubPage copyWith({RouteFormat? format, int? scroll}) => RouteSubPage(
-    format: format ?? this.format,
+  /// Whether ADD format's POINT> prompt for a point to add is open.
+  final PointPrompt prompt;
+
+  /// This page in [format], its prompt closed and its review kept, but
+  /// never into or out of ADD format, which chooses only points off the
+  /// route.
+  RouteSubPage _inFormat(RouteFormat format) => RouteSubPage(
+    format: format,
+    reviewing: format == RouteFormat.add || this.format == RouteFormat.add
+        ? null
+        : reviewing,
+    scroll: scroll,
+  );
+
+  RouteSubPage copyWith({int? scroll}) => RouteSubPage(
+    format: format,
     reviewing: reviewing,
     scroll: scroll ?? this.scroll,
+    prompt: prompt,
   );
 
   @override
@@ -225,14 +242,16 @@ final class RouteSubPage extends SubPage {
       other is RouteSubPage &&
       other.format == format &&
       other.reviewing == reviewing &&
-      other.scroll == scroll;
+      other.scroll == scroll &&
+      other.prompt == prompt;
 
   @override
-  int get hashCode => Object.hash(format, reviewing, scroll);
+  int get hashCode => Object.hash(format, reviewing, scroll, prompt);
 
   @override
   String toString() =>
-      'RouteSubPage($format, reviewing: $reviewing, scroll: $scroll)';
+      'RouteSubPage($format, reviewing: $reviewing, scroll: $scroll, '
+      '$prompt)';
 }
 
 /// The display's mode (the TSD's page).
@@ -668,8 +687,14 @@ SoftKeyLayout _softKeys(
         ],
         (_, _) => [
           switch (subPage) {
-            PointSubPage(:final prompt, :final reviewing) => (
-              // The reviewed point under the key's name, as on the TSD.
+            PointSubPage(:final prompt, :final reviewing) ||
+            RouteSubPage(
+              format: RouteFormat.add,
+              :final prompt,
+              :final reviewing,
+            ) => (
+              // The reviewed or chosen point under the key's name, as on
+              // the TSD.
               label: switch (reviewing) {
                 final index? => 'POINT>\n${indexTextOf(index)}',
                 null => 'POINT>',
@@ -1238,8 +1263,8 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     (
       map.copyWith(
         subPage: switch (page.format) {
-          RouteFormat.add => page.copyWith(format: RouteFormat.plain),
-          _ => _withEnd(page.copyWith(format: RouteFormat.add), page, route),
+          RouteFormat.add => page._inFormat(RouteFormat.plain),
+          _ => _withEnd(page._inFormat(RouteFormat.add), page, route),
         },
       ),
       null,
@@ -1250,8 +1275,8 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   ) =>
     (
       map.copyWith(
-        subPage: page.copyWith(
-          format: page.format == RouteFormat.delete
+        subPage: page._inFormat(
+          page.format == RouteFormat.delete
               ? RouteFormat.plain
               : RouteFormat.delete,
         ),
@@ -1266,7 +1291,7 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     (
       map.copyWith(
         subPage: page.format == RouteFormat.draw
-            ? page.copyWith(format: RouteFormat.plain)
+            ? page._inFormat(RouteFormat.plain)
             : RouteSubPage(format: RouteFormat.draw, scroll: page.scroll),
       ),
       null,
@@ -1277,8 +1302,8 @@ Mode _menuClosed(Mode mode) => switch (mode) {
   ) =>
     (
       map.copyWith(
-        subPage: page.copyWith(
-          format: page.format == RouteFormat.direct
+        subPage: page._inFormat(
+          page.format == RouteFormat.direct
               ? RouteFormat.plain
               : RouteFormat.direct,
         ),
@@ -1340,6 +1365,28 @@ Mode _menuClosed(Mode mode) => switch (mode) {
         subPage: PointSubPage(
           reviewing: reviewing,
           prompt: switch (prompt) {
+            PointPrompt.none => PointPrompt.point,
+            PointPrompt.point => PointPrompt.none,
+          },
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(
+          subPage: final RouteSubPage page &&
+              RouteSubPage(format: RouteFormat.add),
+        ) &&
+        final map,
+    Action.togglePointPrompt,
+  ) =>
+    (
+      map.copyWith(
+        subPage: RouteSubPage(
+          format: page.format,
+          reviewing: page.reviewing,
+          scroll: page.scroll,
+          prompt: switch (page.prompt) {
             PointPrompt.none => PointPrompt.point,
             PointPrompt.point => PointPrompt.none,
           },
@@ -1524,7 +1571,10 @@ Status? status(
   List<int> route = const [],
   Navigation navigation = const Navigation(),
 }) {
-  if (mode case MapMode(subPage: PointSubPage(prompt: PointPrompt.point))) {
+  if (mode case MapMode(
+    subPage: PointSubPage(prompt: PointPrompt.point) ||
+        RouteSubPage(prompt: PointPrompt.point),
+  )) {
     return const TextPrompt(prompt: 'POINT:', limit: indexLimit);
   }
   if (mode case MapMode(
@@ -1535,7 +1585,11 @@ Status? status(
       null => null,
     };
   }
-  final index = reviewed(mode);
+  // ADD format's point to add is chosen, not reviewed.
+  final index = switch (mode) {
+    MapMode(subPage: RouteSubPage(format: RouteFormat.add)) => null,
+    _ => reviewed(mode),
+  };
   if (index != null) {
     final waypoint = waypointNumbered(waypoints, index);
     return waypoint == null
@@ -1693,6 +1747,10 @@ enum MapTap {
   /// Reviews the waypoint it touched; stops reviewing when it touches none.
   reviewWaypoint,
 
+  /// As [reviewWaypoint], but only for a waypoint the ROUTE sub-page can
+  /// choose; see pickOnRoute.
+  pickOnRoute,
+
   /// Takes the waypoint it touched out of the route.
   leaveRoute,
 
@@ -1716,7 +1774,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
     MapTap.leaveRoute,
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
-  MapMode(subPage: RouteSubPage()) => MapTap.reviewWaypoint,
+  MapMode(subPage: RouteSubPage()) => MapTap.pickOnRoute,
   MapMode(subPage: NoSubPage() || ShowSubPage()) ||
   RouteMenuMode() ||
   PointMenuMode() => null,
@@ -1738,11 +1796,32 @@ Mode review(Mode mode, int? index) {
         format: page.format,
         reviewing: next(page.reviewing),
         scroll: page.scroll,
+        prompt: page.prompt,
       ),
     ),
     _ => mode,
   };
 }
+
+/// [mode] after a tap on the ROUTE sub-page on the waypoint at [index],
+/// or clear of every waypoint when null, as [review] does, but only for
+/// the waypoints it can choose: in ADD format, those off [route], the one
+/// chosen being the one to add; otherwise those on it, and the point of a
+/// direct route under [navigation].
+Mode pickOnRoute(
+  Mode mode,
+  List<int> route,
+  Navigation navigation,
+  int? index,
+) => switch ((mode, index)) {
+  (_, null) => review(mode, index),
+  (MapMode(subPage: RouteSubPage(format: RouteFormat.add)), final index?) =>
+    route.contains(index) ? mode : review(mode, index),
+  (_, final index?) =>
+    route.contains(index) || index == navigation.direct
+        ? review(mode, index)
+        : mode,
+};
 
 /// What a one-finger drag on the map does.
 enum MapDrag {
@@ -1834,13 +1913,15 @@ int? reviewed(Mode mode) => switch (mode) {
 
 /// [text] entered at [mode]'s prompt, and the prompt closed: at ADD's,
 /// [waypoints] with the prompted-for waypoint called [text], out of ADD
-/// format; at EDIT's, the same, staying in EDIT format; at POINT>'s, [mode] reviewing the waypoint [text] names, if
-/// any.
+/// format; at EDIT's, the same, staying in EDIT format; at POINT>'s, [mode]
+/// reviewing the waypoint [text] names, if any, or on the ROUTE sub-page
+/// choosing it to add, if it is off [route].
 (Mode, List<Waypoint>) enterText(
   Mode mode,
   List<Waypoint> waypoints,
-  String text,
-) => switch (mode) {
+  String text, {
+  List<int> route = const [],
+}) => switch (mode) {
   MapMode(subPage: PointAdd(naming: final index?, field: PointField.label)) &&
       final map =>
     (
@@ -1861,6 +1942,24 @@ int? reviewed(Mode mode) => switch (mode) {
       map.copyWith(
         subPage: PointSubPage(
           reviewing: indexNamed(waypoints, text) ?? reviewing,
+        ),
+      ),
+      waypoints,
+    ),
+  MapMode(
+        subPage: final RouteSubPage page &&
+            RouteSubPage(prompt: PointPrompt.point),
+      ) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: RouteSubPage(
+          format: page.format,
+          reviewing: switch (indexNamed(waypoints, text)) {
+            final index? when !route.contains(index) => index,
+            _ => page.reviewing,
+          },
+          scroll: page.scroll,
         ),
       ),
       waypoints,
@@ -2003,7 +2102,7 @@ typedef RouteRow = ({
 };
 
 /// A press on the route window slot for [position] in [route]: in ADD
-/// format, the reviewed waypoint goes there, ending the review; in DEL
+/// format, the chosen waypoint goes there, ending the choice; in DEL
 /// format, the point there leaves the route, [navigation] following either
 /// edit; in DIR format, [navigation] takes a direct route to it, ending
 /// the format. Otherwise its point is reviewed. END does only ADD's.
@@ -2110,7 +2209,7 @@ typedef RouteRow = ({
 /// [mode] out of the ROUTE sub-page's format.
 Mode _unformatted(Mode mode) => switch (mode) {
   MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
-    subPage: page.copyWith(format: RouteFormat.plain),
+    subPage: page._inFormat(RouteFormat.plain),
   ),
   _ => mode,
 };
