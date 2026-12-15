@@ -11,38 +11,73 @@ import 'waypoint.dart';
 const int _width = 43;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
-/// columns, with its magnetic bearing on [date], distance from [here]
-/// through the places [via], and the planned ETE and ETA from [date] on,
-/// if [here] is known. Columns for data not kept yet stay blank.
+/// columns, with its magnetic bearing on [date], distance from [here] and
+/// the planned ETE and ETA from [date] on, if [here] is known. Columns for
+/// data not kept yet stay blank.
 List<String> reviewLines(
+  Waypoint waypoint, {
+  required Place? here,
+  required DateTime date,
+}) {
+  final measures = _measures(waypoint, here, date, const []);
+  return [
+    _headline(waypoint, measures),
+    // Datum and MGRS; magnetic bearing, from [here]; distance.
+    '${''.padRight(29)}${measures.bearing.padLeft(5)}'
+        '${measures.distance.padLeft(_width - 34)}',
+    // Latitude and longitude; altitude and distance in NM.
+    latLonText(waypoint.position).padRight(_width),
+  ];
+}
+
+/// The ROUTE sub-page's cut-down review window for [waypoint], as the
+/// TSD's on its RTE sub-page: [reviewLines]' first line, then only the
+/// distance from [here] through the places [via].
+List<String> routeReviewLines(
   Waypoint waypoint, {
   required Place? here,
   required DateTime date,
   List<Place> via = const [],
 }) {
-  final (bearing, distance, times) = switch (here) {
-    final here? => () {
-      final km = pathKm([here, ...via, waypoint.position]);
-      final ete = plannedEte(km);
-      return (
-        '${headingText(magneticBearing(here, waypoint.position, date))}°M',
-        '${km.toStringAsFixed(1)} KM',
-        'ETE ${eteText(ete)} ETA ${clockText(date.add(ete))}',
-      );
-    }(),
-    null => ('', '', ''),
-  };
+  final measures = _measures(waypoint, here, date, via);
   return [
-    // Index, identification, label; ETE and ETA.
-    '${waypoint.indexText} ${waypoint.type.text.padRight(10)} ${waypoint.label ?? ''}'
-            .padRight(24) +
-        times.padLeft(_width - 24),
-    // Datum and MGRS; magnetic bearing, from [here]; distance.
-    '${''.padRight(29)}${bearing.padLeft(5)}${distance.padLeft(_width - 34)}',
-    // Latitude and longitude; altitude and distance in NM.
-    latLonText(waypoint.position).padRight(_width),
+    _headline(waypoint, measures),
+    // Distance.
+    measures.distance.padLeft(_width),
+    // Distance in NM.
+    ''.padRight(_width),
   ];
 }
+
+/// What a review measures from [here] to [waypoint] through [via]: the
+/// magnetic bearing, straight, on [date]; the distance; the planned ETE
+/// and ETA. All blank without [here].
+_Measures _measures(
+  Waypoint waypoint,
+  Place? here,
+  DateTime date,
+  List<Place> via,
+) => switch (here) {
+  final here? => () {
+    final km = pathKm([here, ...via, waypoint.position]);
+    final ete = plannedEte(km);
+    return (
+      bearing:
+          '${headingText(magneticBearing(here, waypoint.position, date))}°M',
+      distance: '${km.toStringAsFixed(1)} KM',
+      times: 'ETE ${eteText(ete)} ETA ${clockText(date.add(ete))}',
+    );
+  }(),
+  null => (bearing: '', distance: '', times: ''),
+};
+
+/// A review's first line: index, identification, label; ETE and ETA.
+String _headline(Waypoint waypoint, _Measures measures) =>
+    '${waypoint.indexText} ${waypoint.type.text.padRight(10)} ${waypoint.label ?? ''}'
+        .padRight(24) +
+    measures.times.padLeft(_width - 24);
+
+typedef _Measures = ({String bearing, String distance, String times});
 
 /// [time]'s clock time, HH:MM.
 String clockText(DateTime time) =>

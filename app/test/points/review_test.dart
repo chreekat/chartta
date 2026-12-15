@@ -48,16 +48,32 @@ void main() {
       expect(lines[1].trim(), isEmpty);
     });
 
-    test('measures distance and ETE through the places on the way, the '
-        'bearing still straight to the point', () {
-      final lines = reviewLines(
+    test('on the ROUTE sub-page, shows only the first line and the '
+        'distance, ending where the full window\'s does', () {
+      expect(
+        routeReviewLines(
+          waypoint,
+          here: const Place(lon: 24.0921, lat: 68.0921),
+          date: date,
+        ),
+        [
+          'W01 BREAK      LUNCH    ETE 02:15 ETA 02:15',
+          '                                     9.0 KM',
+          '                                           ',
+        ],
+      );
+    });
+
+    test('on the ROUTE sub-page, measures distance and ETE through the '
+        'places on the way', () {
+      final lines = routeReviewLines(
         waypoint,
         here: const Place(lon: 24.0921, lat: 68.0921),
         date: date,
         via: const [Place(lon: 24.0921, lat: 68.0)],
       );
       expect(lines[0], endsWith('ETE 07:22 ETA 07:22'));
-      expect(lines[1], endsWith('347°M  29.5 KM'));
+      expect(lines[1], endsWith(' 29.5 KM'));
     });
 
     test('marks the southern and western hemispheres', () {

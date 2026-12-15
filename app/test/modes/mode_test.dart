@@ -773,7 +773,7 @@ void main() {
       expect(
         status(reviewing, waypoints, date: date),
         PointReview(
-          reviewLines(waypoints[2], here: null, date: date).join('\n'),
+          routeReviewLines(waypoints[2], here: null, date: date).join('\n'),
         ),
       );
     });
@@ -922,8 +922,9 @@ void main() {
       );
     });
 
-    test('on the ROUTE sub-page, measures a route point ahead along the '
-        'route; on the POINT sub-page, straight', () {
+    test('on the ROUTE sub-page, shows the cut-down review, measuring a '
+        'route point ahead along the route; on the POINT sub-page, the full '
+        'review, straight', () {
       const here = Place(lon: 24.0921, lat: 68.0921);
       final start = Waypoint(index: 2, position: const Place(lon: 24, lat: 68));
       final waypoints = [lunch, start];
@@ -938,7 +939,7 @@ void main() {
       expect(
         reviewIn(const RouteSubPage(reviewing: 1)),
         PointReview(
-          reviewLines(
+          routeReviewLines(
             lunch,
             here: here,
             date: date,

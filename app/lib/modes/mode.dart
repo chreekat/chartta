@@ -1541,20 +1541,15 @@ Status? status(
     return waypoint == null
         ? null
         : PointReview(
-            reviewLines(
-              waypoint,
-              here: here,
-              date: date,
-              via: switch (mode) {
-                MapMode(subPage: RouteSubPage()) => routeVia(
-                  navigation,
-                  route,
-                  waypoints,
-                  index,
-                ),
-                _ => const [],
-              },
-            ).join('\n'),
+            switch (mode) {
+              MapMode(subPage: RouteSubPage()) => routeReviewLines(
+                waypoint,
+                here: here,
+                date: date,
+                via: routeVia(navigation, route, waypoints, index),
+              ),
+              _ => reviewLines(waypoint, here: here, date: date),
+            }.join('\n'),
           );
   }
   return switch (mode) {
