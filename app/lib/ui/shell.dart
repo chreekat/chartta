@@ -1035,8 +1035,9 @@ class _WaypointStatus extends StatelessWidget {
               }, style: style),
             ],
           ),
-          // The closing speed from under the index, 0 while unknown; the
-          // ETE ending under the distance's last digit, as on the TSD.
+          // The closing speed right-aligned in three large digits, 0 while
+          // unknown; the ETE ending under the distance's last digit, as on
+          // the TSD.
           Stack(
             children: [
               Row(
@@ -1048,7 +1049,10 @@ class _WaypointStatus extends StatelessWidget {
               ),
               Positioned(
                 left: 0,
-                child: Text('${closingKmh?.round() ?? 0}', style: large),
+                child: Text(
+                  '${closingKmh?.round() ?? 0}'.padLeft(3),
+                  style: large,
+                ),
               ),
               if (ete case final ete?)
                 Positioned(right: 0, child: Text(eteText(ete), style: large)),

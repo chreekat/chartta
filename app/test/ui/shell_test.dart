@@ -381,9 +381,10 @@ void main() {
     expect(status.bottom, moreOrLessEquals(position.bottom, epsilon: 1));
   });
 
-  testWidgets('the waypoint status window gives the closing speed under '
-      'the index and the ETE ending under the distance\'s last digit; 0 and '
-      'no ETE while unknown, at the same size', (tester) async {
+  testWidgets('the waypoint status window gives the closing speed '
+      'right-aligned in three digits from the index, and the ETE ending '
+      'under the distance\'s last digit; 0 and no ETE while unknown, at the '
+      'same size', (tester) async {
     Future<void> pump({double? closingKmh, Duration? ete}) => tester.pumpWidget(
       host(
         Shell(
@@ -408,6 +409,7 @@ void main() {
     final closing = tester.getRect(text('-5'));
     final ete = tester.getRect(text('02:40'));
     expect(closing.left, index.left);
+    expect(tester.widget<Text>(text('-5')).data, ' -5');
     expect(closing.top, greaterThanOrEqualTo(index.bottom));
     expect(ete.right, distance.right);
     expect(ete.top, greaterThanOrEqualTo(distance.bottom));
@@ -415,6 +417,7 @@ void main() {
 
     await pump();
     expect(tester.getRect(text('0')).left, index.left);
+    expect(tester.widget<Text>(text('0')).data, '  0');
     expect(find.textContaining(':'), findsNothing);
     expect(window(), known);
   });
