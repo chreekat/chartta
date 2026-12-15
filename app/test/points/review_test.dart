@@ -14,7 +14,7 @@ void main() {
       type: PointType.rest,
     );
 
-    test('shows index, type, label, planned ETE and ETA, coordinates, '
+    test('shows index, type code, label, planned ETE and ETA, coordinates, '
         'magnetic bearing and distance, in their columns, blank where data '
         'is not kept', () {
       expect(
@@ -24,9 +24,9 @@ void main() {
           date: date,
         ),
         [
-          'W01 BREAK      LUNCH    ETE 02:15 ETA 02:15',
-          '                             347°M   9.0 KM',
-          'N68 10.39 E024 5.53                        ',
+          'W01 BR LUNCH    ETE 02:15 ETA 02:15',
+          '                     347°M   9.0 KM',
+          'N68 10.39 E024 5.53                ',
         ],
       );
     });
@@ -37,14 +37,14 @@ void main() {
           waypoint,
           here: const Place(lon: 24.0, lat: 68.0),
           date: date,
-        )[1].substring(29, 34),
+        )[1].substring(21, 26),
         '358°M',
       );
     });
 
     test('leaves bearing, distance, ETE and ETA blank without a position', () {
       final lines = reviewLines(waypoint, here: null, date: date);
-      expect(lines[0].trimRight(), 'W01 BREAK      LUNCH');
+      expect(lines[0].trimRight(), 'W01 BR LUNCH');
       expect(lines[1].trim(), isEmpty);
     });
 
@@ -57,9 +57,9 @@ void main() {
           date: date,
         ),
         [
-          'W01 BREAK      LUNCH    ETE 02:15 ETA 02:15',
-          '                                     9.0 KM',
-          '                                           ',
+          'W01 BR LUNCH    ETE 02:15 ETA 02:15',
+          '                             9.0 KM',
+          '                                   ',
         ],
       );
     });
@@ -87,7 +87,7 @@ void main() {
       );
       expect(
         reviewLines(south, here: null, date: date)[0].trimRight(),
-        'W12 WAYPOINT',
+        'W12 WP',
       );
     });
   });

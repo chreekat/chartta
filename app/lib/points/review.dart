@@ -8,7 +8,7 @@ import '../routes/plan.dart';
 import 'waypoint.dart';
 
 /// The review window's width, in characters.
-const int _width = 43;
+const int _width = 35;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
 /// columns, with its magnetic bearing on [date], distance from [here] and
@@ -23,8 +23,8 @@ List<String> reviewLines(
   return [
     _headline(waypoint, measures),
     // Datum and MGRS; magnetic bearing, from [here]; distance.
-    '${''.padRight(29)}${measures.bearing.padLeft(5)}'
-        '${measures.distance.padLeft(_width - 34)}',
+    '${''.padRight(_width - 14)}${measures.bearing.padLeft(5)}'
+        '${measures.distance.padLeft(9)}',
     // Latitude and longitude; altitude and distance in NM.
     latLonText(waypoint.position).padRight(_width),
   ];
@@ -71,11 +71,12 @@ _Measures _measures(
   null => (bearing: '', distance: '', times: ''),
 };
 
-/// A review's first line: index, identification, label; ETE and ETA.
+/// A review's first line: index, the type's code as the TSD's
+/// identification, label; ETE and ETA.
 String _headline(Waypoint waypoint, _Measures measures) =>
-    '${waypoint.indexText} ${waypoint.type.text.padRight(10)} ${waypoint.label ?? ''}'
-        .padRight(24) +
-    measures.times.padLeft(_width - 24);
+    '${waypoint.indexText} ${waypoint.type.code} ${waypoint.label ?? ''}'
+        .padRight(16) +
+    measures.times.padLeft(_width - 16);
 
 typedef _Measures = ({String bearing, String distance, String times});
 
