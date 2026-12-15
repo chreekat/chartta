@@ -39,7 +39,6 @@ class Shell extends StatelessWidget {
     this.hue = 0,
     this.onHue,
     this.onConfirmDelete,
-    this.direct,
     this.waypoints = const [],
     this.routeWindow,
     this.routeMenu,
@@ -87,9 +86,6 @@ class Shell extends StatelessWidget {
   /// Takes a drag in the hue menu, as a fraction of the whole wheel.
   final void Function(double fraction)? onHue;
   final VoidCallback? onConfirmDelete;
-
-  /// The waypoint a direct route goes to, if one is set.
-  final int? direct;
 
   /// The waypoints on the map, for the keys that show one's data.
   final List<Waypoint> waypoints;
@@ -511,12 +507,7 @@ class Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = softKeys(
-      mode,
-      direct: direct,
-      waypoints: waypoints,
-      offLimits: offLimits,
-    );
+    final keys = softKeys(mode, waypoints: waypoints, offLimits: offLimits);
     return LayoutBuilder(
       builder: (context, constraints) {
         final square = gridSquare(

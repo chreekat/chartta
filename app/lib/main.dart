@@ -433,14 +433,6 @@ class _MapPageState extends State<MapPage> {
   /// Steps the mode by [action] and performs the effect it asks for.
   void _send(Action action) {
     if (_offLimits.contains(action)) return;
-    if (action == Action.toggleRouteDirect) {
-      final (mode, navigation) = pressDirect(_mode, _navigation);
-      setState(() {
-        _mode = mode;
-        _navigation = navigation;
-      });
-      return;
-    }
     if (action == Action.reverseRoute) {
       final (routes, navigation) = reverseRoute(_routes, _navigation);
       setState(() {
@@ -575,7 +567,6 @@ class _MapPageState extends State<MapPage> {
                     _navigation = navigation;
                   });
                 },
-                direct: _navigation.direct,
                 waypoints: _waypoints,
                 routeWindow: routeWindow(
                   _mode,

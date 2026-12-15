@@ -497,6 +497,7 @@ void main() {
       expect(softKeys(add).left[1]!.display, KeyDisplay.boxed);
       expect(softKeys(del).left[3]!.display, KeyDisplay.boxed);
       expect(softKeys(draw).left[2]!.display, KeyDisplay.boxed);
+      expect(softKeys(dir).left[4]!.display, KeyDisplay.boxed);
     });
 
     test('DRAW enters its format and leaves it, one format at a time, ending '
@@ -919,28 +920,13 @@ void main() {
       );
     });
 
-    test('DIR shows inverse in DIR format, boxed while a direct route is '
-        'set, and plain otherwise', () {
-      expect(softKeys(dir).left[4]?.display, KeyDisplay.inverse);
-      expect(softKeys(rte, direct: 3).left[4]?.display, KeyDisplay.boxed);
-      expect(softKeys(rte).left[4]?.display, KeyDisplay.plain);
-    });
-
-    test('pressing DIR without a direct route enters DIR format, and again '
-        'leaves it', () {
-      const navigation = Navigation(leg: 1);
-      expect(pressDirect(rte, navigation), (dir, navigation));
-      expect(pressDirect(dir, navigation), (rte, navigation));
-    });
-
-    test('pressing DIR with a direct route ends it, navigation going on '
-        'along the route', () {
+    test('DIR enters DIR format and leaves it, as does leaving the '
+        'sub-page', () {
+      expect(step(rte, Action.toggleRouteDirect).$1, dir);
+      expect(step(dir, Action.toggleRouteDirect).$1, rte);
       expect(
-        pressDirect(
-          rte,
-          const Navigation(leg: 1, direct: 3, origin: Place(lon: 24, lat: 68)),
-        ),
-        (rte, const Navigation(leg: 1)),
+        step(step(dir, Action.toggleRoute).$1, Action.toggleRoute).$1,
+        rte,
       );
     });
 
@@ -1593,18 +1579,20 @@ void routeMenuTests() {
     });
 
     test('in NEW, a press on a route makes it current, navigation starting '
-        'at its first point, a direct route kept', () {
+        'at its first point, a direct route ending, even on the current '
+        'route', () {
       const origin = Place(lon: 24, lat: 68);
-      final (mode, routes, navigation) = pressRouteMenu(
-        rtm,
-        Routes().withRoute([1, 2]),
-        const Navigation(leg: 1, direct: 2, origin: origin),
-        3,
-      );
+      const going = Navigation(leg: 1, direct: 2, origin: origin);
+      final routes = Routes().withRoute([1, 2]);
+      final (mode, other, navigation) = pressRouteMenu(rtm, routes, going, 3);
       expect(mode, rtm);
-      expect(routes.current, 3);
-      expect(routes.sequences[0], [1, 2]);
-      expect(navigation, const Navigation(direct: 2, origin: origin));
+      expect(other.current, 3);
+      expect(other.sequences[0], [1, 2]);
+      expect(navigation, const Navigation(origin: origin));
+      expect(
+        pressRouteMenu(rtm, routes, going, routes.current).$3,
+        const Navigation(origin: origin),
+      );
     });
 
     test('in DELETE, a press on a route chooses it, boxed in place of the '
