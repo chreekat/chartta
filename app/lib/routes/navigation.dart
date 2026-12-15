@@ -12,8 +12,8 @@ import '../points/waypoint.dart';
 final class Navigation {
   const Navigation({this.leg = 0, this.direct, this.origin});
 
-  /// The route position of the next route point; the route's length once
-  /// it is done.
+  /// The route position of the next route point; the route's length when
+  /// none is left ahead.
   final int leg;
 
   /// The waypoint a direct route goes to, if one is set.
@@ -68,22 +68,20 @@ List<Place> routeVia(
   return [for (final i in via) ?waypointNumbered(waypoints, i)?.position];
 }
 
-/// How near the destination counts as there: past its threshold, or from
-/// any side at a point with none after it.
+/// How near the destination, past its threshold, counts as there.
 const arrivalRadiusKm = 0.02;
 
 /// How far to either side of the destination passing it counts as there.
 const passingReachKm = 0.1;
 
 /// [navigation] once the phone moves from [previous] to [here]: there at
-/// its destination, a direct route ends, the route going on after its
-/// point if the route visits it; otherwise the route moves on to its next
-/// point. The phone is there on crossing the point's threshold within
-/// [passingReachKm], or within [arrivalRadiusKm] of the point beyond it,
-/// as the TSD sequences a route (DCS AH-64D manual, p. 310): see
-/// [_threshold]. At a point with none after it, within [arrivalRadiusKm]
-/// from any side is there too. Otherwise, without a way in, it is never
-/// there.
+/// its destination, navigation goes on along the route to the point after
+/// it, a direct route ending. The phone is there on crossing the point's
+/// threshold within [passingReachKm], or within [arrivalRadiusKm] of the
+/// point beyond it, as the TSD sequences a route (DCS AH-64D manual,
+/// p. 310): see [_threshold]. A point with none after it, a direct route's
+/// off the route or the route's last, is never passed: it stays the
+/// destination. Nor is one without a way in.
 Navigation arrive(
   Navigation navigation,
   List<int> route,
@@ -109,37 +107,31 @@ Navigation arrive(
       navigation.origin;
   final next = position >= 0 ? positionOf(position + 1) : null;
   final near = distanceKm(here, target.position) <= arrivalRadiusKm;
-  final there =
-      (near && next == null) ||
-      switch (from) {
-        final from? => switch (_threshold(from, target.position, next)) {
-          final threshold? =>
-            (previous != null && threshold.crossed(previous, here)) ||
-                (near && threshold.beyond(here)),
-          null => false,
-        },
-        null => false,
-      };
-  if (there) {
-    return switch (navigation.direct) {
-      final direct? when route.contains(direct) => Navigation(
-        leg: route.indexOf(direct) + 1,
-      ),
-      _? => Navigation(leg: navigation.leg),
-      null => Navigation(leg: navigation.leg + 1),
-    };
-  }
+  final there = switch ((from, next)) {
+    (final from?, final next?) => switch (_threshold(
+      from,
+      target.position,
+      next,
+    )) {
+      final threshold? =>
+        (previous != null && threshold.crossed(previous, here)) ||
+            (near && threshold.beyond(here)),
+      null => false,
+    },
+    _ => false,
+  };
+  if (there) return Navigation(leg: position + 1);
   return from == null
       ? Navigation(leg: navigation.leg, direct: navigation.direct, origin: here)
       : navigation;
 }
 
 /// The threshold through [point], coming from [from] and going on to
-/// [next], if any, as the TSD's for a route point (DCS AH-64D manual,
+/// [next], as the TSD's for a route point (DCS AH-64D manual,
 /// p. 310): on the outside of a turn it is square to the way in; on the
 /// inside, it bisects the turn. Without a turn, it is square to the way in
 /// on both sides. Null when [from] is at [point].
-_Threshold? _threshold(Place from, Place point, Place? next) {
+_Threshold? _threshold(Place from, Place point, Place next) {
   // Kilometers east and north of [point]: flat enough this close.
   final kmPerLon = _kmPerDegree * cos(point.lat * pi / 180);
   _Vector local(Place p) => _Vector(
@@ -150,11 +142,8 @@ _Threshold? _threshold(Place from, Place point, Place? next) {
   if (back == null) return null;
   final left = _Vector(-back.y, back.x);
   final right = _Vector(back.y, -back.x);
-  final bisector = switch (next) {
-    final next? => switch (local(next).unit) {
-      final out? => (out + back).unit,
-      null => null,
-    },
+  final bisector = switch (local(next).unit) {
+    final out? => (out + back).unit,
     null => null,
   };
   return _Threshold(local, back, switch (bisector) {

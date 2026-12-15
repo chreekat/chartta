@@ -59,8 +59,9 @@ void main() {
     );
   });
 
-  test('arriving at a direct route\'s point ends the direct route; at a '
-      'route point, the route goes on after it', () {
+  test('arriving at a direct route\'s point on the route ends the direct '
+      'route, the route going on after it; off the route, it stays the '
+      'destination', () {
     // From the south, through the point.
     Place south(Place p, double degrees) =>
         Place(lat: p.lat - degrees, lon: p.lon);
@@ -74,15 +75,10 @@ void main() {
       ),
       const Navigation(leg: 2),
     );
+    final offRoute = Navigation(leg: 1, direct: 4, origin: south(at(4), 0.01));
     expect(
-      arrive(
-        Navigation(leg: 1, direct: 4, origin: south(at(4), 0.01)),
-        route,
-        waypoints,
-        south(at(4), nearby),
-        at(4),
-      ),
-      const Navigation(leg: 1),
+      arrive(offRoute, route, waypoints, south(at(4), nearby), at(4)),
+      offRoute,
     );
   });
 
@@ -161,15 +157,18 @@ void main() {
       expect(arrive(onLeg1, north, points, m(5, 1040), m(5, 1025)), onLeg1);
     });
 
-    test('within 20 m of the route\'s last point does from any side, '
-        'ending the route', () {
+    test('the route\'s last point is never passed, staying the '
+        'destination', () {
       const onLast = Navigation(leg: 3);
-      // Coming east to the fourth point, 15 m short of it.
+      // Coming east through the fourth point.
       expect(
-        arrive(onLast, north, points, m(970, 2000), m(985, 2000)),
-        const Navigation(leg: 4),
+        arrive(onLast, north, points, m(990, 2000), m(1000, 2000)),
+        onLast,
       );
-      expect(arrive(onLast, north, points, m(960, 2000), m(975, 2000)), onLast);
+      expect(
+        arrive(onLast, north, points, m(1000, 2000), m(1010, 2000)),
+        onLast,
+      );
     });
 
     test('back across the threshold does not', () {
@@ -188,12 +187,13 @@ void main() {
 
     test('a direct route is passed abeam of the line from where navigation '
         'first had a fix for it', () {
-      const direct = Navigation(leg: 1, direct: 4);
+      const direct = Navigation(direct: 2);
       final started = arrive(direct, north, points, null, m(1000, 1000));
-      expect(started, Navigation(leg: 1, direct: 4, origin: m(1000, 1000)));
+      expect(started, Navigation(direct: 2, origin: m(1000, 1000)));
+      // South of the second point, coming west.
       expect(
-        arrive(started, north, points, m(1080, 1990), m(1080, 2010)),
-        const Navigation(leg: 4),
+        arrive(started, north, points, m(10, 920), m(-10, 920)),
+        const Navigation(leg: 2),
       );
     });
   });
