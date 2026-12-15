@@ -58,6 +58,27 @@ void main() {
     },
   );
 
+  testWidgets('an underlined key is underlined unless boxed, the box taking '
+      'its place', (tester) async {
+    Future<TextDecoration?> decoration(KeyDisplay display) async {
+      await tester.pumpWidget(
+        host(
+          SoftKey(
+            label: 'w01',
+            display: display,
+            underline: Underline.underlined,
+            alignment: Alignment.centerRight,
+            onPressed: () {},
+          ),
+        ),
+      );
+      return tester.widget<Text>(find.byType(Text)).style?.decoration;
+    }
+
+    expect(await decoration(KeyDisplay.plain), TextDecoration.underline);
+    expect(await decoration(KeyDisplay.boxed), isNull);
+  });
+
   testWidgets(
     'the label is uppercase, fixed-width, and on a backdrop the size of '
     'its glyphs',

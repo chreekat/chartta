@@ -64,8 +64,9 @@ class SoftKey extends StatelessWidget {
   /// The width of the bar marking a disabled key.
   static const double _barWidth = 5;
 
-  /// The label as text, in [ink] on [paper].
-  Text _text(Color ink, Color paper) => Text(
+  /// The label as text, in [ink] on [paper], underlined unless [boxed]:
+  /// the box takes the underline's place.
+  Text _text(Color ink, Color paper, {required bool boxed}) => Text(
     label.toUpperCase(),
     // A label of several lines has them against the edge.
     textAlign: switch (alignment.x) {
@@ -74,9 +75,9 @@ class SoftKey extends StatelessWidget {
       _ => TextAlign.center,
     },
     style: labelText(ink: ink, paper: paper).copyWith(
-      decoration: switch (underline) {
-        Underline.none => null,
-        Underline.underlined => TextDecoration.underline,
+      decoration: switch ((underline, boxed)) {
+        (Underline.underlined, false) => TextDecoration.underline,
+        _ => null,
       },
       decorationColor: ink,
       decorationThickness: 2,
@@ -129,7 +130,7 @@ class SoftKey extends StatelessWidget {
         paper: paper,
         size: PagingArrow.short,
       ),
-      _ => _text(ink, paper),
+      _ => _text(ink, paper, boxed: boxed),
     };
     final style = labelText(ink: ink, paper: paper);
     final lineHeight = style.fontSize! * style.height!;
