@@ -1,0 +1,88 @@
+cabal-version: 3.14
+name: chartta-core
+version: 0
+synopsis: Everything chartta decides, behind a shell that draws it
+license: AGPL-3.0-only
+build-type: Simple
+
+common shared
+    default-language: GHC2024
+    default-extensions:
+        DuplicateRecordFields
+        NoFieldSelectors
+        OverloadedRecordDot
+        OverloadedStrings
+    ghc-options: -Wall
+
+library
+    import: shared
+    hs-source-dirs: src
+    exposed-modules:
+        Chartta.Advisories
+        Chartta.Geo
+        Chartta.Geo.Declination
+        Chartta.Geo.Wmm2025
+        Chartta.Map.Brightness
+        Chartta.Map.Fit
+        Chartta.Map.RouteMarks
+        Chartta.Modes.Mode
+        Chartta.Numeric
+        Chartta.Points.Review
+        Chartta.Points.Waypoint
+        Chartta.Routes.Closing
+        Chartta.Routes.Navigation
+        Chartta.Routes.Plan
+        Chartta.Routes.Route
+        Chartta.Store.Nav
+        Chartta.Store.Settings
+        Chartta.Store.Store
+        Chartta.Tracking
+        Chartta.Ui.Grid
+        Chartta.Ui.Hue
+    build-depends:
+        , aeson
+        , base
+        , bytestring
+        , containers
+        , direct-sqlite
+        , text
+        , time
+
+test-suite test
+    import: shared
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Main.hs
+    ghc-options: -threaded -rtsopts -with-rtsopts=-N
+    other-modules:
+        Chartta.AdvisoriesTest
+        Chartta.Geo.DeclinationTest
+        Chartta.GeoTest
+        Chartta.Map.BrightnessTest
+        Chartta.Map.FitTest
+        Chartta.Map.RouteMarksTest
+        Chartta.Modes.ModeTest
+        Chartta.Points.ReviewTest
+        Chartta.Points.WaypointTest
+        Chartta.Routes.ClosingTest
+        Chartta.Routes.NavigationTest
+        Chartta.Routes.RouteTest
+        Chartta.Store.NavTest
+        Chartta.Store.StoreTest
+        Chartta.TrackingTest
+        Chartta.Ui.GridTest
+        Chartta.Ui.HueTest
+    build-depends:
+        , aeson
+        , base
+        , bytestring
+        , chartta-core
+        , containers
+        , direct-sqlite
+        , QuickCheck
+        , tasty
+        , tasty-hunit
+        , tasty-quickcheck
+        , temporary
+        , text
+        , time

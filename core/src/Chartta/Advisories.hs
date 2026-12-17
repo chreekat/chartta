@@ -1,0 +1,1 @@
+module Chartta.Advisories () where
