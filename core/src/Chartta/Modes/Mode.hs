@@ -35,17 +35,62 @@ module Chartta.Modes.Mode
     , SoftKeyLayout (..)
     , softKeys
     , step
+    , Status (..)
+    , status
+    , pointToReview
+    , WaypointStatus (..)
+    , waypointStatus
+    , presentPositionIn
+    , presentPositionLines
+    , MapTap (..)
+    , mapTap
+    , review
+    , pickOnRoute
+    , MapDrag (..)
+    , mapDrag
+    , selectForDelete
+    , highlighted
+    , reviewed
+    , dropWaypoint
+    , choose
+    , enterText
+    , confirmDelete
     , routeMenuColumns
     , pointMenuRows
     ) where
 
-import Chartta.Points.Waypoint (Waypoint (..), indexTextOf, typeText, waypointNumbered)
-import Chartta.Routes.Route (routeNames)
-import Data.Maybe (isJust)
+import Chartta.Geo (Place, distanceKm, latLonText)
+import Chartta.Numeric (fixed, padLeft, roundHalfAway)
+import Chartta.Points.Review (reviewLines, routeReviewLines)
+import Chartta.Points.Waypoint
+    ( Waypoint (..)
+    , addWaypoint
+    , deleteWaypoint
+    , indexLimit
+    , indexNamed
+    , indexText
+    , indexTextOf
+    , labelLimit
+    , nameWaypoint
+    , nextIndex
+    , nextIndexText
+    , retypeWaypoint
+    , typeText
+    , waypointNumbered
+    )
+import Chartta.Routes.Navigation (Navigation (..), afterRemoval, destination, routeVia)
+import Chartta.Routes.Route (Routes, currentRoute, leaving, routeNames)
+import Chartta.Tracking (Freshness (..))
+import Control.Applicative ((<|>))
+import Data.List ((!?))
+import Data.List.NonEmpty qualified as NonEmpty
+import Data.Maybe (fromMaybe, isJust, maybeToList)
 import Data.Ord (clamp)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as Text
+import Data.Time (NominalDiffTime, TimeZone, UTCTime, diffUTCTime)
 
 -- | How the map is turned.
 data MapOrientation
@@ -416,7 +461,12 @@ softKeys
     -- ^ The actions off limits.
     -> SoftKeyLayout
 softKeys mode waypoints offLimits =
-    SoftKeyLayout{top = keys layout.top, left = keys layout.left, right = keys layout.right, bottom = keys layout.bottom}
+    SoftKeyLayout
+        { top = keys layout.top
+        , left = keys layout.left
+        , right = keys layout.right
+        , bottom = keys layout.bottom
+        }
   where
     layout = case mode of
         MapMode page -> mapKeys page waypoints
@@ -781,6 +831,407 @@ previousPage size scroll = max 0 (((scroll - 1) `quot` size) * size)
 -- | A route menu back in NEW, nothing chosen.
 renewed :: RouteMenu -> RouteMenu
 renewed menu = RouteMenu{map = menu.map, select = NewRoute, scroll = menu.scroll, deleting = Nothing}
+
+-- | What the status window shows.
+data Status
+    = -- | A line of text.
+      StatusLine Text
+    | -- | A waypoint's review, as text: information over the map rather than on it.
+      PointReview Text
+    | -- | A prompt to choose one of some choices, listed above the prompt; see 'choose'.
+      ChoicePrompt
+        Text
+        -- ^ The prompt.
+        [Text]
+        -- ^ The choices.
+    | -- | A prompt for text: the prompt before a field for uppercase characters; see 'enterText'.
+      TextPrompt
+        Text
+        -- ^ The prompt.
+        Int
+        -- ^ The most characters the field takes.
+        Text
+        -- ^ What the field holds at first.
+    deriving stock (Eq, Show)
+
+-- | The status window in a mode; 'Nothing' when the window is not shown.
+status
+    :: TimeZone
+    -- ^ The zone whose clock a review's ETA is read on.
+    -> Mode
+    -> [Waypoint]
+    -- ^ The waypoints on the map.
+    -> Maybe Place
+    -- ^ Where the phone is, if known.
+    -> UTCTime
+    -- ^ Now.
+    -> [Int]
+    -- ^ The route.
+    -> Navigation
+    -> Maybe Status
+status zone mode waypoints here date route navigation = case mode of
+    MapMode page -> case page.subPage of
+        PointSubPage _ PromptingPoint -> Just pointPrompt
+        RouteSubPage RoutePage{prompt = PromptingPoint} -> Just pointPrompt
+        PointEdit (Just index) (Just field) -> fieldPrompt field <$> waypointNumbered waypoints index
+        -- ADD format's point to add is chosen, not reviewed.
+        RouteSubPage RoutePage{format = AddFormat} -> Nothing
+        RouteSubPage RoutePage{reviewing = Just index} ->
+            reviewOf index $ \waypoint ->
+                routeReviewLines zone waypoint here date (routeVia navigation route waypoints index)
+        RouteSubPage RoutePage{format = DrawFormat} -> Just upcoming
+        RouteSubPage _ -> Nothing
+        PointSubPage (Just index) _ -> fullReview index
+        PointDelete (Just index) _ -> fullReview index
+        PointEdit (Just index) Nothing -> fullReview index
+        PointAdd (Just index) field -> fieldPrompt field <$> waypointNumbered waypoints index
+        PointAdd Nothing _ -> Just upcoming
+        PointSubPage Nothing _ -> Nothing
+        PointDelete Nothing _ -> Nothing
+        PointEdit Nothing _ -> Nothing
+        NoSubPage -> Nothing
+        ShowSubPage -> Nothing
+    RouteMenuMode _ -> Nothing
+    PointMenuMode _ -> Nothing
+  where
+    pointPrompt = TextPrompt "POINT:" indexLimit ""
+    reviewOf index linesOf = PointReview . Text.intercalate "\n" . linesOf <$> waypointNumbered waypoints index
+    fullReview index = reviewOf index (\waypoint -> reviewLines zone waypoint here date)
+    upcoming = StatusLine (nextIndexText waypoints)
+
+-- | The prompt for a field of a waypoint, holding what it has now.
+fieldPrompt :: PointField -> Waypoint -> Status
+fieldPrompt field waypoint = case field of
+    TypeField -> ChoicePrompt (indexText waypoint <> " TYPE:") (map typeText [minBound ..])
+    LabelField -> TextPrompt (indexText waypoint <> " LABEL:") labelLimit (fromMaybe "" waypoint.label)
+
+-- | The waypoint POINT opens reviewing: the one navigation heads to along a route, or else the lowest-numbered
+-- one; none without waypoints.
+pointToReview
+    :: Navigation
+    -> [Int]
+    -- ^ The route.
+    -> [Waypoint]
+    -> Maybe Int
+pointToReview navigation route waypoints =
+    ((.index) <$> (destination navigation route >>= waypointNumbered waypoints))
+        <|> (minimum <$> NonEmpty.nonEmpty (map (.index) waypoints))
+
+-- | What the waypoint status window shows; both blank without a destination.
+data WaypointStatus = WaypointStatus
+    { indexText :: Text
+    -- ^ The index of the point navigation heads to.
+    , distance :: Maybe Double
+    -- ^ The point's distance from the phone, in kilometers, if the phone's position is known.
+    }
+    deriving stock (Eq, Show)
+
+-- | The waypoint status window in a mode: on the main page and the SHOW sub-page, while WAYPOINT DATA is on, the
+-- point navigation heads to along a route and its distance; 'Nothing' when the window is not shown.
+waypointStatus
+    :: Mode
+    -> Navigation
+    -> [Int]
+    -- ^ The route.
+    -> [Waypoint]
+    -> Maybe Place
+    -- ^ Where the phone is, if known.
+    -> Maybe WaypointStatus
+waypointStatus mode navigation route waypoints here = case mode of
+    MapMode MapPage{subPage, waypointData = WaypointDataShown} | onMainOrShow subPage -> Just $
+        case destination navigation route >>= waypointNumbered waypoints of
+            Just target ->
+                WaypointStatus
+                    { indexText = indexText target
+                    , distance = (`distanceKm` target.position) <$> here
+                    }
+            Nothing -> WaypointStatus{indexText = "", distance = Nothing}
+    _ -> Nothing
+
+-- | Whether a sub-page is none, the main page showing, or SHOW.
+onMainOrShow :: SubPage -> Bool
+onMainOrShow = \case
+    NoSubPage -> True
+    ShowSubPage -> True
+    _ -> False
+
+-- | Whether a mode shows the present position: POSITION on, on the main page or the SHOW sub-page.
+presentPositionIn :: Mode -> PresentPosition
+presentPositionIn = \case
+    MapMode MapPage{subPage, presentPosition = PresentPositionShown} | onMainOrShow subPage -> PresentPositionShown
+    _ -> PresentPositionHidden
+
+-- | The present position window's width, in characters.
+presentPositionWidth :: Int
+presentPositionWidth = 31
+
+-- | The present position window's two lines for the phone, laid out in the TSD's columns, while a mode shows the
+-- present position; 'Nothing' otherwise or without a fix. While the position is 'Live', it gives the fix's
+-- accuracy; once 'Stale', how long ago the last fix was. Columns for data not kept yet stay blank.
+presentPositionLines
+    :: Mode
+    -> Maybe Place
+    -- ^ Where the phone is, if known.
+    -> Maybe Double
+    -- ^ The fix's accuracy, the radius in meters it is likely within, if known.
+    -> Freshness
+    -> Maybe UTCTime
+    -- ^ When the last fix came, if one did.
+    -> UTCTime
+    -- ^ Now.
+    -> Maybe [Text]
+presentPositionLines mode here accuracyM freshness lastFix now = case (presentPositionIn mode, here) of
+    (PresentPositionShown, Just place) ->
+        Just
+            [ -- Datum and MGRS; the fix's accuracy, or its age.
+              padLeft presentPositionWidth ' ' $ case (freshness, accuracyM, lastFix) of
+                (Live, Just meters, _) -> accuracyText meters
+                (Stale, _, Just at) -> "LAST " <> ageText (diffUTCTime now at)
+                _ -> ""
+            , -- Latitude and longitude; altitude.
+              Text.justifyLeft presentPositionWidth ' ' (latLonText place)
+            ]
+    _ -> Nothing
+
+-- | Meters of accuracy, as ±, in meters or, from a kilometer, in tenths of one.
+accuracyText :: Double -> Text
+accuracyText meters
+    | meters < 999.5 = "±" <> Text.pack (show (roundHalfAway meters)) <> "M"
+    | otherwise = "±" <> fixed 1 (meters / 1000) <> "KM"
+
+-- | An age in its largest whole unit: seconds, minutes or hours.
+ageText :: NominalDiffTime -> Text
+ageText age
+    | hours > 0 = digits hours <> " H"
+    | minutes > 0 = digits minutes <> " MIN"
+    | otherwise = digits seconds <> " S"
+  where
+    seconds = truncate age :: Int
+    minutes = seconds `quot` 60
+    hours = seconds `quot` 3600
+    digits = Text.pack . show
+
+-- | What a tap on the map does.
+data MapTap
+    = -- | Drops a waypoint where it touched.
+      DropWaypoint
+    | -- | Reviews the waypoint it touched; stops reviewing when it touches none.
+      ReviewWaypoint
+    | -- | As 'ReviewWaypoint', but only for a waypoint the ROUTE sub-page can choose; see 'pickOnRoute'.
+      PickOnRoute
+    | -- | Takes the waypoint it touched out of the route.
+      LeaveRoute
+    | -- | Sets a direct route to the waypoint it touched.
+      DirectTo
+    | -- | Puts the waypoint it touched, or else a new one where it touched, on the route's end.
+      DrawPoint
+    deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | What a tap on the map does in a mode, if anything.
+mapTap :: Mode -> Maybe MapTap
+mapTap = \case
+    MapMode page -> case page.subPage of
+        PointAdd Nothing _ -> Just DropWaypoint
+        PointAdd (Just _) _ -> Nothing
+        PointDelete _ (Just _) -> Nothing
+        PointSubPage _ _ -> Just ReviewWaypoint
+        PointDelete _ Nothing -> Just ReviewWaypoint
+        PointEdit _ Nothing -> Just ReviewWaypoint
+        PointEdit _ (Just _) -> Nothing
+        RouteSubPage RoutePage{format = DeleteFormat} -> Just LeaveRoute
+        RouteSubPage RoutePage{format = DirectFormat} -> Just DirectTo
+        RouteSubPage RoutePage{format = DrawFormat} -> Just DrawPoint
+        RouteSubPage _ -> Just PickOnRoute
+        NoSubPage -> Nothing
+        ShowSubPage -> Nothing
+    RouteMenuMode _ -> Nothing
+    PointMenuMode _ -> Nothing
+
+-- | A mode after a tap on a waypoint, or clear of every waypoint: reviewing it, or none if it was already under
+-- review.
+review
+    :: Mode
+    -> Maybe Int
+    -- ^ The index of the waypoint tapped, if one was.
+    -> Mode
+review mode index = case mode of
+    MapMode page -> case page.subPage of
+        PointSubPage reviewing _ -> MapMode page{subPage = PointSubPage (next reviewing) NoPointPrompt}
+        PointDelete reviewing _ -> MapMode page{subPage = PointDelete (next reviewing) Nothing}
+        PointEdit reviewing Nothing -> MapMode page{subPage = PointEdit (next reviewing) Nothing}
+        RouteSubPage routePage ->
+            MapMode
+                page
+                    { subPage =
+                        RouteSubPage
+                            RoutePage
+                                { format = routePage.format
+                                , reviewing = next routePage.reviewing
+                                , scroll = routePage.scroll
+                                , prompt = routePage.prompt
+                                }
+                    }
+        _ -> mode
+    _ -> mode
+  where
+    next reviewing = if index == reviewing then Nothing else index
+
+-- | A mode after a tap on the ROUTE sub-page on a waypoint, or clear of every waypoint, as 'review' does, but
+-- only for the waypoints it can choose: in ADD format, those off the route, the one chosen being the one to add;
+-- otherwise those on it, and the point of a direct route.
+pickOnRoute
+    :: Mode
+    -> [Int]
+    -- ^ The route.
+    -> Navigation
+    -> Maybe Int
+    -- ^ The index of the waypoint tapped, if one was.
+    -> Mode
+pickOnRoute mode route navigation tapped = case (mode, tapped) of
+    (_, Nothing) -> review mode tapped
+    (MapMode MapPage{subPage = RouteSubPage RoutePage{format = AddFormat}}, Just index)
+        | index `elem` route -> mode
+        | otherwise -> review mode tapped
+    (_, Just index)
+        | index `elem` route || tapped == navigation.direct -> review mode tapped
+        | otherwise -> mode
+
+-- | What a one-finger drag on the map does.
+data MapDrag
+    = -- | Moves the map: pans it, or under the crosshairs turns it.
+      Move
+    | -- | Draws a box from where it starts to where it ends, selecting the waypoints in it; see
+      -- 'selectForDelete'.
+      Select
+    deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | What a one-finger drag on the map does in a mode.
+mapDrag :: Mode -> MapDrag
+mapDrag = \case
+    MapMode MapPage{subPage = PointDelete _ (Just _)} -> Select
+    _ -> Move
+
+-- | A mode with some waypoints, those a drag boxed, selected for YES to delete, in place of those selected
+-- before; unchanged outside MULTIPLE.
+selectForDelete
+    :: Mode
+    -> Set Int
+    -- ^ The waypoints' indexes.
+    -> Mode
+selectForDelete mode indexes = case mode of
+    MapMode page@MapPage{subPage = PointDelete _ (Just _)} -> MapMode page{subPage = PointDelete Nothing (Just indexes)}
+    _ -> mode
+
+-- | The waypoints whose labels a mode highlights: those selected in MULTIPLE, or else the one under review.
+highlighted :: Mode -> Set Int
+highlighted mode = case mode of
+    MapMode MapPage{subPage = PointDelete _ (Just many)} -> many
+    _ -> Set.fromList (maybeToList (reviewed mode))
+
+-- | The index of the waypoint under review in a mode, if any.
+reviewed :: Mode -> Maybe Int
+reviewed = \case
+    MapMode page -> case page.subPage of
+        PointSubPage reviewing _ -> reviewing
+        PointDelete reviewing _ -> reviewing
+        PointEdit reviewing _ -> reviewing
+        RouteSubPage routePage -> routePage.reviewing
+        _ -> Nothing
+    _ -> Nothing
+
+-- | The waypoints with a new one at a place, and the mode prompting for its type.
+dropWaypoint :: Mode -> [Waypoint] -> Place -> (Mode, [Waypoint])
+dropWaypoint mode waypoints position = case mode of
+    MapMode page ->
+        ( MapMode page{subPage = PointAdd (Just (nextIndex waypoints)) TypeField}
+        , addWaypoint waypoints position
+        )
+    RouteMenuMode _ -> (mode, waypoints)
+    PointMenuMode _ -> (mode, waypoints)
+
+-- | One of a mode's choices taken: at ADD's or EDIT's TYPE, the waypoints with the prompted-for waypoint of that
+-- type, and the mode prompting for its label. A choice the prompt does not list changes nothing.
+choose
+    :: Mode
+    -> [Waypoint]
+    -> Int
+    -- ^ The choice's place among the choices, from 0.
+    -> (Mode, [Waypoint])
+choose mode waypoints choice = case (mode, [minBound ..] !? choice) of
+    (MapMode page@MapPage{subPage = PointEdit (Just index) (Just TypeField)}, Just pointType) ->
+        ( MapMode page{subPage = PointEdit (Just index) (Just LabelField)}
+        , retypeWaypoint waypoints index pointType
+        )
+    (MapMode page@MapPage{subPage = PointAdd (Just index) TypeField}, Just pointType) ->
+        ( MapMode page{subPage = PointAdd (Just index) LabelField}
+        , retypeWaypoint waypoints index pointType
+        )
+    _ -> (mode, waypoints)
+
+-- | Text entered at a mode's prompt, and the prompt closed: at ADD's, the waypoints with the prompted-for
+-- waypoint called the text, out of ADD format; at EDIT's, the same, staying in EDIT format; at POINT>'s, the mode
+-- reviewing the waypoint the text names, if any, or on the ROUTE sub-page choosing it to add, if it is off the
+-- route.
+enterText
+    :: Mode
+    -> [Waypoint]
+    -> Text
+    -> [Int]
+    -- ^ The route.
+    -> (Mode, [Waypoint])
+enterText mode waypoints text route = case mode of
+    MapMode page -> case page.subPage of
+        PointAdd (Just index) LabelField ->
+            (MapMode page{subPage = PointSubPage Nothing NoPointPrompt}, nameWaypoint waypoints index text)
+        PointEdit (Just index) (Just LabelField) ->
+            (MapMode page{subPage = PointEdit (Just index) Nothing}, nameWaypoint waypoints index text)
+        PointSubPage reviewing PromptingPoint ->
+            (MapMode page{subPage = PointSubPage (indexNamed waypoints text <|> reviewing) NoPointPrompt}, waypoints)
+        RouteSubPage routePage@RoutePage{prompt = PromptingPoint} ->
+            ( MapMode
+                page
+                    { subPage =
+                        RouteSubPage
+                            RoutePage
+                                { format = routePage.format
+                                , reviewing = case indexNamed waypoints text of
+                                    Just index | index `notElem` route -> Just index
+                                    _ -> routePage.reviewing
+                                , scroll = routePage.scroll
+                                , prompt = NoPointPrompt
+                                }
+                    }
+            , waypoints
+            )
+        _ -> (mode, waypoints)
+    _ -> (mode, waypoints)
+
+-- | YES in the DEL format: the waypoints and every route without the reviewed waypoint, or with MULTIPLE on the
+-- selected ones, navigation following, no longer going direct to one of them, and the mode out of DEL format;
+-- nothing changes while none is reviewed or selected.
+confirmDelete :: Mode -> [Waypoint] -> Routes -> Navigation -> (Mode, [Waypoint], Routes, Navigation)
+confirmDelete mode waypoints routes navigation = case mode of
+    MapMode page@MapPage{subPage = PointDelete _ (Just many)} | not (Set.null many) -> without page (Set.toList many)
+    MapMode page@MapPage{subPage = PointDelete (Just index) Nothing} -> without page [index]
+    _ -> (mode, waypoints, routes, navigation)
+  where
+    without page indexes =
+        let (left, others, next) = foldl' deleted (waypoints, routes, navigation) indexes
+        in (MapMode page{subPage = PointSubPage Nothing NoPointPrompt}, left, others, next)
+
+-- | Waypoints, routes and navigation without the waypoint of an index.
+deleted :: ([Waypoint], Routes, Navigation) -> Int -> ([Waypoint], Routes, Navigation)
+deleted (waypoints, routes, navigation) index =
+    ( deleteWaypoint waypoints index
+    , leaving routes index
+    , if next.direct == Just index then Navigation{leg = next.leg, direct = Nothing, origin = Nothing} else next
+    )
+  where
+    next = afterRemoval navigation (visits (currentRoute routes) index)
+
+-- | The route positions that visit the waypoint of an index.
+visits :: [Int] -> Int -> [Int]
+visits route index = [position | (position, i) <- zip [0 ..] route, i == index]
 
 -- | The route window's slots, R2 to R5.
 windowSlots :: Int
