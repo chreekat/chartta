@@ -19,6 +19,8 @@ library
     hs-source-dirs: src
     exposed-modules:
         Chartta.Advisories
+        Chartta.App
+        Chartta.Foreign
         Chartta.Geo
         Chartta.Geo.Declination
         Chartta.Geo.Wmm2025
@@ -33,12 +35,15 @@ library
         Chartta.Routes.Navigation
         Chartta.Routes.Plan
         Chartta.Routes.Route
+        Chartta.Screen
+        Chartta.Session
         Chartta.Store.Nav
         Chartta.Store.Settings
         Chartta.Store.Store
         Chartta.Tracking
         Chartta.Ui.Grid
         Chartta.Ui.Hue
+        Chartta.Wire
     build-depends:
         , aeson
         , base
@@ -67,6 +72,7 @@ test-suite test
         Chartta.Routes.ClosingTest
         Chartta.Routes.NavigationTest
         Chartta.Routes.RouteTest
+        Chartta.SessionTest
         Chartta.Store.NavTest
         Chartta.Store.StoreTest
         Chartta.TrackingTest
@@ -79,6 +85,7 @@ test-suite test
         , chartta-core
         , containers
         , direct-sqlite
+        , filepath
         , QuickCheck
         , tasty
         , tasty-hunit

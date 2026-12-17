@@ -12,6 +12,7 @@ import Chartta.Points.WaypointTest qualified
 import Chartta.Routes.ClosingTest qualified
 import Chartta.Routes.NavigationTest qualified
 import Chartta.Routes.RouteTest qualified
+import Chartta.SessionTest qualified
 import Chartta.Store.NavTest qualified
 import Chartta.Store.StoreTest qualified
 import Chartta.TrackingTest qualified
@@ -36,6 +37,7 @@ main =
             , Chartta.Routes.ClosingTest.tests
             , Chartta.Routes.NavigationTest.tests
             , Chartta.Routes.RouteTest.tests
+            , Chartta.SessionTest.tests
             , Chartta.Store.NavTest.tests
             , Chartta.Store.StoreTest.tests
             , Chartta.TrackingTest.tests

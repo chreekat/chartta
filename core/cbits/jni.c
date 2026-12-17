@@ -5,18 +5,11 @@
 #include "HsFFI.h"
 
 // Exported by Chartta.Foreign.
-extern void chartta_start(const char *store);
-extern char *chartta_dispatch(const char *event, int length, int *replyLength);
+extern char *chartta_dispatch(const char *message, int length, int *answerLength);
 
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     hs_init(NULL, NULL);
     return JNI_VERSION_1_6;
-}
-
-JNIEXPORT void JNICALL Java_net_chreekat_chartta_core_Core_start(JNIEnv *env, jclass class, jstring store) {
-    const char *path = (*env)->GetStringUTFChars(env, store, NULL);
-    chartta_start(path);
-    (*env)->ReleaseStringUTFChars(env, store, path);
 }
 
 JNIEXPORT jbyteArray JNICALL Java_net_chreekat_chartta_core_Core_dispatch(JNIEnv *env, jclass class, jbyteArray event) {
