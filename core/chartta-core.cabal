@@ -93,3 +93,14 @@ test-suite test
         , temporary
         , text
         , time
+
+-- libchartta-core.so, as the Android shell loads it.
+foreign-library chartta-core
+    import: shared
+    type: native-shared
+    if !os(android)
+        buildable: False
+    c-sources: cbits/jni.c
+    build-depends:
+        , base
+        , chartta-core
