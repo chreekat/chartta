@@ -10,7 +10,9 @@ import Chartta.Store.Settings (Camera (..))
 import Chartta.Tracking (Fix (..), LocationEvent (..), LocationTrouble (..), Tracking (..))
 import Chartta.Wire (eventFrom, eventValue)
 import Control.Monad (foldM)
-import Data.Aeson (Value (..))
+import Chartta.Foreign (dispatch)
+import Data.Aeson (Value (..), decodeStrict, encode, object, (.=))
+import Data.ByteString.Lazy qualified as Lazy
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Foldable (toList)
 import Data.Set qualified as Set
@@ -90,6 +92,15 @@ tests =
                     assertBool "each is an event" (all ((/= Nothing) . eventFrom) offered)
                 )
                 screens
+        , testCase "the C entry point opens the app and answers an event with a screen" $ withSession $ \path -> do
+            started <- dispatch (Lazy.toStrict (encode (object ["start" .= object ["store" .= path, "archive" .= ("/maps/a.pmtiles" :: String)]])))
+            decodeStrict started @?= Just (object ["started" .= True])
+            answer <- dispatch (Lazy.toStrict (encode (object ["zone" .= (120 :: Int), "event" .= eventValue (Key ToggleNorthUp)])))
+            case decodeStrict answer of
+                Just (Object members) -> do
+                    assertBool "a screen" (KeyMap.member "screen" members)
+                    assertBool "its effects" (KeyMap.member "effects" members)
+                _ -> assertBool "an object" False
         , testCase "an event is read back from its JSON as it was" $
             mapM_
                 (\event -> eventFrom (eventValue event) @?= Just event)
