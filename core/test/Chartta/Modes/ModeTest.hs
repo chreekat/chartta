@@ -13,12 +13,12 @@ import Chartta.Points.Waypoint
     , mapText
     )
 import Chartta.Routes.Navigation (Navigation (..), initialNavigation)
-import Chartta.Routes.Route (Routes (..), currentRoute, initialRoutes, withRoute, withSequence)
+import Chartta.Routes.Route (Routes (..), currentRoute, initialRoutes, withCurrent, withRoute, withSequence)
 import Chartta.Tracking (Freshness (..))
 import Control.Monad (join)
 import Data.Foldable (for_)
-import Data.List ((!?))
-import Data.Maybe (listToMaybe)
+import Data.List (nub, sort, (!?))
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -87,6 +87,8 @@ tests =
         [ presentPositionTests
         , waypointStatusTests
         , showTests
+        , routeMenuTests
+        , pointMenuTests
         , multipleDeleteTests
         , mapKeyTests
         , northUpTests
@@ -914,3 +916,297 @@ routeTests =
     labels = map (fmap (.label)) . (.rows)
     edit (mode, route, _) = (mode, route)
     endRow display position = RouteRow{label = "END", display, underline = NotUnderlined, position}
+
+routeMenuTests :: TestTree
+routeMenuTests =
+    testGroup
+        "the route menu (RTM)"
+        [ testCase "RTM at B4 on the ROUTE sub-page opens it, a page of its own" $ do
+            slot (keys (MapMode rte)).bottom 3 @?= Just (spec "RT MENU" OpensSubPage Plain ToggleRouteMenu)
+            (keys mainPage).bottom !? 3 @?= Just Nothing
+            press (MapMode rte) ToggleRouteMenu @?= (rtm, Nothing)
+        , testCase
+            ( "its keys: the page arrows at B1 and B2, ROUTE boxed at partial intensity, RTM boxed, REVERSE ROUTE at "
+                <> "R5, no others"
+            )
+            $ do
+                let shown = keys rtm
+                take 2 shown.bottom
+                    @?= [ Just (spec pagingBack OpensNothing Plain PageRoutesBack)
+                        , Just (spec pagingForward OpensNothing Plain PageRoutesForward)
+                        ]
+                slot shown.bottom 2 @?= Just (spec "ROUTE" OpensSubPage Partial ToggleRoute)
+                (.display) <$> slot shown.bottom 3 @?= Just Boxed
+                [k | Just k <- shown.top] @?= []
+                [k | Just k <- shown.left] @?= []
+                shown.right
+                    @?= [ Nothing
+                        , Nothing
+                        , Nothing
+                        , Nothing
+                        , Just (spec "REVERSE\nROUTE" OpensNothing Plain ReverseRoute)
+                        ]
+        , testCase "RTM returns to the ROUTE sub-page, and ROUTE to the main page, the map as it was" $ do
+            press rtm ToggleRouteMenu @?= (MapMode rte, Nothing)
+            press rtm ToggleRoute @?= (MapMode initialMapPage{orientation = FreeOrientation}, Nothing)
+        , testCase "NEW and DELETE choose what a press on a route does, NEW first" $ do
+            let (deleting, _) = press rtm SelectDeleteRoute
+            fst (press (MapMode rte) ToggleRouteMenu) @?= menuIn NewRoute Nothing
+            deleting @?= menuIn DeleteRoute Nothing
+            press deleting SelectNewRoute @?= (rtm, Nothing)
+        , testCase
+            ( "each route's box has PTS over its count and KM over its length, whole meters under 200 m, held at 999 "
+                <> "and 999.9, and nothing without points"
+            )
+            $ do
+                -- A tenth of a degree of latitude is about 11.1 km.
+                let north :: Int -> Double -> [Place]
+                    north n by = [Place{lat = 68 + fromIntegral i * by, lon = 24} | i <- [0 .. n - 1]]
+                routeStats (north 3 0.1) @?= ["PTS", "3", "", "KM", "22.2"]
+                routeStats (north 2 0.001) @?= ["PTS", "2", "", "M", "111"]
+                routeStats (north 1000 0.1) @?= ["PTS", "999", "", "KM", "999.9"]
+                routeStats [] @?= []
+                let waypoints = zipWith plain [1 ..] (north 2 0.1)
+                    columns = routeMenu rtm (withRoute initialRoutes [1, 2]) waypoints 0
+                map (fmap (.stats)) . take 2 <$> columns @?= Just [Just (routeStats (north 2 0.1)), Just []]
+        , testCase
+            ( "with a peek, holds that many more routes past each end, none beyond A or L; its scroll stops with L at "
+                <> "the right"
+            )
+            $ do
+                map (fmap (.name)) <$> routeMenu rtm initialRoutes [] 1
+                    @?= Just [Nothing, Just "A", Just "B", Just "C", Just "D", Just "E"]
+                listScroll rtm [] 0 @?= Just ListScroll{at = 0, last = 8}
+        , testCase "the preview shows the current route's waypoints, only on the route menu" $ do
+            let first = plain 1 Place{lat = 68, lon = 24}
+                second = plain 2 Place{lat = 68.1, lon = 24}
+                routes = withRoute initialRoutes [2, 1]
+            routePreview rtm routes [first, second] @?= Just [second, first]
+            routePreview (MapMode rte) routes [first, second] @?= Nothing
+        , testCase "lists four routes at a time, the current boxed; swipes scroll through all twelve, no further" $ do
+            let routes = withCurrent (withSequence initialRoutes 1 [1, 2, 3, 4, 5, 6, 7]) 1
+                columns = routeMenu rtm routes [] 0
+                swiped = iterate (\mode -> fst (press mode ScrollRoutesForward)) rtm !! 10
+            names rtm routes @?= Just [Just "A", Just "B", Just "C", Just "D"]
+            map (fmap (.display)) . take 2 <$> columns @?= Just [Just Plain, Just Boxed]
+            names swiped routes @?= Just [Just "I", Just "J", Just "K", Just "L"]
+            fst (press rtm ScrollRoutesBack) @?= rtm
+            routeMenu (MapMode rte) routes [] 0 @?= Nothing
+        , testCase
+            ( "the page arrows go to the next or previous page start, A, E or I, from wherever a swipe left it, and "
+                <> "stop at the ends; PAGE counts the page started at or before the first route shown"
+            )
+            $ do
+                let go mode action = fst (press mode action)
+                    second = go rtm PageRoutesForward
+                    swiped = go rtm ScrollRoutesForward
+                    final = go second PageRoutesForward
+                routeMenuPage rtm @?= Just MenuPage{page = 1, pages = 3}
+                names second initialRoutes @?= Just [Just "E", Just "F", Just "G", Just "H"]
+                routeMenuPage second @?= Just MenuPage{page = 2, pages = 3}
+                routeMenuPage swiped @?= Just MenuPage{page = 1, pages = 3}
+                names (go swiped PageRoutesForward) initialRoutes @?= Just [Just "E", Just "F", Just "G", Just "H"]
+                names (go swiped PageRoutesBack) initialRoutes @?= Just [Just "A", Just "B", Just "C", Just "D"]
+                names final initialRoutes @?= Just [Just "I", Just "J", Just "K", Just "L"]
+                go final PageRoutesForward @?= final
+                go rtm PageRoutesBack @?= rtm
+        , testCase
+            ( "in NEW, a press on a route makes it current, navigation starting at its first point, a direct route "
+                <> "ending, even on the current route"
+            )
+            $ do
+                let origin = Just Place{lon = 24, lat = 68}
+                    going = Navigation{leg = 1, direct = Just 2, origin}
+                    routes = withRoute initialRoutes [1, 2]
+                    (mode, other, navigation) = pressRouteMenu rtm routes going 3
+                    (_, _, again) = pressRouteMenu rtm routes going routes.current
+                mode @?= rtm
+                other.current @?= 3
+                take 1 other.sequences @?= [[1, 2]]
+                navigation @?= Navigation{leg = 0, direct = Nothing, origin}
+                again @?= Navigation{leg = 0, direct = Nothing, origin}
+        , testCase "in DELETE, a press on a route chooses it, boxed in place of the current, for YES or NO" $ do
+            let deleting = menuIn DeleteRoute Nothing
+                routes = withRoute initialRoutes [1, 2]
+                (chosen, same, navigation) = pressRouteMenu deleting routes initialNavigation{leg = 1} 2
+                columns = routeMenu chosen routes [] 0
+            map (fmap (.display)) . take 1 <$> routeMenu deleting routes [] 0 @?= Just [Just Boxed]
+            chosen @?= menuIn DeleteRoute (Just 2)
+            same @?= routes
+            navigation @?= initialNavigation{leg = 1}
+            map (fmap (.display)) <$> columns @?= Just [Just Plain, Just Plain, Just Boxed, Just Plain]
+            map (fmap (.current)) <$> columns
+                @?= Just [Just CurrentRoute, Just OtherRoute, Just OtherRoute, Just OtherRoute]
+        , testCase "YES empties the chosen route, navigation following; NO keeps it; either goes back to NEW" $ do
+            let chosen = menuIn DeleteRoute (Just 0)
+                (mode, routes, navigation) =
+                    confirmRouteDelete
+                        chosen
+                        (withSequence (withRoute initialRoutes [1, 2]) 2 [3])
+                        initialNavigation{leg = 1}
+                (_, _, other) =
+                    confirmRouteDelete
+                        (menuIn DeleteRoute (Just 2))
+                        (withRoute initialRoutes [1, 2])
+                        initialNavigation{leg = 1}
+            mode @?= rtm
+            currentRoute routes @?= []
+            routes.sequences !? 2 @?= Just [3]
+            navigation @?= initialNavigation
+            other @?= initialNavigation{leg = 1}
+            press chosen AbortRouteDelete @?= (rtm, Nothing)
+        , testCase "REVERSE ROUTE turns the current route around, navigation heading to the same point" $ do
+            let (routes, navigation) =
+                    reverseRoute (withSequence (withRoute initialRoutes [1, 2, 3]) 1 [4, 5]) initialNavigation{leg = 2}
+            currentRoute routes @?= [3, 2, 1]
+            routes.sequences !? 1 @?= Just [4, 5]
+            navigation @?= initialNavigation{leg = 0}
+        ]
+  where
+    rte = initialMapPage{orientation = FreeOrientation, subPage = RouteSubPage initialRoutePage}
+    rtm = routeMenuOver rte
+    menuIn select deleting = RouteMenuMode RouteMenu{map = rte, select, scroll = 0, deleting}
+    names mode routes = map (fmap (.name)) <$> routeMenu mode routes [] 0
+
+pointMenuTests :: TestTree
+pointMenuTests =
+    testGroup
+        "the point menu (PT MENU)"
+        [ testCase
+            ( "with a peek, holds that many more waypoints past each end, none beyond the list; its scroll goes to "
+                <> "the last page start"
+            )
+            $ do
+                map (fmap (.index)) <$> pointMenu utc ptm (numbered 8) Nothing date 1
+                    @?= Just [Nothing, Just 1, Just 2, Just 3, Just 4, Just 5, Just 6, Just 7]
+                listScroll ptm [] 8 @?= Just ListScroll{at = 0, last = 6}
+        , testCase "PT MENU at B4 on the POINT sub-page opens it, a page of its own" $ do
+            for_ [pointPage, PointAdd Nothing TypeField, PointEdit Nothing Nothing, PointDelete Nothing Nothing] $
+                \subPage -> do
+                    let page = point{subPage}
+                    slot (keys (MapMode page)).bottom 3
+                        @?= Just (spec "PT MENU" OpensSubPage Plain TogglePointMenu)
+                    fst (press (MapMode page) TogglePointMenu) @?= menuOver page 0 Nothing
+            (keys mainPage).bottom !? 3 @?= Just Nothing
+        , testCase
+            "its keys: the page arrows at T1 and T2, POINT boxed at partial intensity, PT MENU boxed, no others"
+            $ do
+                let shown = keys ptm
+                shown.top
+                    @?= [ Just (spec pagingBack OpensNothing Plain PagePointsBack)
+                        , Just (spec pagingForward OpensNothing Plain PagePointsForward)
+                        , Nothing
+                        , Nothing
+                        ]
+                shown.bottom
+                    @?= [ Nothing
+                        , Just (spec "POINT" OpensSubPage Partial TogglePoint)
+                        , Nothing
+                        , Just (spec "PT MENU" OpensSubPage Boxed TogglePointMenu)
+                        ]
+                [k | Just k <- shown.left] @?= []
+                [k | Just k <- shown.right] @?= []
+        , testCase "PT MENU returns to the POINT sub-page, and POINT to the main page, the map as it was" $ do
+            press ptm TogglePointMenu @?= (MapMode point, Nothing)
+            press ptm TogglePoint @?= (MapMode initialMapPage{orientation = FreeOrientation}, Nothing)
+        , testCase
+            ( "lists the waypoints six at a time by index: index, type code, label and coordinates; empty rows "
+                <> "after the last"
+            )
+            $ do
+                let waypoints =
+                        [ Waypoint
+                            { index = 2
+                            , position = Place{lat = 68.17315, lon = 24.0921}
+                            , label = Just "LUNCHBOX"
+                            , pointType = Night
+                            }
+                        , plain 1 Place{lat = 68, lon = 24}
+                        ]
+                pointMenu utc ptm waypoints Nothing date 0
+                    @?= Just
+                        [ Just PointRow{index = 1, lines = ["W01 WP          N68 0.00 E024 0.00"], display = Plain}
+                        , Just PointRow{index = 2, lines = ["W02 NS LUNCHBOX N68 10.39 E024 5.53"], display = Plain}
+                        , Nothing
+                        , Nothing
+                        , Nothing
+                        , Nothing
+                        ]
+                pointMenu utc (MapMode point) waypoints Nothing date 0 @?= Nothing
+        , testCase
+            ( "the expand key at a row expands it into the review's lines, boxed, one row at a time; again collapses "
+                <> "it"
+            )
+            $ do
+                let waypoints = numbered 3
+                    one = togglePointInfo ptm 1
+                    two = togglePointInfo one 2
+                    rowsOf mode = pointMenu utc mode waypoints Nothing date 0
+                take 1 <$> rowsOf one
+                    @?= Just
+                        [ Just
+                            PointRow
+                                { index = 1
+                                , lines = reviewLines utc (plain 1 Place{lon = 24, lat = 68.01}) Nothing date
+                                , display = Boxed
+                                }
+                        ]
+                map (fmap (.display)) . take 2 <$> rowsOf two @?= Just [Just Plain, Just Boxed]
+                togglePointInfo one 1 @?= ptm
+        , testCase
+            ( "a swipe scrolls a row at a time; the page arrows go to the next or previous page start, from wherever "
+                <> "a swipe left it; neither goes past the last page's start"
+            )
+            $ do
+                let points = 8
+                    waypoints = numbered points
+                    go mode action = fst (step mode action [] Nothing points)
+                    first mode = map (fmap (.index)) . take 1 <$> pointMenu utc mode waypoints Nothing date 0
+                    swiped = go ptm ScrollPointsForward
+                    second = go swiped PagePointsForward
+                pointMenuPage ptm points @?= Just MenuPage{page = 1, pages = 2}
+                first swiped @?= Just [Just 2]
+                pointMenuPage swiped points @?= Just MenuPage{page = 1, pages = 2}
+                first second @?= Just [Just 7]
+                pointMenuPage second points @?= Just MenuPage{page = 2, pages = 2}
+                go second PagePointsForward @?= second
+                go second ScrollPointsForward @?= second
+                first (go swiped PagePointsBack) @?= Just [Just 1]
+                go ptm PagePointsBack @?= ptm
+                go ptm ScrollPointsBack @?= ptm
+                pointMenuPage ptm 0 @?= Just MenuPage{page = 1, pages = 1}
+                fst (press ptm ScrollPointsForward) @?= ptm
+        , testCase "a tap on the map does nothing" $
+            mapTap ptm @?= Nothing
+        , testCase
+            ( "a tap on a row returns to the POINT sub-page reviewing its point, the map no longer following the "
+                <> "position"
+            )
+            $ do
+                let following =
+                        menuOver
+                            initialMapPage{centering = Following, subPage = PointAdd Nothing TypeField}
+                            6
+                            (Just 7)
+                acquirePoint following 7 @?= on (PointSubPage (Just 7) NoPointPrompt)
+                acquirePoint (MapMode point) 7 @?= MapMode point
+        , testProperty
+            "holds its six rows and the peek at each end, the waypoints in index order from its scroll on"
+            $ forAllShrink
+                ((,,) <$> (nub <$> listOf (chooseInt (1, 20))) <*> chooseInt (0, 20) <*> chooseInt (0, 3))
+                (\drawn -> [(nub is, s, p) | (is, s, p) <- shrink drawn, all (> 0) is, s >= 0, p >= 0])
+            $ \(indexes, swipes, peek) ->
+                let waypoints = [plain i Place{lon = 24, lat = 68} | i <- indexes]
+                    swipe mode = fst (step mode ScrollPointsForward [] Nothing (length indexes))
+                    scrolled = iterate swipe ptm !! swipes
+                    rows = fromMaybe [] (pointMenu utc scrolled waypoints Nothing date peek)
+                    from = maybe 0 (.at) (listScroll scrolled [] (length indexes))
+                    listed = take (6 + peek + min peek from) (drop (from - peek) (sort indexes))
+                in length rows === 6 + 2 * peek .&&. [row.index | Just row <- rows] === listed
+        ]
+  where
+    point = initialMapPage{orientation = FreeOrientation, subPage = pointPage}
+    menuOver page scroll expanded = PointMenuMode PointMenu{map = page, scroll, expanded}
+    ptm = menuOver point 0 Nothing
+    numbered :: Int -> [Waypoint]
+    numbered count = [plain i Place{lon = 24, lat = 68 + fromIntegral i / 100} | i <- [1 .. count]]

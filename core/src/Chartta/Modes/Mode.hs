@@ -66,10 +66,25 @@ module Chartta.Modes.Mode
     , ListScroll (..)
     , listScroll
     , routeMenuColumns
+    , MenuPage (..)
+    , routeMenuPage
+    , RouteStanding (..)
+    , RouteColumn (..)
+    , routeMenu
+    , routeStats
+    , routePreview
+    , pressRouteMenu
+    , confirmRouteDelete
+    , reverseRoute
     , pointMenuRows
+    , pointMenuPage
+    , PointRow (..)
+    , pointMenu
+    , togglePointInfo
+    , acquirePoint
     ) where
 
-import Chartta.Geo (Place, distanceKm, latLonText)
+import Chartta.Geo (Place, distanceKm, latLonText, pathKm)
 import Chartta.Numeric (fixed, padLeft, roundHalfAway)
 import Chartta.Points.Review (reviewLines, routeReviewLines)
 import Chartta.Points.Waypoint
@@ -85,16 +100,27 @@ import Chartta.Points.Waypoint
     , nextIndex
     , nextIndexText
     , retypeWaypoint
+    , typeCode
     , typeText
     , waypointNumbered
     )
 import Chartta.Routes.Navigation (Navigation (..), afterInsert, afterRemoval, destination, routeVia)
-import Chartta.Routes.Route (Routes, currentRoute, insertIntoRoute, leaveRoute, leaving, routeNames)
+import Chartta.Routes.Route
+    ( Routes (..)
+    , currentRoute
+    , insertIntoRoute
+    , leaveRoute
+    , leaving
+    , routeNames
+    , withCurrent
+    , withRoute
+    , withSequence
+    )
 import Chartta.Tracking (Freshness (..))
 import Control.Applicative ((<|>))
-import Data.List ((!?))
+import Data.List (sortOn, (!?))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Maybe (fromMaybe, isJust, listToMaybe, maybeToList)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe, maybeToList)
 import Data.Ord (clamp)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1451,6 +1477,140 @@ routeMenuColumns = 4
 lastRouteScroll :: Int
 lastRouteScroll = length routeNames - routeMenuColumns
 
+-- | A menu's page, counted from 1, that starts at or before the first entry it shows, among its pages.
+data MenuPage = MenuPage
+    { page :: Int
+    , pages :: Int
+    -- ^ How many pages the menu has.
+    }
+    deriving stock (Eq, Show)
+
+-- | The route menu's page; 'Nothing' off the route menu.
+routeMenuPage :: Mode -> Maybe MenuPage
+routeMenuPage = \case
+    RouteMenuMode menu ->
+        Just
+            MenuPage
+                { page = menu.scroll `quot` routeMenuColumns + 1
+                , pages = (length routeNames + routeMenuColumns - 1) `quot` routeMenuColumns
+                }
+    MapMode _ -> Nothing
+    PointMenuMode _ -> Nothing
+
+-- | Whether a route is the one navigation follows.
+data RouteStanding = OtherRoute | CurrentRoute
+    deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | A route as the route menu lists it.
+data RouteColumn = RouteColumn
+    { index :: Int
+    -- ^ Its place in 'routeNames'.
+    , name :: Text
+    , display :: KeyDisplay
+    , current :: RouteStanding
+    , stats :: [Text]
+    -- ^ The lines of the route's box under its name; see 'routeStats'.
+    }
+    deriving stock (Eq, Show)
+
+-- | The route menu's columns, left to right, from its scroll on, the route chosen in DELETE boxed, or else the
+-- current one; 'Nothing' past the routes. 'Nothing' off the route menu.
+routeMenu
+    :: Mode
+    -> Routes
+    -> [Waypoint]
+    -- ^ The waypoints the routes' points are among.
+    -> Int
+    -- ^ How many more columns to give at each end, for a swipe to bring in.
+    -> Maybe [Maybe RouteColumn]
+routeMenu mode routes waypoints peek = case mode of
+    RouteMenuMode menu ->
+        Just [column menu i | i <- [menu.scroll - peek .. menu.scroll + routeMenuColumns + peek - 1]]
+    MapMode _ -> Nothing
+    PointMenuMode _ -> Nothing
+  where
+    column menu i = do
+        name <- if i < 0 then Nothing else routeNames !? i
+        Just
+            RouteColumn
+                { index = i
+                , name
+                , display = boxedIf (i == fromMaybe routes.current menu.deleting)
+                , current = if i == routes.current then CurrentRoute else OtherRoute
+                , stats =
+                    routeStats
+                        [ waypoint.position
+                        | index <- fromMaybe [] (routes.sequences !? i)
+                        , Just waypoint <- [waypointNumbered waypoints index]
+                        ]
+                }
+
+-- | A route box's lines for the route through some places: @PTS@ over how many, a blank line, and @KM@ over its
+-- length to a tenth, or @M@ over whole meters under 200 m, as in the waypoint status window; the numbers held at
+-- 999 and 999.9. None for a route with no points.
+routeStats :: [Place] -> [Text]
+routeStats points
+    | null points = []
+    | otherwise = ["PTS", Text.pack (show (min (length points) 999)), ""] <> distance
+  where
+    km = pathKm points
+    distance
+        | km < 0.2 = ["M", Text.pack (show (roundHalfAway (km * 1000)))]
+        | otherwise = ["KM", fixed 1 (min km 999.9)]
+
+-- | The current route's waypoints, for the route menu's preview map; 'Nothing' off the route menu.
+routePreview :: Mode -> Routes -> [Waypoint] -> Maybe [Waypoint]
+routePreview mode routes waypoints = case mode of
+    RouteMenuMode _ -> Just (mapMaybe (waypointNumbered waypoints) (currentRoute routes))
+    MapMode _ -> Nothing
+    PointMenuMode _ -> Nothing
+
+-- | A press on a route in the route menu: in NEW, the routes with it current, even if it was, navigation starting
+-- at its first point, a direct route ending; in DELETE, the mode with it chosen for YES or NO.
+pressRouteMenu
+    :: Mode
+    -> Routes
+    -> Navigation
+    -> Int
+    -- ^ The route's place in 'routeNames'.
+    -> (Mode, Routes, Navigation)
+pressRouteMenu mode routes navigation index = case mode of
+    RouteMenuMode RouteMenu{select = NewRoute} ->
+        (mode, withCurrent routes index, Navigation{leg = 0, direct = Nothing, origin = navigation.origin})
+    RouteMenuMode menu ->
+        ( RouteMenuMode RouteMenu{map = menu.map, select = menu.select, scroll = menu.scroll, deleting = Just index}
+        , routes
+        , navigation
+        )
+    MapMode _ -> (mode, routes, navigation)
+    PointMenuMode _ -> (mode, routes, navigation)
+
+-- | YES in the route menu's DELETE: the routes with the chosen route emptied, navigation following, and the mode
+-- back in NEW; nothing changes while none is chosen.
+confirmRouteDelete :: Mode -> Routes -> Navigation -> (Mode, Routes, Navigation)
+confirmRouteDelete mode routes navigation = case mode of
+    RouteMenuMode menu@RouteMenu{deleting = Just index} ->
+        ( RouteMenuMode (renewed menu)
+        , withSequence routes index []
+        , if index == routes.current
+            then afterRemoval navigation [0 .. length (currentRoute routes) - 1]
+            else navigation
+        )
+    _ -> (mode, routes, navigation)
+
+-- | REVERSE ROUTE: the routes with the current one turned around, navigation heading to the same point along it.
+reverseRoute :: Routes -> Navigation -> (Routes, Navigation)
+reverseRoute routes navigation =
+    ( withRoute routes (reverse route)
+    , Navigation
+        { leg = clamp (0, length route) (length route - 1 - navigation.leg)
+        , direct = navigation.direct
+        , origin = navigation.origin
+        }
+    )
+  where
+    route = currentRoute routes
+
 -- | How many waypoints the point menu shows at a time, one on each side key's line.
 pointMenuRows :: Int
 pointMenuRows = 6
@@ -1458,3 +1618,98 @@ pointMenuRows = 6
 -- | The scroll of the point menu's last page start, for a count of waypoints.
 lastPointPage :: Int -> Int
 lastPointPage points = max 0 ((points - 1) `quot` pointMenuRows * pointMenuRows)
+
+-- | The point menu's page, for a count of waypoints; 'Nothing' off the point menu.
+pointMenuPage
+    :: Mode
+    -> Int
+    -- ^ How many waypoints there are.
+    -> Maybe MenuPage
+pointMenuPage mode points = case mode of
+    PointMenuMode menu ->
+        Just
+            MenuPage
+                { page = menu.scroll `quot` pointMenuRows + 1
+                , pages = lastPointPage points `quot` pointMenuRows + 1
+                }
+    MapMode _ -> Nothing
+    RouteMenuMode _ -> Nothing
+
+-- | A waypoint as the point menu lists it.
+data PointRow = PointRow
+    { index :: Int
+    -- ^ The waypoint's index.
+    , lines :: [Text]
+    -- ^ The row's lines.
+    , display :: KeyDisplay
+    -- ^ How the row's expand key is drawn: boxed while the row is expanded.
+    }
+    deriving stock (Eq, Show)
+
+-- | The point menu's rows, top down, from its scroll on, the waypoints in index order: each one line, or the
+-- review's lines, with its bearing and distance from the phone, while expanded; 'Nothing' past the last waypoint,
+-- and off the point menu.
+pointMenu
+    :: TimeZone
+    -- ^ The zone whose clock an expanded row's ETA is read on.
+    -> Mode
+    -> [Waypoint]
+    -> Maybe Place
+    -- ^ Where the phone is, if known.
+    -> UTCTime
+    -- ^ Now.
+    -> Int
+    -- ^ How many more rows to give at each end, for a swipe to bring in.
+    -> Maybe [Maybe PointRow]
+pointMenu zone mode waypoints here date peek = case mode of
+    PointMenuMode menu ->
+        Just [row menu <$> listedAt i | i <- [menu.scroll - peek .. menu.scroll + pointMenuRows + peek - 1]]
+    MapMode _ -> Nothing
+    RouteMenuMode _ -> Nothing
+  where
+    listed = sortOn (.index) waypoints
+    listedAt i = if i < 0 then Nothing else listed !? i
+    row menu waypoint
+        | Just waypoint.index == menu.expanded =
+            PointRow{index = waypoint.index, lines = reviewLines zone waypoint here date, display = Boxed}
+        | otherwise = PointRow{index = waypoint.index, lines = [pointRowText waypoint], display = Plain}
+
+-- | A waypoint's collapsed row in the point menu: index, type code, label and coordinates, in fixed columns.
+pointRowText :: Waypoint -> Text
+pointRowText waypoint =
+    Text.unwords
+        [ Text.justifyLeft 3 ' ' (indexText waypoint)
+        , typeCode waypoint.pointType
+        , Text.justifyLeft labelLimit ' ' (fromMaybe "" waypoint.label)
+        , latLonText waypoint.position
+        ]
+
+-- | A mode after a press on the expand key at a waypoint's row: that row expanded, or none if it was.
+togglePointInfo
+    :: Mode
+    -> Int
+    -- ^ The waypoint's index.
+    -> Mode
+togglePointInfo mode index = case mode of
+    PointMenuMode menu ->
+        PointMenuMode
+            PointMenu
+                { map = menu.map
+                , scroll = menu.scroll
+                , expanded = if Just index == menu.expanded then Nothing else Just index
+                }
+    MapMode _ -> mode
+    RouteMenuMode _ -> mode
+
+-- | A mode after a tap on a waypoint's row in the point menu, the TSD's acquisition: back on the POINT sub-page
+-- reviewing it, the map free to be centered on it.
+acquirePoint
+    :: Mode
+    -> Int
+    -- ^ The waypoint's index.
+    -> Mode
+acquirePoint mode index = case mode of
+    PointMenuMode menu ->
+        MapMode (menu.map){subPage = PointSubPage (Just index) NoPointPrompt, centering = FreeCentering}
+    MapMode _ -> mode
+    RouteMenuMode _ -> mode
