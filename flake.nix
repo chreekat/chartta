@@ -7,16 +7,57 @@
     { self, nixpkgs }:
     let
       system = "x86_64-linux";
-      pkgs = import nixpkgs { inherit system; };
+      pkgs = import nixpkgs {
+        inherit system;
+        # The Android SDK and NDK and their license are unfree; a flake does
+        # not inherit the user's nixpkgs config.
+        config.allowUnfree = true;
+        config.android_sdk.accept_license = true;
+      };
       haskellPackages = pkgs.haskellPackages;
       core = haskellPackages.callCabal2nix "chartta-core" ./core { };
+
+      android = import ./android/core.nix { inherit pkgs; };
+
+      # Must match compileSdk and buildToolsVersion in android/app/build.gradle.kts;
+      # AGP cannot install missing pieces into the Nix store.
+      platformVersion = "36";
+      buildToolsVersion = "36.0.0";
+      androidSdk =
+        (pkgs.androidenv.composeAndroidPackages {
+          platformVersions = [ platformVersion ];
+          buildToolsVersions = [ buildToolsVersion ];
+          platformToolsVersion = "latest";
+          cmdLineToolsVersion = "latest";
+          includeSystemImages = false;
+          includeEmulator = false;
+          includeNDK = false;
+        }).androidsdk;
+      sdkRoot = "${androidSdk}/libexec/android-sdk";
     in
     {
-      packages.${system}.core = core;
+      packages.${system} = {
+        inherit core;
+        # libchartta-core.so for the phone; android/link-core.sh puts it
+        # where Gradle looks.
+        core-android = android.coreLibrary;
+      };
 
       devShells.${system}.default = haskellPackages.shellFor {
         packages = _: [ core ];
-        nativeBuildInputs = [ pkgs.cabal-install ];
+        nativeBuildInputs = [
+          pkgs.cabal-install
+          androidSdk
+          pkgs.jdk17
+          pkgs.gradle_9
+        ];
+
+        ANDROID_HOME = sdkRoot;
+        ANDROID_SDK_ROOT = sdkRoot;
+        JAVA_HOME = pkgs.jdk17.home;
+        # The aapt2 Gradle downloads from Maven is dynamically linked and cannot
+        # run on NixOS; point it at the Nix-patched one from build-tools.
+        GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2";
       };
     };
 }

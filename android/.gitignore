@@ -1,0 +1,5 @@
+.gradle/
+build/
+local.properties
+# The core, built by Nix; see link-core.sh
+app/src/main/jniLibs/
