@@ -46,11 +46,19 @@ text entry are emulated, and one plugin runs on a patch of ours.
 
 `pkgsCross.aarch64-android-prebuilt.haskellPackages` from the nixpkgs
 `app/flake.lock` already pins: GHC 9.10.3 cross-compiling to
-`aarch64-unknown-linux-android` with the NDK's clang and bionic
-**(verified: it evaluates; no binary cache has it, so the first build
-compiles GHC)**. The core is linked into one shared library,
-`libchartta-core.so`, with GHC's runtime inside it, and the shell loads
-it over JNI.
+`aarch64-unknown-linux-android` with the NDK's clang and bionic. No
+binary cache has it; the first build compiles GHC, about an hour on four
+cores, and then aeson, direct-sqlite and the rest **(verified: all
+build)**. `android/core.nix` has GHC link the core, everything it
+depends on and its runtime into one shared library,
+`libchartta-core.so`, with the JNI entry point in `core/cbits/jni.c`;
+Cabal builds no foreign library for Android **(verified)**. GMP rides
+beside it as `libgmp.so`. The shell loads it over JNI **(inferred: the
+library has the symbols and no text relocations; it has not run on a
+phone)**.
+
+The cabal file's `cabal-version` is 3.12, the newest that GHC 9.10's
+own Cabal reads.
 
 No Template Haskell in the core or what it depends on: a cross GHC has
 no way to run splices without an emulator.
@@ -78,9 +86,10 @@ anything with a life:
   format (boxed, inverse, arrow, disabled); each window's lines; the
   marks on the map; the map's style.
 
-Across the C ABI both directions are JSON, one call per event:
-
-    chartta_start(path) ; chartta_dispatch(event) -> screen and effects
+Across the C ABI both directions are JSON, through one function,
+`chartta_dispatch`: a message to start the app over a store and an
+archive, then one message per event, each answered with the screen and
+the effects.
 
 The core keeps the `Model` in an `MVar`; the shell keeps nothing but
 the last `Screen`. JSON because both sides have it for free and the
@@ -134,9 +143,10 @@ what it does is checked on the phone.
 - **Saved state.** The core reads and writes the same SQLite file in
   the same form as the Flutter app (ARCHITECTURE.md, decision 8), so
   either app opens the other's store.
-- **Build time and size.** The cross GHC is a one-time build of a few
-  hours on the laptop. The APK loses Flutter's engine and gains GHC's
-  runtime; sizes to be measured at milestone 1.
+- **Build time and size.** The cross GHC is a one-time build of about
+  an hour. `libchartta-core.so` is 53 MB stripped and the debug APK
+  108 MB **(verified)**: nothing is linked by section yet, so the whole
+  of every dependency is in it. Cutting that down is its own step.
 - **License.** GHC's runtime and the Hackage dependencies are BSD-style;
   MapLibre Native is BSD-2. All fit the AGPL.
 - **Version bounds.** The cabal file carries none yet; nixpkgs' package

@@ -48,6 +48,24 @@ join them with `cat` on the phone.
 
 Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 
+## The Haskell prototype
+
+[PLAN.md](PLAN.md) plans the same app with every decision in Haskell
+(`core/`) behind a shell of Kotlin (`android/`). The root flake brings
+both toolchains: `nix develop path:.`, the first time building a GHC
+that cross-compiles to Android, about an hour.
+
+```sh
+cd core && cabal test          # the core, on the laptop
+cd android && ./link-core.sh   # the core, built for the phone
+gradle assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb push ../pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta.core/files/maastokartta.pmtiles
+```
+
+It installs beside the Flutter app, as `chartta core`. The core passes
+the Flutter app's tests, ported; the APK builds; nothing of it has run
+on a phone yet.
+
 ## Phone setup
 
 Pairing and wireless debugging need the phone and the laptop on the same
