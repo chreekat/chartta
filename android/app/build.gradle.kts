@@ -6,14 +6,14 @@ plugins {
 android {
     namespace = "net.chreekat.chartta.core"
     // Must match platformVersion and buildToolsVersion in ../../flake.nix.
-    compileSdk = 36
-    buildToolsVersion = "36.0.0"
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         // Beside the Flutter app on the phone, not in its place.
         applicationId = "net.chreekat.chartta.core"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0"
         ndk { abiFilters += "arm64-v8a" }

@@ -21,8 +21,8 @@
 
       # Must match compileSdk and buildToolsVersion in android/app/build.gradle.kts;
       # AGP cannot install missing pieces into the Nix store.
-      platformVersion = "36";
-      buildToolsVersion = "36.0.0";
+      platformVersion = "37.2";
+      buildToolsVersion = "37.0.0";
       androidSdk =
         (pkgs.androidenv.composeAndroidPackages {
           platformVersions = [ platformVersion ];
