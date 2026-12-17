@@ -3,13 +3,22 @@ module Chartta.Modes.ModeTest (tests) where
 import Chartta.Geo (Place (..), distanceKm)
 import Chartta.Modes.Mode
 import Chartta.Points.Review (reviewLines, routeReviewLines)
-import Chartta.Points.Waypoint (PointType (..), Waypoint (..), indexLimit, indexText, labelLimit, mapText)
+import Chartta.Points.Waypoint
+    ( PointType (..)
+    , Waypoint (..)
+    , addWaypoint
+    , indexLimit
+    , indexText
+    , labelLimit
+    , mapText
+    )
 import Chartta.Routes.Navigation (Navigation (..), initialNavigation)
 import Chartta.Routes.Route (Routes (..), currentRoute, initialRoutes, withRoute, withSequence)
 import Chartta.Tracking (Freshness (..))
 import Control.Monad (join)
 import Data.Foldable (for_)
 import Data.List ((!?))
+import Data.Maybe (listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -93,6 +102,7 @@ tests =
                 mapTap (on pointPage) @?= Just ReviewWaypoint
                 mapTap mainPage @?= Nothing
         , deleteTests
+        , routeTests
         , reviewTests
         , editTests
         , dropTests
@@ -643,3 +653,264 @@ dropTests =
   where
     here = Place{lon = 24.1, lat = 68.0}
     one = [plain 1 here]
+
+routeTests :: TestTree
+routeTests =
+    testGroup
+        "the ROUTE sub-page"
+        [ testCase
+            ( "with a peek, the route window holds that many more entries past each end, none beyond the route; its "
+                <> "scroll stops with END at the top"
+            )
+            $ do
+                labels <$> routeWindow rte [1, 2, 3, 4, 5] initialNavigation "A" 1
+                    @?= Just [Just "W05", Just "W04", Just "W03", Just "W02", Just "W01", Nothing]
+                listScroll rte [1, 2, 3, 4, 5] 0 @?= Just ListScroll{at = 0, last = 2}
+        , testCase
+            ( "POINT at B2 and ROUTE at B3 in the bottom row, ROUTE boxed while open, and pressing it switches "
+                <> "between them"
+            )
+            $ do
+                map (fmap (.label)) (keys mainPage).bottom @?= [Nothing, Just "POINT", Just "ROUTE", Nothing]
+                slot (keys rte).bottom 2 @?= Just (spec "ROUTE" OpensSubPage Boxed ToggleRoute)
+                (.display) <$> slot (keys rte).bottom 1 @?= Just Plain
+                press mainPage ToggleRoute @?= (rte, Nothing)
+                press rte ToggleRoute @?= (mainPage, Nothing)
+                press (on pointPage) ToggleRoute @?= (rte, Nothing)
+                press add TogglePoint @?= (on pointPage, Nothing)
+        , testCase "ADD at L2, DRAW at L3, DEL at L4 and DIR at L5, each boxed in its format" $ do
+            take 4 (drop 1 (keys rte).left)
+                @?= [ Just (spec "ADD" OpensNothing Plain ToggleAdd)
+                    , Just (spec "DRAW" OpensNothing Plain ToggleRouteDraw)
+                    , Just (spec "DEL" OpensNothing Plain ToggleRouteDelete)
+                    , Just (spec "DIR" OpensNothing Plain ToggleRouteDirect)
+                    ]
+            (.display) <$> slot (keys add).left 1 @?= Just Boxed
+            (.display) <$> slot (keys del).left 3 @?= Just Boxed
+            (.display) <$> slot (keys draw).left 2 @?= Just Boxed
+            (.display) <$> slot (keys dir).left 4 @?= Just Boxed
+        , testCase "DRAW enters its format and leaves it, one format at a time, ending the review" $ do
+            fst (press rte ToggleRouteDraw) @?= draw
+            fst (press draw ToggleRouteDraw) @?= rte
+            fst (press add ToggleRouteDraw) @?= draw
+            fst (press draw ToggleAdd) @?= add
+            fst (press (review rte (Just 2)) ToggleRouteDraw) @?= draw
+        , testCase "in DRAW format, the status window shows the next index" $
+            statusOf draw waypoints @?= Just (StatusLine "W07")
+        , testCase
+            "in DRAW format, a tap clear of every waypoint drops one there at the route's end, staying in DRAW format"
+            $ do
+                let here = Place{lon = 24.5, lat = 68.5}
+                mapTap draw @?= Just DrawPoint
+                drawPoint draw waypoints [1, 2] here Nothing @?= (draw, addWaypoint waypoints here, [1, 2, 7])
+        , testCase "in DRAW format, a tap on a waypoint puts it at the route's end, adding no waypoint" $
+            drawPoint draw waypoints [1, 2] Place{lon = 24, lat = 68} (Just 1) @?= (draw, waypoints, [1, 2, 1])
+        , testCase "in DRAW format, a tap on the route's last point does nothing" $
+            drawPoint draw waypoints [1, 2] Place{lon = 24, lat = 68} (Just 2) @?= (draw, waypoints, [1, 2])
+        , testCase "in DRAW format, the route window keeps the route's end in view" $ do
+            let (mode, _, route) = drawPoint draw waypoints [1, 2, 3, 4] Place{lon = 24, lat = 68} (Just 5)
+            take 2 . labels <$> window mode route @?= Just [Just "END", Just "W05"]
+        , testCase "ADD and DEL each enter their format and leave it, one at a time" $ do
+            fst (press rte ToggleAdd) @?= add
+            fst (press add ToggleAdd) @?= rte
+            fst (press rte ToggleRouteDelete) @?= del
+            fst (press del ToggleRouteDelete) @?= rte
+            fst (press add ToggleRouteDelete) @?= del
+            fst (press del ToggleAdd) @?= add
+        , testCase "the right column has only the scroll arrows, at R1 and R6" $
+            map (fmap (.label)) (keys rte).right
+                @?= [Just pagingUp, Nothing, Nothing, Nothing, Nothing, Just pagingDown]
+        , testCase
+            "the route window lists the route from R5 up, the first point at the bottom, the reviewed point boxed"
+            $ do
+                routeWindow (on (RouteSubPage initialRoutePage{reviewing = Just 2})) [1, 2] initialNavigation "B" 0
+                    @?= Just
+                        RouteWindow
+                            { title = "B"
+                            , rows =
+                                [ Nothing
+                                , Just (endRow Disabled 2)
+                                , Just RouteRow{label = "W02", display = Boxed, underline = NotUnderlined, position = 1}
+                                , Just RouteRow{label = "W01", display = Plain, underline = Underlined, position = 0}
+                                ]
+                            }
+                routeWindow mainPage [1] initialNavigation "A" 0 @?= Nothing
+        , testCase "the point navigation heads to is underlined" $ do
+            let underlines navigation =
+                    maybe [] (map (fmap (.underline)) . (.rows)) (routeWindow rte [1, 2, 3] navigation "A" 0)
+            underlines initialNavigation{leg = 1}
+                @?= [Just NotUnderlined, Just NotUnderlined, Just Underlined, Just NotUnderlined]
+            underlines initialNavigation{direct = Just 3}
+                @?= [Just NotUnderlined, Just Underlined, Just NotUnderlined, Just NotUnderlined]
+            underlines initialNavigation{direct = Just 4}
+                @?= [Just NotUnderlined, Just NotUnderlined, Just NotUnderlined, Just NotUnderlined]
+        , testCase "END follows the last point, disabled but in ADD format with a point chosen" $ do
+            let bottom mode = (window mode [] >>= listToMaybe . reverse . (.rows)) >>= id
+            (.display) <$> bottom rte @?= Just Disabled
+            (.display) <$> bottom add @?= Just Disabled
+            bottom (review add (Just 1))
+                @?= Just RouteRow{label = "END", display = Plain, underline = NotUnderlined, position = 0}
+            ((labels <$> window add [1]) >>= (!? 2)) @?= Just (Just "END")
+        , testCase "entering ADD format with the last point in view scrolls to END" $ do
+            let route = [1, 2, 3, 4]
+                top mode over = take 1 . labels <$> window mode over
+            top (fst (step rte ToggleAdd route Nothing 0)) route @?= Just [Just "END"]
+            top (fst (step rte ToggleAdd (route <> [5]) Nothing 0)) route @?= Just [Just "W04"]
+        , testCase "swipes scroll the window through the route, no further" $ do
+            let route = [1, 2, 3, 4, 5]
+                swipe mode action = fst (step mode action route Nothing 0)
+                forward = swipe rte ScrollRouteForward
+                withEnd = swipe forward ScrollRouteForward
+            labels <$> window forward route @?= Just [Just "W05", Just "W04", Just "W03", Just "W02"]
+            swipe forward ScrollRouteBack @?= rte
+            swipe rte ScrollRouteBack @?= rte
+            swipe withEnd ScrollRouteForward @?= withEnd
+            take 1 . labels <$> window withEnd route @?= Just [Just "END"]
+        , testCase
+            ( "the arrows at R1 and R6 go to the next or previous page of four from wherever a swipe left the "
+                <> "window, no further than the ends"
+            )
+            $ do
+                let route = [1 .. 9]
+                    shown mode = labels <$> window mode route
+                    go mode action = fst (step mode action route Nothing 0)
+                    right = [k.action | Just k <- (keys rte).right]
+                (forward, back) <- case right of
+                    [up, down] -> pure (up, down)
+                    _ -> fail "the right column has other keys than the two arrows"
+                let second = go rte forward
+                    swiped = go rte ScrollRouteForward
+                    final = go second forward
+                    page = Just [Just "W08", Just "W07", Just "W06", Just "W05"]
+                shown second @?= page
+                shown (go swiped forward) @?= page
+                shown final @?= Just [Just "END", Just "W09", Just "W08", Just "W07"]
+                go final forward @?= final
+                shown (go final back) @?= page
+                shown (go swiped back) @?= shown rte
+                go rte back @?= rte
+        , testCase
+            ( "outside a format, a tap reviews a route point, or a direct route's point, shown in the status window; "
+                <> "a tap on any other waypoint does nothing, and one clear of every waypoint ends the review"
+            )
+            $ do
+                let route = [1, 2]
+                    reviewing = pickOnRoute rte route initialNavigation (Just 2)
+                mapTap rte @?= Just PickOnRoute
+                reviewed reviewing @?= Just 2
+                status utc reviewing waypoints Nothing date route initialNavigation
+                    @?= Just
+                        ( PointReview . Text.intercalate "\n" $
+                            routeReviewLines utc (plain 2 Place{lon = 24, lat = 68}) Nothing date []
+                        )
+                reviewed (pickOnRoute rte route initialNavigation{direct = Just 5} (Just 5)) @?= Just 5
+                pickOnRoute reviewing route initialNavigation (Just 5) @?= reviewing
+                pickOnRoute reviewing route initialNavigation Nothing @?= rte
+        , testCase
+            ( "in ADD format, a tap chooses a waypoint off the route to add, its label highlighted and END enabled, "
+                <> "with no review; a tap on a route point does nothing"
+            )
+            $ do
+                let route = [1, 2]
+                    choosing = pickOnRoute add route initialNavigation (Just 3)
+                mapTap add @?= Just PickOnRoute
+                highlighted choosing @?= Set.singleton 3
+                (window choosing route >>= (!? 1) . (.rows)) @?= Just (Just (endRow Plain 2))
+                status utc choosing waypoints Nothing date route initialNavigation @?= Nothing
+                pickOnRoute choosing route initialNavigation (Just 1) @?= choosing
+                pickOnRoute add route initialNavigation (Just 2) @?= add
+        , testCase
+            "in ADD format, POINT> at L1, the chosen point under it, opens a prompt for a point, boxed while it is open"
+            $ do
+                slot (keys add).left 0 @?= Just (spec "POINT>" OpensNothing Plain TogglePointPrompt)
+                let chosen = on (RouteSubPage initialRoutePage{format = AddFormat, reviewing = Just 3})
+                (.label) <$> slot (keys chosen).left 0 @?= Just "POINT>\nW03"
+                fst (press add TogglePointPrompt) @?= asking
+                (.display) <$> slot (keys asking).left 0 @?= Just Boxed
+                fst (press asking TogglePointPrompt) @?= add
+                statusOf asking waypoints @?= Just (TextPrompt "POINT:" indexLimit "")
+        , testCase
+            ( "in ADD format, entering the index of a waypoint off the route chooses it; one on the route, or naming "
+                <> "none, just closes the prompt"
+            )
+            $ do
+                let route = [1, 2]
+                for_ ["W03", "w3", "3"] $ \text ->
+                    enterText asking waypoints text route
+                        @?= (on (RouteSubPage initialRoutePage{format = AddFormat, reviewing = Just 3}), waypoints)
+                for_ ["W02", "W09", "lunch"] $ \text ->
+                    enterText asking waypoints text route @?= (add, waypoints)
+        , testCase "entering or leaving ADD format ends the review or the choice" $ do
+            fst (press (review rte (Just 1)) ToggleAdd) @?= add
+            fst (press (review add (Just 3)) ToggleAdd) @?= rte
+            fst (press (review add (Just 3)) ToggleRouteDelete) @?= del
+            fst (press (review rte (Just 1)) ToggleRouteDelete) @?= review del (Just 1)
+        , testCase
+            ( "in ADD format, a route slot takes the chosen waypoint, the point there moving one later, staying in "
+                <> "ADD format"
+            )
+            $ do
+                let reviewing = pickOnRoute add [1, 2] initialNavigation (Just 3)
+                edit (pressRouteSlot reviewing [1, 2] initialNavigation 2) @?= (add, [1, 2, 3])
+                edit (pressRouteSlot reviewing [1, 2] initialNavigation 0) @?= (add, [3, 1, 2])
+                edit (pressRouteSlot add [1, 2] initialNavigation 2) @?= (add, [1, 2])
+        , testCase "outside a format, a route slot reviews its point" $
+            fst (edit (pressRouteSlot rte [1, 2] initialNavigation 1)) @?= review rte (Just 2)
+        , testCase
+            ( "in DEL format, a route slot or a tap on a route point takes the point out of the route, staying in "
+                <> "DEL format; END does nothing"
+            )
+            $ do
+                edit (pressRouteSlot del [1, 2, 1] initialNavigation 2) @?= (del, [1, 2])
+                edit (pressRouteSlot del [1, 2] initialNavigation 2) @?= (del, [1, 2])
+                mapTap del @?= Just LeaveRoute
+                edit (leaveRouteAt del [1, 2, 1] initialNavigation 1) @?= (del, [2])
+        , testCase "DIR enters DIR format and leaves it, as does leaving the sub-page" $ do
+            fst (press rte ToggleRouteDirect) @?= dir
+            fst (press dir ToggleRouteDirect) @?= rte
+            fst (press (fst (press dir ToggleRoute)) ToggleRoute) @?= rte
+        , testCase
+            ( "in DIR format, a tap on any waypoint, or a route slot, sets a direct route to its point and leaves "
+                <> "DIR format"
+            )
+            $ do
+                let navigation = initialNavigation{leg = 1}
+                mapTap dir @?= Just DirectTo
+                directTo dir navigation 4 @?= (rte, initialNavigation{leg = 1, direct = Just 4})
+                pressRouteSlot dir [1, 2] navigation 0 @?= (rte, [1, 2], initialNavigation{leg = 1, direct = Just 1})
+        , testCase "route edits keep navigation heading to the same point" $ do
+            let navigation = initialNavigation{leg = 1}
+                heading (_, _, next) = next
+            heading (pressRouteSlot (review add (Just 3)) [1, 2] navigation 0) @?= initialNavigation{leg = 2}
+            heading (pressRouteSlot del [1, 2, 3] initialNavigation{leg = 2} 0) @?= navigation
+            heading (leaveRouteAt del [1, 2, 1, 3] initialNavigation{leg = 3} 1) @?= navigation
+        , testCase "in DEL format, a tap on a point off the route stays in DEL format" $
+            edit (leaveRouteAt del [1, 2] initialNavigation 3) @?= (del, [1, 2])
+        , testProperty
+            ( "the route window holds its four slots and the peek at each end, its rows' positions running down "
+                <> "from the top, none beyond END"
+            )
+            $ forAllShrink
+                ((,,) <$> listOf (chooseInt (1, 9)) <*> chooseInt (0, 12) <*> chooseInt (0, 3))
+                (\drawn -> [(r, s, p) | (r, s, p) <- shrink drawn, all (> 0) r, s >= 0, p >= 0])
+            $ \(route, swipes, peek) ->
+                let swipe mode = fst (step mode ScrollRouteForward route Nothing 0)
+                    rows = maybe [] (.rows) (routeWindow (iterate swipe rte !! swipes) route initialNavigation "A" peek)
+                    positions = [row.position | Just row <- rows]
+                in length rows === 4 + 2 * peek
+                    .&&. zipWith (-) positions (drop 1 positions) === replicate (length positions - 1) 1
+                    .&&. filter (\position -> position < 0 || position > length route) positions === []
+        ]
+  where
+    rte = on (RouteSubPage initialRoutePage)
+    add = on (RouteSubPage initialRoutePage{format = AddFormat})
+    del = on (RouteSubPage initialRoutePage{format = DeleteFormat})
+    dir = on (RouteSubPage initialRoutePage{format = DirectFormat})
+    draw = on (RouteSubPage initialRoutePage{format = DrawFormat})
+    asking = on (RouteSubPage initialRoutePage{format = AddFormat, prompt = PromptingPoint})
+    waypoints = [plain i Place{lon = 24, lat = 68} | i <- [1 .. 6]]
+    window mode route = routeWindow mode route initialNavigation "A" 0
+    labels :: RouteWindow -> [Maybe Text]
+    labels = map (fmap (.label)) . (.rows)
+    edit (mode, route, _) = (mode, route)
+    endRow display position = RouteRow{label = "END", display, underline = NotUnderlined, position}

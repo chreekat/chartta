@@ -55,6 +55,16 @@ module Chartta.Modes.Mode
     , choose
     , enterText
     , confirmDelete
+    , Underline (..)
+    , RouteRow (..)
+    , RouteWindow (..)
+    , routeWindow
+    , pressRouteSlot
+    , directTo
+    , leaveRouteAt
+    , drawPoint
+    , ListScroll (..)
+    , listScroll
     , routeMenuColumns
     , pointMenuRows
     ) where
@@ -78,13 +88,13 @@ import Chartta.Points.Waypoint
     , typeText
     , waypointNumbered
     )
-import Chartta.Routes.Navigation (Navigation (..), afterRemoval, destination, routeVia)
-import Chartta.Routes.Route (Routes, currentRoute, leaving, routeNames)
+import Chartta.Routes.Navigation (Navigation (..), afterInsert, afterRemoval, destination, routeVia)
+import Chartta.Routes.Route (Routes, currentRoute, insertIntoRoute, leaveRoute, leaving, routeNames)
 import Chartta.Tracking (Freshness (..))
 import Control.Applicative ((<|>))
 import Data.List ((!?))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Maybe (fromMaybe, isJust, maybeToList)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, maybeToList)
 import Data.Ord (clamp)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1257,6 +1267,181 @@ withEnd adding page route
 -- | A page's scroll, kept within a route as it is now.
 scrollOf :: RoutePage -> [Int] -> Int
 scrollOf page route = clamp (0, maxScroll route) page.scroll
+
+-- | Whether a label is underlined: the route window's mark for the point navigation heads to.
+data Underline = NotUnderlined | Underlined
+    deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+-- | A route window row.
+data RouteRow = RouteRow
+    { label :: Text
+    , display :: KeyDisplay
+    , underline :: Underline
+    , position :: Int
+    -- ^ The route position the row's slot stands for.
+    }
+    deriving stock (Eq, Show)
+
+-- | The route window, over slots R2 to R5.
+data RouteWindow = RouteWindow
+    { title :: Text
+    -- ^ The route's name.
+    , rows :: [Maybe RouteRow]
+    -- ^ The rows top down, the route running from the bottom up to its END; 'Nothing' where a slot is empty.
+    }
+    deriving stock (Eq, Show)
+
+-- | The route window on the ROUTE sub-page: the reviewed point is boxed, the point navigation heads to
+-- underlined, and END disabled but in ADD format with a point to put there. 'Nothing' off the ROUTE sub-page.
+routeWindow
+    :: Mode
+    -> [Int]
+    -- ^ The route.
+    -> Navigation
+    -> Text
+    -- ^ The route's name.
+    -> Int
+    -- ^ How many more rows to give at each end, for a swipe to bring in.
+    -> Maybe RouteWindow
+routeWindow mode route navigation name peek = case mode of
+    MapMode MapPage{subPage = RouteSubPage page} ->
+        Just
+            RouteWindow
+                { title = name
+                , rows =
+                    [ row page (scrollOf page route + slot)
+                    | slot <- reverse [negate peek .. windowSlots - 1 + peek]
+                    ]
+                }
+    _ -> Nothing
+  where
+    row page position
+        | position < 0 = Nothing
+        | Just index <- route !? position =
+            Just
+                RouteRow
+                    { label = indexTextOf index
+                    , display = boxedIf (Just index == page.reviewing)
+                    , underline = if heading index position then Underlined else NotUnderlined
+                    , position
+                    }
+        | position == length route =
+            Just
+                RouteRow
+                    { label = "END"
+                    , display = case page of
+                        RoutePage{format = AddFormat, reviewing = Just _} -> Plain
+                        _ -> Disabled
+                    , underline = NotUnderlined
+                    , position
+                    }
+        | otherwise = Nothing
+    heading index position = case navigation.direct of
+        Just direct -> index == direct
+        Nothing -> position == navigation.leg
+
+-- | A press on the route window slot for a route position: in ADD format, the chosen waypoint goes there, ending
+-- the choice; in DEL format, the point there leaves the route, navigation following either edit; in DIR format,
+-- navigation takes a direct route to it, ending the format. Otherwise its point is reviewed. END does only ADD's.
+pressRouteSlot
+    :: Mode
+    -> [Int]
+    -- ^ The route.
+    -> Navigation
+    -> Int
+    -- ^ The route position.
+    -> (Mode, [Int], Navigation)
+pressRouteSlot mode route navigation position = case (mode, route !? position) of
+    (MapMode MapPage{subPage = RouteSubPage RoutePage{format = AddFormat, reviewing = Just index}}, _) ->
+        (review mode (Just index), insertIntoRoute route position index, afterInsert navigation position)
+    (MapMode MapPage{subPage = RouteSubPage RoutePage{format = AddFormat}}, _) -> (mode, route, navigation)
+    (MapMode MapPage{subPage = RouteSubPage RoutePage{format = DeleteFormat}}, Just _) ->
+        (mode, take position route <> drop (position + 1) route, afterRemoval navigation [position])
+    (MapMode MapPage{subPage = RouteSubPage RoutePage{format = DirectFormat}}, Just index) ->
+        let (plain, direct) = directTo mode navigation index
+        in (plain, route, direct)
+    (_, Just index) -> (review mode (Just index), route, navigation)
+    (_, Nothing) -> (mode, route, navigation)
+
+-- | DIR format's choice of a waypoint: navigation with a direct route to it, and the mode out of DIR format.
+directTo
+    :: Mode
+    -> Navigation
+    -> Int
+    -- ^ The waypoint's index.
+    -> (Mode, Navigation)
+directTo mode navigation index =
+    (unformatted mode, Navigation{leg = navigation.leg, direct = Just index, origin = Nothing})
+
+-- | A tap on a waypoint in DEL format: the route without it, navigation following.
+leaveRouteAt
+    :: Mode
+    -> [Int]
+    -- ^ The route.
+    -> Navigation
+    -> Int
+    -- ^ The waypoint's index.
+    -> (Mode, [Int], Navigation)
+leaveRouteAt mode route navigation index
+    | index `elem` route = (mode, leaveRoute route index, afterRemoval navigation (visits route index))
+    | otherwise = (mode, route, navigation)
+
+-- | A tap in DRAW format: the route with the waypoint touched on its end, or, touching none, the waypoints with a
+-- new one where it touched and that on the route's end; the mode scrolled to keep the end in view. A tap on the
+-- route's last point changes nothing.
+drawPoint
+    :: Mode
+    -> [Waypoint]
+    -> [Int]
+    -- ^ The route.
+    -> Place
+    -- ^ Where the tap touched.
+    -> Maybe Int
+    -- ^ The index of the waypoint touched, if one was.
+    -> (Mode, [Waypoint], [Int])
+drawPoint mode waypoints route position touched
+    | isJust touched && touched == listToMaybe (reverse route) = (mode, waypoints, route)
+    | otherwise = (scrolled, points, drawn)
+  where
+    (points, index) = case touched of
+        Just existing -> (waypoints, existing)
+        Nothing -> (addWaypoint waypoints position, nextIndex waypoints)
+    drawn = route <> [index]
+    scrolled = case mode of
+        MapMode page@MapPage{subPage = RouteSubPage routePage} ->
+            MapMode page{subPage = RouteSubPage (scrolledTo (maxScroll drawn) routePage)}
+        _ -> mode
+
+-- | A mode out of the ROUTE sub-page's format.
+unformatted :: Mode -> Mode
+unformatted = \case
+    MapMode page@MapPage{subPage = RouteSubPage routePage} ->
+        MapMode page{subPage = RouteSubPage (inFormat PlainFormat routePage)}
+    mode -> mode
+
+-- | An open list's scroll.
+data ListScroll = ListScroll
+    { at :: Int
+    -- ^ How many entries the list is scrolled past.
+    , last :: Int
+    -- ^ The furthest the list scrolls.
+    }
+    deriving stock (Eq, Show)
+
+-- | The open list's scroll: the route window's over a route, the route menu's, or the point menu's over a count
+-- of waypoints; 'Nothing' with none open.
+listScroll
+    :: Mode
+    -> [Int]
+    -- ^ The route.
+    -> Int
+    -- ^ How many waypoints there are.
+    -> Maybe ListScroll
+listScroll mode route points = case mode of
+    MapMode MapPage{subPage = RouteSubPage page} -> Just ListScroll{at = scrollOf page route, last = maxScroll route}
+    RouteMenuMode menu -> Just ListScroll{at = menu.scroll, last = lastRouteScroll}
+    PointMenuMode menu -> Just ListScroll{at = menu.scroll, last = lastPointPage points}
+    MapMode _ -> Nothing
 
 -- | How many routes the route menu shows at a time.
 routeMenuColumns :: Int
