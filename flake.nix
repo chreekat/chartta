@@ -3,6 +3,13 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+  # Holds what no public cache does, the GHC that cross-compiles to Android
+  # above all; bin/cache-push fills it.
+  nixConfig = {
+    extra-substituters = [ "https://chartta.cachix.org" ];
+    extra-trusted-public-keys = [ "chartta.cachix.org-1:ilrXGZihck8C7S5kP3F6UWBuGurs2tWb2mpBt2THslw=" ];
+  };
+
   outputs =
     { self, nixpkgs }:
     let
@@ -47,6 +54,8 @@
         packages = _: [ core ];
         nativeBuildInputs = [
           pkgs.cabal-install
+          # For ../bin/cache-push
+          pkgs.cachix
           androidSdk
           pkgs.jdk17
           pkgs.gradle_9

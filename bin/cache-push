@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Pushes what the root flake builds to chartta.cachix.org: the dev shell and
+# the core for the phone, with everything built on the way to them, so the
+# GHC that cross-compiles to Android goes too. Run from the dev shell, with
+# CACHIX_AUTH_TOKEN set or after `cachix authtoken`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+outputs=(devShells.x86_64-linux.default packages.x86_64-linux.core-android)
+installables=("${outputs[@]/#/path:.#}")
+
+# Google's SDK and NDK, which their license keeps out of a public cache; a
+# machine that lacks them downloads them from Google, and builds nothing.
+unfree='-(android-sdk|androidsdk|androidenv)|ndk-toolchain-[0-9]|bionic-prebuilt|\.zip$'
+
+nix build --no-link "${installables[@]}"
+
+# Every output of every derivation in the build closures that this store
+# holds; cachix leaves out what cache.nixos.org already has. The cache's own
+# host serves the API too, and is the one a cloud session's network allows.
+nix path-info --derivation "${installables[@]}" \
+    | xargs nix-store --query --requisites --include-outputs \
+    | grep -v '\.drv$' \
+    | grep -Ev -- "$unfree" \
+    | while read -r path; do [ -e "$path" ] && echo "$path"; done \
+    | cachix --host https://chartta.cachix.org push chartta
