@@ -12,8 +12,9 @@ rather than measurements.
 ## Context
 
 The app shows one map archive, built on a laptop for one bounding box and
-pushed to the phone by hand. It knows no elevations: the point review's
-altitude is blank, and the planned ETE assumes flat ground.
+pushed to the phone by hand. A waypoint's elevation comes from a second
+archive, built and pushed the same way, and the planned ETE assumes flat
+ground.
 
 A phone cannot hold a detailed map of everywhere worth hiking. The raster
 map to zoom 15 is about 150-200 MB per 1,000 km², about 60 GB for Finland
@@ -48,9 +49,10 @@ The first regions of interest are Finland, Britain and mainland Portugal.
 
 ## Design
 
-**Elevation comes with the map.** At about 10 m it is 5-15 MB per
-1,000 km², a twentieth to a tenth of the raster map over the same ground
-**(estimate)**, so it is never loaded or dropped apart from the map.
+**Elevation comes with the map.** At about 10 m it is some 6 MB per
+1,000 km² (the test area's 4,800 km² measure 31 MB), about a thirtieth
+of the raster map over the same ground **(estimate)**, so it is never
+loaded or dropped apart from the map.
 
 **An overview tier per country.** The low zooms of a whole country, map
 and elevation, loaded once: about 1 GB for Finland to zoom 12
@@ -84,9 +86,6 @@ Portugal. The pipeline cuts a bounding box out with `pmtiles extract` and
 keeps what it cut, so the phone and our hosting never depend on
 Mapterhorn being up. Outside those sources Mapterhorn falls back to
 Copernicus GLO-30, a 30 m surface model that reads treetops, not ground.
-
-**Reading an elevation.** The domain code gets one function, from a
-`Place` to an elevation or to "no data", over tiles decoded on the phone.
 The same archive is what MapLibre reads for hillshade and terrain, should
 they come.
 
@@ -124,34 +123,27 @@ before it is shown beside these.
   than Phase 1 is unchecked. Where it does not, the choice is between
   its Copernicus fallback and patching in OS Terrain 50, a 50 m terrain
   model.
-- **Sizes.** Every size above is an estimate; milestone 1 measures the
-  elevation ones.
+- **Sizes.** The map's sizes above are estimates.
 
 ## Milestones
 
 Each ends in something that can be shown on the phone.
 
-1. **A waypoint's review shows its elevation.** A tracer bullet through
-   the whole path, for one area.
-   - The pipeline cuts an elevation archive for a bounding box out of
-     Mapterhorn.
-   - The app reads the elevation of a place from that archive.
-   - The point review shows it, and shows nothing where there is none.
-2. **The map comes in sheets.**
+1. **The map comes in sheets.**
    - The pipeline builds a sheet: the map and elevation of one square.
    - The app draws and reads from every sheet it holds.
    - The map shows where detail ends.
-3. **A country can be planned on with no sheet loaded.**
+2. **A country can be planned on with no sheet loaded.**
    - The pipeline builds a country's overview tier.
    - The app draws the overview under the sheets.
-4. **Loading a route brings its sheets.**
+3. **Loading a route brings its sheets.**
    - The app fetches a sheet from a base URL.
    - A route names the sheets it needs, neighbors included, and one key
      fetches those missing.
    - Sheets can be picked and removed by hand; one a saved route needs
      says so before it goes.
-5. **Britain and Portugal have a map**, once its source is chosen.
-6. **A route's ETE and ETA count the climb.** It needs only milestone 1,
-   so it can come sooner.
+4. **Britain and Portugal have a map**, once its source is chosen.
+5. **A route's ETE and ETA count the climb.** It needs none of the
+   above, so it can come sooner.
    - A leg's ascent and descent are read from the elevations along it.
    - The planned pace counts them; by which rule is open.
