@@ -61,19 +61,19 @@ void main() {
 
     test('reads Taivaskero\'s summit, 809 m on the map, within a meter '
         'and a half', () async {
-      final elevations = await elevationsAt(archive, [summit]);
+      final elevations = await elevationsAt(archive, {summit});
       expect(elevations[summit], closeTo(809, 1.5));
     });
 
     test('has no elevation for a place the archive has no tile for', () async {
       const helsinki = Place(lat: 60.17, lon: 24.94);
-      expect(await elevationsAt(archive, [summit, helsinki]), {
+      expect(await elevationsAt(archive, {summit, helsinki}), {
         summit: anything,
       });
     });
 
     test('has no elevations without an archive', () async {
-      expect(await elevationsAt('test/elevation/none.pmtiles', [summit]), {});
+      expect(await elevationsAt('test/elevation/none.pmtiles', {summit}), {});
     });
   });
 }

@@ -3,6 +3,7 @@
 library;
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -76,11 +77,12 @@ Heights? heightsFrom(Uint8List webp) {
 
 /// The elevation in meters of each of [places] that the archive at
 /// [path] has a tile for at its deepest zoom; none when there is no such
-/// file. Each tile is decoded once.
-Future<Map<Place, double>> elevationsAt(
-  String path,
-  Iterable<Place> places,
-) async {
+/// file. Read on a thread of its own.
+Future<Map<Place, double>> elevationsAt(String path, Set<Place> places) =>
+    Isolate.run(() => _elevationsAt(path, places));
+
+/// Decodes each tile once.
+Future<Map<Place, double>> _elevationsAt(String path, Set<Place> places) async {
   if (!File(path).existsSync()) return const {};
   final archive = await PmTilesArchive.from(path);
   try {
