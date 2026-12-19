@@ -20,7 +20,7 @@ map to zoom 15 is about 150-200 MB per 1,000 km², about 60 GB for Finland
 **(estimate)**. So the phone holds part of the map, and something decides
 which part.
 
-The regions of interest are Finland, Britain and mainland Portugal.
+The first regions of interest are Finland, Britain and mainland Portugal.
 
 ## Goals
 
@@ -32,6 +32,7 @@ The regions of interest are Finland, Britain and mainland Portugal.
 - Nothing the user relies on leaves the phone without the user asking.
 - Where the detailed map ends is visible on the map.
 - A new country costs a bounding box, not a new elevation pipeline.
+- A route's planned ETE and ETA count its climbs and descents.
 
 ## Non-goals
 
@@ -150,6 +151,7 @@ Each ends in something that can be shown on the phone.
    - Sheets can be picked and removed by hand; one a saved route needs
      says so before it goes.
 5. **Britain and Portugal have a map**, once its source is chosen.
-
-Elevation then feeds the route: ascent along it, and an ETE that counts
-the climb.
+6. **A route's ETE and ETA count the climb.** It needs only milestone 1,
+   so it can come sooner.
+   - A leg's ascent and descent are read from the elevations along it.
+   - The planned pace counts them; by which rule is open.
