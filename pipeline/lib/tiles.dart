@@ -10,6 +10,10 @@ int tmsRow(Tile tile) => (1 << tile.zoom) - 1 - tile.row;
 /// A geographic bounding box in WGS84 degrees.
 typedef BBox = ({double west, double south, double east, double north});
 
+/// The test area as `west,south,east,north`: Pallas-Yllästunturi national
+/// park plus Olos.
+const testAreaBBox = '23.55,67.50,24.65,68.45';
+
 /// [bbox] as `west,south,east,north`, the MBTiles `bounds` metadata format.
 String boundsMetadata(BBox bbox) =>
     '${bbox.west},${bbox.south},${bbox.east},${bbox.north}';

@@ -8,9 +8,6 @@ import 'package:pipeline/mbtiles.dart';
 import 'package:pipeline/mml.dart';
 import 'package:pipeline/tiles.dart';
 
-/// Pallas-Yllästunturi national park plus Olos.
-const defaultBBox = '23.55,67.50,24.65,68.45';
-
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption('out', help: 'Output directory', mandatory: true)
@@ -20,7 +17,7 @@ Future<void> main(List<String> arguments) async {
       mandatory: true,
     )
     ..addOption('name', help: 'Base name of the files', defaultsTo: 'pallas')
-    ..addOption('bbox', help: 'west,south,east,north', defaultsTo: defaultBBox)
+    ..addOption('bbox', help: 'west,south,east,north', defaultsTo: testAreaBBox)
     ..addOption('zoom', help: 'Inclusive range', defaultsTo: '0-15')
     ..addOption('concurrency', defaultsTo: '4')
     ..addFlag(
