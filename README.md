@@ -32,16 +32,19 @@ root. Then build the test area (Pallas-Yllästunturi):
 ```sh
 cd pipeline
 dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
+dart run bin/elevation.dart --out out     # the area's elevations; needs no key
 ```
 
-Put it where the app looks for it, and run the app:
+Put them where the app looks for them, and run the app:
 
 ```sh
 adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/maastokartta.pmtiles
+adb push pipeline/out/pallas-elevation.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/elevation.pmtiles
 cd app && ./run-hot.sh     # flutter run, hot reloading on save
 ```
 
-The app says `NO MAP AT <path>` until the archive is there. The directory
+The app says `NO MAP AT <path>` until the map's archive is there, and
+shows no elevations without the other. The directory
 exists once the app has run once. Over a flaky Wi-Fi link, `adb push`
 loses the file silently: split it, push the parts, compare checksums, and
 join them with `cat` on the phone.
