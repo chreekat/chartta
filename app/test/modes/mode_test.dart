@@ -401,6 +401,21 @@ void main() {
       expect(review(reviewing, 1), deleting);
     });
 
+    test('a review shows the elevation known of the waypoint\'s place', () {
+      final reviewing = review(const MapMode(subPage: PointDelete()), 1);
+      expect(
+        status(
+          reviewing,
+          [lunch],
+          date: date,
+          elevations: {lunch.position: 512},
+        ),
+        PointReview(
+          reviewLines(lunch, here: null, date: date, elevation: 512).join('\n'),
+        ),
+      );
+    });
+
     test('pressing POINT closes the sub-page', () {
       expect(
         step(
@@ -1923,6 +1938,22 @@ void pointMenuTests() {
         [KeyDisplay.plain, KeyDisplay.boxed],
       );
       expect(togglePointInfo(one, 1), ptm);
+    });
+
+    test('an expanded row shows the elevation known of its waypoint\'s '
+        'place', () {
+      final waypoints = numbered(3);
+      final rows = pointMenu(
+        togglePointInfo(ptm, 1),
+        waypoints,
+        here: null,
+        date: date,
+        elevations: {waypoints[0].position: 512},
+      )!;
+      expect(
+        rows[0]?.lines,
+        reviewLines(waypoints[0], here: null, date: date, elevation: 512),
+      );
     });
 
     test('a swipe scrolls a row at a time; the page arrows go to the next or '

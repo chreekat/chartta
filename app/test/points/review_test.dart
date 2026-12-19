@@ -42,6 +42,14 @@ void main() {
       );
     });
 
+    test('shows a known elevation in whole meters at the end of the '
+        'coordinates\' line', () {
+      expect(
+        reviewLines(waypoint, here: null, date: date, elevation: 809.6)[2],
+        'N68 10.39 E024 5.53           810 M',
+      );
+    });
+
     test('leaves bearing, distance, ETE and ETA blank without a position', () {
       final lines = reviewLines(waypoint, here: null, date: date);
       expect(lines[0].trimRight(), 'W01 BR LUNCH');

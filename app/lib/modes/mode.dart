@@ -1550,14 +1550,15 @@ final class TextPrompt extends Status {
   String toString() => 'TextPrompt($prompt, $limit, $initial)';
 }
 
-/// The status window in [mode] on [date], given the [waypoints] on the map
-/// and the phone's position [here], if known; null when the window is not
-/// shown.
+/// The status window in [mode] on [date], given the [waypoints] on the map,
+/// the [elevations] known of their places, in meters, and the phone's
+/// position [here], if known; null when the window is not shown.
 Status? status(
   Mode mode,
   List<Waypoint> waypoints, {
   Place? here,
   required DateTime date,
+  Map<Place, double> elevations = const {},
   List<int> route = const [],
   Navigation navigation = const Navigation(),
 }) {
@@ -1592,7 +1593,12 @@ Status? status(
                 date: date,
                 via: routeVia(navigation, route, waypoints, index),
               ),
-              _ => reviewLines(waypoint, here: here, date: date),
+              _ => reviewLines(
+                waypoint,
+                here: here,
+                date: date,
+                elevation: elevations[waypoint.position],
+              ),
             }.join('\n'),
           );
   }
@@ -2384,14 +2390,15 @@ typedef PointRow = ({int index, List<String> lines, KeyDisplay display});
 
 /// The point menu's rows, top down, from its scroll on, [waypoints] in
 /// index order: each one line, or the review's lines, with its bearing on
-/// [date] and distance from [here], while expanded; null past the last
-/// waypoint, and off the point menu; [peek] more at each end, for a
-/// swipe to bring in.
+/// [date], distance from [here] and elevation among [elevations], while
+/// expanded; null past the last waypoint, and off the point menu; [peek]
+/// more at each end, for a swipe to bring in.
 List<PointRow?>? pointMenu(
   Mode mode,
   List<Waypoint> waypoints, {
   required Place? here,
   required DateTime date,
+  Map<Place, double> elevations = const {},
   int peek = 0,
 }) => switch (mode) {
   PointMenuMode(:final scroll, :final expanded) => () {
@@ -2402,7 +2409,12 @@ List<PointRow?>? pointMenu(
           waypoint.index == expanded
               ? (
                   index: waypoint.index,
-                  lines: reviewLines(waypoint, here: here, date: date),
+                  lines: reviewLines(
+                    waypoint,
+                    here: here,
+                    date: date,
+                    elevation: elevations[waypoint.position],
+                  ),
                   display: KeyDisplay.boxed,
                 )
               : (

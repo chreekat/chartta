@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'advisories/advisories.dart';
 import 'dev/service_note.dart';
+import 'elevation/elevation.dart';
 import 'tracking/tracking.dart';
 import 'geo/geo.dart';
 import 'location/gps.dart';
@@ -92,6 +93,13 @@ class _MapPageState extends State<MapPage> {
       if (read.notUnderstood.isNotEmpty)
         read.waypoint.index: read.notUnderstood,
   };
+
+  /// The elevation of each waypoint's place the elevation archive has
+  /// one for, in meters.
+  Map<Place, double> _elevations = const {};
+
+  /// The places whose elevations have been asked of the archive.
+  final Set<Place> _elevationsAsked = {};
 
   /// Every route, as waypoint indexes in order, one of them current.
   late Routes _routes = routesFrom(
@@ -192,9 +200,11 @@ class _MapPageState extends State<MapPage> {
   void initState() {
     super.initState();
     _listen();
+    unawaited(_readElevations());
   }
 
-  /// Every change is saved as it happens.
+  /// Every change is saved as it happens, and a new waypoint's elevation
+  /// read.
   @override
   void setState(VoidCallback change) {
     super.setState(change);
@@ -226,6 +236,7 @@ class _MapPageState extends State<MapPage> {
       patches: docsChanged(before: _savedRoutes, after: routes).patches,
     );
     _savedRoutes = routes;
+    unawaited(_readElevations());
   }
 
   /// A hot reload keeps the listeners made before it, with their old code:
@@ -348,6 +359,20 @@ class _MapPageState extends State<MapPage> {
   Future<String> _findArchive() async {
     final dir = await getExternalStorageDirectory();
     return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
+  }
+
+  /// Reads the elevations of the waypoints' places not asked for yet from
+  /// `elevation.pmtiles` beside the map's archive.
+  Future<void> _readElevations() async {
+    final places = {for (final waypoint in _waypoints) waypoint.position}
+        .difference(_elevationsAsked);
+    if (places.isEmpty) return;
+    _elevationsAsked.addAll(places);
+    final path = p.join(p.dirname(await _archivePath), 'elevation.pmtiles');
+    final read = await elevationsAt(path, places);
+    if (mounted && read.isNotEmpty) {
+      setState(() => _elevations = {..._elevations, ...read});
+    }
   }
 
   void _update((Mode, List<Waypoint>) next) => setState(() {
@@ -494,6 +519,7 @@ class _MapPageState extends State<MapPage> {
                   _waypoints,
                   here: _tracking.here,
                   date: DateTime.now(),
+                  elevations: _elevations,
                   route: _route,
                   navigation: _navigation,
                 ),
@@ -587,6 +613,7 @@ class _MapPageState extends State<MapPage> {
                   _waypoints,
                   here: _tracking.here,
                   date: DateTime.now(),
+                  elevations: _elevations,
                   peek: Shell.peek,
                 ),
                 onPointInfo: (index) =>

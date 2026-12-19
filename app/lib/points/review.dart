@@ -12,12 +12,14 @@ const int _width = 35;
 
 /// The review window's three lines for [waypoint], laid out in the TSD's
 /// columns, with its magnetic bearing on [date], distance from [here] and
-/// the planned ETE and ETA from [date] on, if [here] is known. Columns for
-/// data not kept yet stay blank.
+/// the planned ETE and ETA from [date] on, if [here] is known, and its
+/// [elevation] in meters, if known. Columns for data not kept yet stay
+/// blank.
 List<String> reviewLines(
   Waypoint waypoint, {
   required Place? here,
   required DateTime date,
+  double? elevation,
 }) {
   final measures = _measures(waypoint, here, date, const []);
   return [
@@ -25,8 +27,9 @@ List<String> reviewLines(
     // Datum and MGRS; magnetic bearing, from [here]; distance.
     '${''.padRight(_width - 14)}${measures.bearing.padLeft(5)}'
         '${measures.distance.padLeft(9)}',
-    // Latitude and longitude; altitude and distance in NM.
-    latLonText(waypoint.position).padRight(_width),
+    // Latitude and longitude; altitude.
+    '${latLonText(waypoint.position).padRight(_width - 9)}'
+        '${(elevation == null ? '' : '${elevation.round()} M').padLeft(9)}',
   ];
 }
 
