@@ -1,6 +1,9 @@
 /// The app's saved state, in SQLite, readable by every version of the app
 /// and kept whole by every version's writes; ARCHITECTURE.md's decision 8
-/// has the rule. Pure Dart.
+/// has the rule. A table has its key columns and one JSON value, every
+/// other field a member of that JSON; tables are only ever added, nothing
+/// gates on a schema version, and a new field is a new member with a
+/// default. Pure Dart.
 library;
 
 import 'dart:convert';
