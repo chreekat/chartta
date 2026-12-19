@@ -48,8 +48,8 @@ bug.
 ## Gestures
 
 Each gesture has exactly one effect in each mode, and the mode shows on
-a key. No long press, no double tap, no two-finger tilt; a gesture with
-no effect in a mode does nothing there.
+a key. No long press, no double tap; a gesture with no effect in a mode
+does nothing there.
 
 ## Bearings
 
