@@ -2,12 +2,11 @@
 
 ## Context
 
-[chart-chartta-fi.md](chart-chartta-fi.md) plans how map data is
-delivered: it takes a release of archives and serves it. This plan is
-where a release comes from: upstream map data (MML, Mapterhorn, and
-whatever Britain and Portugal end up on) turned into the sheets and
-overviews [map-data.md](map-data.md) asks for. Today a laptop crawls MML
-and Mapterhorn for one bounding box.
+Today a laptop crawls MML's map and Mapterhorn's elevations for one
+bounding box, by hand, into one archive each. Phones need more: a
+country's low zooms and squares of detail cut on one grid
+([map-data.md](map-data.md)), for Finland first and then Britain and
+Portugal, whose map sources are not yet chosen.
 
 Upstream is small and free. MML gives a key away and Mapterhorn is a
 volunteer project. Every re-crawl of what did not change spends their
@@ -31,6 +30,9 @@ goodwill.
   in weeks.
 
 ## Design
+
+This project makes the releases that
+[chart-chartta-fi.md](chart-chartta-fi.md) delivers.
 
     upstream ──harvest──▶ mirror ──build──▶ release ──▶ delivery
 
