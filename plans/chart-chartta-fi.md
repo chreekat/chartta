@@ -1,14 +1,5 @@
 # Plan: chart.chartta.fi, delivering map data
 
-A living document. It says what we intend to build and why; it carries no
-history. Nothing in it exists yet. What gets built leaves this file: its
-code and tests describe it, and only a decision that ripples widely gets
-a few lines in [ARCHITECTURE.md](../ARCHITECTURE.md).
-
-Claims are tagged **(verified)** when checked against a source,
-**(estimate)** when they are arithmetic from such sources, and
-**(unverified)** when they are recalled and not yet checked.
-
 ## Context
 
 [map-data.md](map-data.md) plans what the phone holds: a country's
