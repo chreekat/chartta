@@ -60,8 +60,10 @@ Three things make this harder than a bucket of files:
 - A tile server. The service serves whole sheets and overviews, never a
   tile at a time, because the app never draws from the network
   (ARCHITECTURE.md, decision 4).
-- User accounts, sign-up, payment. Permission is designed so these can
-  issue its credentials later; until then they are minted by hand.
+- User accounts, sign-up, payment, and permission finer than "may
+  fetch". The first users are the author and a few technically savvy
+  friends; permission is a hole in the design that a simple check fills
+  for now.
 - Choosing the map for Britain and Portugal, and styling vector tiles.
   The design takes any source; which one is map-data.md's open question.
 - Live updates. Upstream changes reach the service on a schedule measured
@@ -114,8 +116,8 @@ object, the phone verifies what it got against the name it asked for,
 and an interrupted download resumes with a range request.
 
 **One small mutable thing per region: the manifest.** A JSON document
-listing each cell's object hash, size, recipe, license class and
-attribution, plus the overview's. It is the only path whose content
+listing each cell's object path, hash, size, recipe, and its sources'
+licenses and attribution, plus the overview's. It is the only path whose content
 changes, so it alone has a short cache life with
 `stale-while-revalidate`; the app reads it to learn what exists and what
 changed. It obeys the same rule as the app's store (ARCHITECTURE.md,
@@ -126,24 +128,28 @@ both.
 **URL layout.**
 
     /v1/<region>/manifest.json          mutable, short TTL
-    /v1/o/<license-class>/<sha256>      immutable, forever
+    /v1/o/<sha256>                      immutable, forever
 
-The license class is in the path so the edge can decide permission from
-the URL alone.
+The manifest names each object by its path, so the object layout can
+change, say to put a license class in it, without an old app noticing.
 
-**Permission is a signed token checked at the edge.** A token is a
-signed, expiring statement of who holds it and which license classes
-they may fetch (`open`, and one class per restricted source). The edge
-checks the signature and expiry, compares the class in the path, and
-then serves from cache; the token is never part of the cache key, so
-every holder shares one cached copy. Nothing of ours is called per
-request, and the origin bucket is readable only by the edge.
+**Permission is one check at the edge, a hole to fill later.** Every
+request passes through a single function at the edge, "may this request
+have this path?", and then is served from cache. The credential is never
+part of the cache key, so everyone shares one cached copy; nothing of
+ours is called per request, and the origin bucket is readable only by
+the edge.
 
-The token matters only while fetching. A sheet on the phone is never
-re-checked, so an expired token never takes a map away in the field;
-the app renews it the next time it is online. Revocation is by expiry
-at first, a short one; a deny list at the edge can follow if a token
-leaks.
+To start, the function looks the request's bearer key up in a short list
+kept in the edge's configuration: one random key per person, handed over
+by hand, revoked by deleting it. That is enough for a handful of people
+who can paste a key into the app. When there are more people, or a
+source whose license limits who may have it, the same function checks a
+signed, expiring token naming what its holder may fetch instead, and
+nothing else in the design changes.
+
+The key matters only while fetching. A sheet on the phone is never
+re-checked, so losing access never takes a map away in the field.
 
 **Publish uploads only new objects, then the manifest.** Objects first,
 manifest last, so no manifest names an object that is not there. An
@@ -174,6 +180,9 @@ moves between CDNs.
 - **Signed URLs per object**, minted by a service of ours. Same edge
   check, but every fetch first asks our service, which then has to be up
   for anyone to download anything.
+- **Signed tokens from the start.** They need an issuer, a key to
+  rotate, and an expiry the app renews, all for a few people a list of
+  keys serves as well. They are where the permission check goes next.
 - **A public bucket, no permission.** Fine for the open data alone; it
   leaves nothing between a nonfree source and its license, or between a
   scraper and our bandwidth bill.
@@ -195,18 +204,15 @@ moves between CDNs.
   sources' attribution, and the app shows it. CC BY 4.0 and the OGL ask
   for attribution only **(verified for the elevation sources, from
   map-data.md)**.
-- **Privacy.** The service learns which sheets a token holder fetched,
-  which is where they mean to walk. Edge logs keep the token's subject
-  and the object, nothing finer, and only as long as abuse needs.
+- **Privacy.** The service learns which sheets a key's holder fetched,
+  which is where they mean to walk. Edge logs keep whose key it was and
+  the object, nothing finer, and only as long as abuse needs.
 - **Observability.** One structured log line per harvest, build and
   publish run (source, release, cells touched, bytes, outcome), and the
   edge's hit ratio.
 
 ## Open questions
 
-- **Who is permitted, and why.** A class of trainees by hand-minted
-  tokens? Anyone with the app? This decides the token's issuer and
-  whether `open` objects need a token at all.
 - **How MML signals change.** Whether its WMTS answers conditional
   requests, and how often `maastokartta` changes, are unchecked. Without
   either, a refresh is a full re-crawl, and its cadence has to be rare.
@@ -226,8 +232,8 @@ Each ends in something that can be shown with `curl` or on the phone.
      manifest.
    - chart.chartta.fi serves them from a CDN edge; a second fetch is a
      cache hit.
-   - A token minted on the laptop fetches; none, an expired one or a
-     wrong class gets a 401 or 403.
+   - A key on the edge's list fetches; no key or an unknown one gets a
+     401.
 2. **A polite mirror.** Harvest replaces the laptop crawl.
    - The WMTS and PMTiles harvesters write into the mirror, resumable,
      honoring `Retry-After`, with a `User-Agent`.
