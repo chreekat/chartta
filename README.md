@@ -9,8 +9,9 @@ built.
 
 ## Status
 
-`app/` shows MML's raster `maastokartta` on the phone from an archive that
-`pipeline/` built. The code and its tests describe what the app does.
+`app/` shows a map on the phone from an archive that `pipeline/` built:
+MML's raster `maastokartta` in Finland, OpenStreetMap vector tiles
+elsewhere. The code and its tests describe what the app does.
 The app never talks to MML and no build carries the API key; the key is
 used only by the pipeline, on the laptop.
 
@@ -35,10 +36,18 @@ dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
 dart run bin/elevation.dart --out out     # the area's elevations; needs no key
 ```
 
-Put them where the app looks for them, and run the app:
+Elsewhere the map is OpenStreetMap's, and needs no key either. For
+example, southwest England from Land's End to Wincanton:
 
 ```sh
-adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/maastokartta.pmtiles
+dart run bin/osm.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
+dart run bin/elevation.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
+```
+
+Put an area's archives where the app looks for them, and run the app:
+
+```sh
+adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/map.pmtiles
 adb push pipeline/out/pallas-elevation.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/elevation.pmtiles
 cd app && ./run-hot.sh     # flutter run, hot reloading on save
 ```
