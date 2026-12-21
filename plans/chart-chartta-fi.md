@@ -157,13 +157,32 @@ object no manifest has named for a grace period is deleted; the period
 outlasts the longest an app could sit on an old manifest before
 fetching, which is open.
 
+**Serving on Cloudflare: R2 behind a Worker.** It is the one provider at
+hand with both a global edge and free egress from its own storage. AWS
+and Google charge for every byte out; Hetzner and Vultr have no edge.
+Cloudflare's terms forbid serving large files through its CDN except
+from its own paid services, R2 named among them, so this arrangement is
+the allowed one **(verified via Cloudflare's 2023 blog post on its
+terms, read through a search, not the terms themselves)**. R2 speaks
+the S3 API and the Worker is one function, so leaving costs a rewrite
+of that function and a bulk copy.
+
+**Every object is at most 512 MB**, the largest file Cloudflare caches
+below its Enterprise plan; the Worker's Cache API has the same limit,
+and a Worker's response has none **(verified)**. A sheet is well under
+it. Finland's overview, about 1 GB, is not, so an overview is published
+in pieces.
+
 **Where it runs.** Harvest, build and publish are one-shot programs that
 run on the laptop until a region's refresh is routine, then on a
-schedule outside the programs (architecture-defaults: scheduled work).
-They stay in Dart, in `pipeline/`, to share the grid with the app. The
-edge is a few dozen lines in whatever the CDN runs (JavaScript or Wasm);
-it does a signature check and a path comparison and nothing else, so it
-moves between CDNs.
+schedule outside the programs (architecture-defaults: scheduled work),
+on a Hetzner server: cheap disk and CPU, and 20 TB of traffic a month
+included in the EU, €1 per TB past it **(verified via search)**. The
+mirror lives on its disk. In R2, a tile per object would cost $4.50 per
+million writes, a few dollars per country per harvest **(estimate)**,
+for data only the build reads. The programs stay in Dart, in
+`pipeline/`, to share the grid with the app; the Worker is JavaScript,
+and does the permission check and nothing else.
 
 ## Alternatives considered
 
@@ -195,11 +214,16 @@ moves between CDNs.
 
 ## Cross-cutting
 
-- **Cost.** About 60 GB per country of detail stored once **(estimate)**.
-  Egress dominates, so a CDN with free egress from its own storage
-  (Cloudflare R2 behind Workers) is the cheapest start
-  **(unverified)**; Fastly in front of any bucket also works, with the
-  same edge logic.
+- **Cost.** About 60 GB per country of detail stored once **(estimate)**,
+  about $1.10 a month in R2 at $0.0185 per GB-month, its price from
+  2027; egress from R2 is free, and a read costs $0.36 per million
+  past 10 million a month free **(verified)**. The Worker's check fits
+  the free plan (100,000 requests a day, 10 ms of CPU each) and the paid
+  one is $5 a month for 10 million **(verified)**. For comparison,
+  CloudFront gives 1 TB a month free, then about $0.085 per GB in Europe
+  and North America **(verified via search, not AWS's own page)**: ten
+  people each loading Finland once is within the free tier, and a
+  hundred is about $430.
 - **Licensing.** The manifest and every archive's metadata carry their
   sources' attribution, and the app shows it. CC BY 4.0 and the OGL ask
   for attribution only **(verified for the elevation sources, from
@@ -217,8 +241,11 @@ moves between CDNs.
   requests, and how often `maastokartta` changes, are unchecked. Without
   either, a refresh is a full re-crawl, and its cadence has to be rare.
 - **MML's rate limits** for an API key are unchecked.
-- **The CDN.** Cloudflare or Fastly; and whether Cloudflare's terms let
-  large archives be served from R2 through a Worker **(unverified)**.
+- **How an overview splits** under 512 MB: by band of zooms, or by a
+  coarser cell of the same grid.
+- **Cloudflare's terms, first hand.** The CDN section of its
+  Service-Specific Terms has not been read directly; this session's
+  network could not reach it.
 - **The grace period** before an unreferenced object is deleted.
 - **Repository.** Whether the service grows in this repository's
   `pipeline/` or moves to its own once it has a client besides chartta.
