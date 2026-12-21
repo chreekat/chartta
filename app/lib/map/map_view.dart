@@ -13,6 +13,7 @@ import '../ui/label_text.dart';
 import '../ui/ownship_mark.dart';
 import '../ui/route_chevron.dart';
 import '../ui/waypoint_mark.dart';
+import 'archive.dart';
 import 'fit.dart';
 import 'geographic.dart';
 import 'route_marks.dart';
@@ -24,7 +25,8 @@ const _initialCamera = CameraUpdate.position(
   zoom: 10,
 );
 
-/// The map, drawn by MapLibre from the archive at [archivePath], turned as
+/// The map, drawn by MapLibre from the archive at [archivePath], of [kind],
+/// its labels from the glyphs under [glyphsDir], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
 /// as a line, the phone at [here], and a direct route from it to
 /// [direct]. Only these gestures, every other one doing nothing:
@@ -37,6 +39,8 @@ const _initialCamera = CameraUpdate.position(
 class MapView extends StatefulWidget {
   const MapView({
     required this.archivePath,
+    required this.kind,
+    required this.glyphsDir,
     required this.brightness,
     required this.here,
     required this.hereFreshness,
@@ -74,6 +78,8 @@ class MapView extends StatefulWidget {
   final ({List<Waypoint> points, EdgeInsets padding})? preview;
 
   final String archivePath;
+  final MapKind kind;
+  final String glyphsDir;
   final double brightness;
 
   /// The phone's position, if known.
@@ -119,12 +125,17 @@ class MapView extends StatefulWidget {
 
 class _MapViewState extends State<MapView> {
   /// The style, fixed for the map's life: a new one would reload it.
-  late final _style = MapStyle.json(
-    maastokarttaStyle(
+  late final _style = MapStyle.json(switch (widget.kind) {
+    MapKind.raster => maastokarttaStyle(
       archivePath: widget.archivePath,
       brightness: widget.brightness,
     ),
-  );
+    MapKind.vector => osmStyle(
+      archivePath: widget.archivePath,
+      glyphsDir: widget.glyphsDir,
+      brightness: widget.brightness,
+    ),
+  });
 
   StyleController? _loaded;
   MapController? _controller;
@@ -311,7 +322,7 @@ class _MapViewState extends State<MapView> {
     super.didUpdateWidget(old);
     _syncPreview(old);
     if (_loaded case final style? when widget.brightness != old.brightness) {
-      _setBrightness(style, widget.brightness);
+      _setBrightness(style, widget.kind, widget.brightness);
     }
   }
 
@@ -378,7 +389,7 @@ class _MapViewState extends State<MapView> {
               _reportScale(map.getCamera().center);
             }
             _loaded = style;
-            _setBrightness(style, widget.brightness);
+            _setBrightness(style, widget.kind, widget.brightness);
           },
           onClick: switch (widget.tap) {
             modes.MapTap() => (event) => widget.onTap(
@@ -528,10 +539,32 @@ Future<void> centerOn(MapController map, Place place) =>
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
 
-/// Draws the map's white at [brightness], dimming the rest with it, in
-/// place: the style does not reload.
-void _setBrightness(StyleController style, double brightness) {
-  if (style.layers[mapLayer] case final RasterStyleLayer layer) {
-    layer.brightnessMax = .literal(brightness);
+/// Draws the map of [kind]'s white at [brightness], dimming the rest with
+/// it, in place: the style does not reload.
+void _setBrightness(StyleController style, MapKind kind, double brightness) {
+  switch (kind) {
+    case MapKind.raster:
+      if (style.layers[mapLayer] case final RasterStyleLayer layer) {
+        layer.brightnessMax = .literal(brightness);
+      }
+    case MapKind.vector:
+      for (final (:layer, :colors) in osmLayers) {
+        final drawn = style.layers[layer['id'] as String];
+        for (final MapEntry(key: property, value: rgb) in colors.entries) {
+          final color = Expression<Color>.literal(
+            Color(0xff000000 | dimmed(rgb, brightness)),
+          );
+          switch ((drawn, property)) {
+            case (final FillStyleLayer fill, 'fill-color'):
+              fill.color = color;
+            case (final LineStyleLayer line, 'line-color'):
+              line.color = color;
+            case (final SymbolStyleLayer symbol, 'text-color'):
+              symbol.textColor = color;
+            case (final SymbolStyleLayer symbol, 'text-halo-color'):
+              symbol.textHaloColor = color;
+          }
+        }
+      }
   }
 }
