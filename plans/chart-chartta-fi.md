@@ -20,13 +20,12 @@ run up.
 
 ## Goals
 
-- A sheet is fetched with one request, answered from a CDN edge almost
-  always, and its bytes are checked on the phone against what was asked
-  for.
+- An archive is fetched with one request, answered from a CDN edge
+  almost always.
 - Who may fetch what is decided at the edge, without a round trip to
   anything of ours.
-- Publishing a release uploads only what no earlier release had, and a
-  phone holding a sheet never downloads the same sheet again.
+- Publishing a release uploads only what no earlier release had, and an
+  archive that did not change keeps its URL.
 - Every app build ever released can read what the service serves today.
 - Every object carries its sources' attribution and license.
 - Serving costs about the same for a thousand people as for ten.
@@ -60,8 +59,8 @@ only that every archive be at most 512 MB, the reason below.
 **Objects are immutable and content-addressed.** An archive is stored
 under the SHA-256 of its bytes. Nothing at such a path ever changes, so
 it is cached forever at every layer (`Cache-Control: public,
-max-age=31536000, immutable`), an unchanged sheet across releases is one
-object, the phone verifies what it got against the name it asked for,
+max-age=31536000, immutable`), an unchanged archive across releases is one
+object, a client can check what it got against the name it asked for,
 and an interrupted download resumes with a range request.
 
 **One small mutable thing per region: the manifest.** A JSON document
