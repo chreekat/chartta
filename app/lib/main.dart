@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart' hide Action;
 import 'package:maplibre/maplibre.dart' show MapController;
@@ -10,10 +9,12 @@ import 'package:sqlite3/sqlite3.dart' show Database;
 import 'advisories/advisories.dart';
 import 'dev/service_note.dart';
 import 'elevation/elevation.dart';
+import 'map/archive.dart';
 import 'tracking/tracking.dart';
 import 'geo/geo.dart';
 import 'location/gps.dart';
 import 'map/brightness.dart';
+import 'map/glyphs.dart';
 import 'map/map_view.dart';
 import 'map/pick.dart';
 import 'modes/mode.dart';
@@ -351,14 +352,21 @@ class _MapPageState extends State<MapPage> {
   List<Advisory> get _shownAdvisories =>
       shownAdvisories(activeAdvisories(_tracking), _cleared);
 
-  /// The archive's path, once the app's files directory is known.
-  late final Future<String> _archivePath = _findArchive();
+  /// The map's archive, what it holds, and where its labels' glyphs are,
+  /// once the app's directories are known.
+  late final Future<({String path, MapKind? kind, String glyphsDir})> _archive =
+      _findArchive();
 
-  /// `maastokartta.pmtiles` in the app's external files directory, where
-  /// `adb push` can write without root.
-  Future<String> _findArchive() async {
+  /// `map.pmtiles` in the app's external files directory, where `adb push`
+  /// can write without root; the glyphs installed in its support directory.
+  Future<({String path, MapKind? kind, String glyphsDir})>
+  _findArchive() async {
     final dir = await getExternalStorageDirectory();
-    return p.join(dir?.path ?? '/', 'maastokartta.pmtiles');
+    final path = p.join(dir?.path ?? '/', 'map.pmtiles');
+    final support = await getApplicationSupportDirectory();
+    final glyphsDir = p.join(support.path, 'glyphs');
+    await installGlyphs(glyphsDir);
+    return (path: path, kind: await mapKindOf(path), glyphsDir: glyphsDir);
   }
 
   /// Reads the elevations of the waypoints' places not asked for yet from
@@ -368,7 +376,7 @@ class _MapPageState extends State<MapPage> {
         .difference(_elevationsAsked);
     if (places.isEmpty) return;
     _elevationsAsked.addAll(places);
-    final path = p.join(p.dirname(await _archivePath), 'elevation.pmtiles');
+    final path = p.join(p.dirname((await _archive).path), 'elevation.pmtiles');
     final read = await elevationsAt(path, places);
     if (mounted && read.isNotEmpty) {
       setState(() => _elevations = {..._elevations, ...read});
@@ -495,13 +503,12 @@ class _MapPageState extends State<MapPage> {
     resizeToAvoidBottomInset: false,
     body: SafeArea(
       child: FutureBuilder(
-        future: _archivePath,
+        future: _archive,
         builder: (context, snapshot) {
-          final path = snapshot.data;
-          if (path == null) return const SizedBox.expand();
-          if (!File(path).existsSync()) {
-            return Center(child: Text('NO MAP AT $path'));
-          }
+          final archive = snapshot.data;
+          if (archive == null) return const SizedBox.expand();
+          final (:path, :kind, :glyphsDir) = archive;
+          if (kind == null) return Center(child: Text('NO MAP AT $path'));
           // The chrome's ink at the chosen hue; see ui/hue.dart.
           final theme = Theme.of(context);
           return Theme(
@@ -525,6 +532,8 @@ class _MapPageState extends State<MapPage> {
                 ),
                 map: MapView(
                   archivePath: path,
+                  kind: kind,
+                  glyphsDir: glyphsDir,
                   brightness: _brightness,
                   here: _tracking.here,
                   hereFreshness: freshness(_tracking),
