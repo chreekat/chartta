@@ -41,7 +41,6 @@ The first regions of interest are Finland, Britain and mainland Portugal.
   for it; 3D terrain would be the reason to add it.
 - Hillshade, contours of our own, and a tilted or 3D map. They draw from
   the same elevation data and can follow; none is planned here.
-- The map source for Britain and Portugal. It is open; see below.
 - Where the sheets are hosted. It is open; see below.
 - Nonfree elevation data. Open data covers the three regions; the gap is
   the Scottish Highlands, which Scotland's own LiDAR program is flying
@@ -89,6 +88,13 @@ Copernicus GLO-30, a 30 m surface model that reads treetops, not ground.
 The same archive is what MapLibre reads for hillshade and terrain, should
 they come.
 
+**OpenStreetMap outside Finland.** Britain and Portugal have no open
+official topographic map we know of, and the Ordnance Survey's own may be
+cached by an app for only 24 hours **(verified)**. There the map is
+OpenStreetMap's vector tiles, cut out of Protomaps' newest daily build as
+the elevations are, and drawn with a style of our own for walking. The
+box from Land's End to Wincanton, sea included, is 208 MB to zoom 15.
+
 Heights are above each country's own sea-level datum (N2000, Newlyn,
 Cascais). They differ by decimeters, which is ignored. A GPS altitude is
 above the ellipsoid, tens of meters off, and would need a geoid model
@@ -110,10 +116,8 @@ before it is shown beside these.
 
 ## Open questions
 
-- **The map for Britain and Portugal.** Neither has an open official
-  topo raster that we know of. Candidates are OS OpenData and
-  OpenStreetMap, likely with contours made from the elevation data.
-  Nonfree maps are on the table here.
+- **Contours outside Finland.** The OpenStreetMap map has none. Making
+  them from the elevation data in the pipeline is the likely way.
 - **Hosting.** A static bucket, a CDN, a server of our own, or a mix. The
   app needs only "fetch this sheet from a base URL", so the choice can
   wait; until then sheets reach the phone by `adb push`.
@@ -142,8 +146,7 @@ Each ends in something that can be shown on the phone.
      fetches those missing.
    - Sheets can be picked and removed by hand; one a saved route needs
      says so before it goes.
-4. **Britain and Portugal have a map**, once its source is chosen.
-5. **A route's ETE and ETA count the climb.** It needs none of the
+4. **A route's ETE and ETA count the climb.** It needs none of the
    above, so it can come sooner.
    - A leg's ascent and descent are read from the elevations along it.
    - The planned pace counts them; by which rule is open.
