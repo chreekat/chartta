@@ -2,27 +2,21 @@
 
 ## Context
 
-[map-data.md](map-data.md) plans what the phone holds: a country's
-overview tier, and detail in sheets that the user's routes select. It
-needs only "fetch this sheet from a base URL", and leaves open what is
-behind that URL. Today nothing is: `adb push` carries one archive.
+The app draws its map only from archives on the phone. Today an archive
+reaches a phone by `adb push` from the laptop that built it, so only the
+author has a map.
 
-chart.chartta.fi is what is behind it. It is not a chartta feature but a
-data source chartta is its first client of. It takes releases of sheets
-and overviews from a separate project,
-[chart-sourcing.md](chart-sourcing.md), and serves them to whoever may
-have them.
+A phone cannot hold a detailed map of a whole country: Finland's is
+about 60 GB **(estimate, from [map-data.md](map-data.md))**. So a phone
+holds a country's low zooms and, in detail, the squares of ground its
+routes cross, and it fetches them over the network before a trip.
+Nothing on the network serves them.
 
-Two things make this harder than a bucket of files:
-
-- **The data is big and mostly unchanging.** Finland's detail is about
-  60 GB **(estimate, from map-data.md)**, and a sheet a phone fetched a
-  year ago is usually still right. Serving it should cost a CDN cache hit,
-  not an origin read.
-- **Not all of it is ours to give to everyone.** The open sources need
-  attribution; a nonfree map for Britain, still on the table, would need
-  its license honored per user. And bandwidth anyone can pull is a bill
-  anyone can run up.
+The data is big and mostly unchanging: a square a phone fetched a year
+ago is usually still right. Not all of it is ours to give to everyone:
+the open sources ask for attribution, and a nonfree map for Britain is
+still on the table. And bandwidth anyone can pull is a bill anyone can
+run up.
 
 ## Goals
 
@@ -50,6 +44,11 @@ Two things make this harder than a bucket of files:
   for now.
 
 ## Design
+
+chart.chartta.fi is a data source of its own, with chartta its first
+client. It takes releases of sheets and overviews from a separate
+project, [chart-sourcing.md](chart-sourcing.md), and serves them to
+whoever may have them.
 
     release ──publish──▶ R2 ◀── Worker ◀── phone
 
