@@ -10,6 +10,10 @@ the options. The dev shell (`flake.nix`) has Dart, `pmtiles` and sqlite.
 [Mapterhorn](https://mapterhorn.com)'s terrain tiles, with `pmtiles
 extract`, into `<name>-elevation.pmtiles`. It needs no key.
 
+`bin/osm.dart` cuts a bounding box out of the newest of
+[Protomaps](https://protomaps.com)' daily builds of its OpenStreetMap
+vector tiles, zooms 0 to 15, into `<name>-osm.pmtiles`. It needs no key.
+
 The API key is read from the file `--key-file` names and sent as the user
 name of HTTP basic auth; it is never written anywhere. A 429 or 5xx answer
 stops the crawl; `--resume` continues an interrupted one.
