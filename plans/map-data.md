@@ -42,7 +42,7 @@ The first regions of interest are Finland, Britain and mainland Portugal.
 - Hillshade, contours of our own, and a tilted or 3D map. They draw from
   the same elevation data and can follow; none is planned here.
 - The map source for Britain and Portugal. It is open; see below.
-- Where the sheets are hosted. It is open; see below.
+- Where the sheets are hosted: [chart-chartta-fi.md](chart-chartta-fi.md).
 - Nonfree elevation data. Open data covers the three regions; the gap is
   the Scottish Highlands, which Scotland's own LiDAR program is flying
   through July 2027 **(verified)**.
@@ -114,9 +114,6 @@ before it is shown beside these.
   topo raster that we know of. Candidates are OS OpenData and
   OpenStreetMap, likely with contours made from the elevation data.
   Nonfree maps are on the table here.
-- **Hosting.** A static bucket, a CDN, a server of our own, or a mix. The
-  app needs only "fetch this sheet from a base URL", so the choice can
-  wait; until then sheets reach the phone by `adb push`.
 - **The sheet's size and form.** How large a square, and whether its map
   and elevation are one file or two kept together.
 - **Scotland beyond the LiDAR.** Whether Mapterhorn's entry covers more
