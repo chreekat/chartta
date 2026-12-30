@@ -79,7 +79,7 @@ over gestures so the design language in DESIGN.md is enforceable.
 
 ## Cross-cutting
 
-- **License.** The app is AGPL-3.0, so GPL-3.0 and more permissive
+- **License.** The app is [AGPL-3.0](LICENSE), so GPL-3.0 and more permissive
   dependencies are fine; every dependency's license is still checked
   before it is added.
 - **Testing.** The domain code is pure functions, tested as data; the

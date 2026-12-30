@@ -117,3 +117,10 @@ Two more prototypes, both run on the phone, picked the map engine on
 The two looked the same apart from the data; the better map was the
 product, not the engine, and only MapLibre draws the vector tiles the
 product ends in (ARCHITECTURE.md, decisions 3 and 7).
+
+## License
+
+© 2026 Bryan Richter. chartta is free software under the
+[GNU Affero General Public License, version 3](LICENSE). The maps,
+elevations and lettering it shows have licenses of their own, listed in
+the app under UTIL.
