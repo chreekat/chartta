@@ -36,11 +36,28 @@ void main() {
     );
   });
 
+  test('the map\'s credit shows below any location trouble while due', () {
+    const credit = Advisory.openStreetMapCredit;
+    expect(activeAdvisories(const Tracking(), credit: credit), {credit});
+    expect(
+      shownAdvisories(
+        activeAdvisories(
+          const Tracking(check: FixCheck.failed),
+          credit: credit,
+        ),
+        const {},
+      ),
+      [Advisory.noFix, credit],
+    );
+  });
+
   test('advisories read as the EUFD writes them', () {
     expect(Advisory.values.map(advisoryText), [
       'LOCATION OFF',
       'LOCATION REFUSED',
       'NO GPS FIX',
+      'MAP © OPENSTREETMAP',
+      'MAP © MAANMITTAUSLAITOS',
     ]);
   });
 }

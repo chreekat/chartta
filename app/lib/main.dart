@@ -186,6 +186,9 @@ class _MapPageState extends State<MapPage> {
   /// The advisories the user cleared, while they stay in force.
   Set<Advisory> _cleared = const {};
 
+  /// The map's credit, while it is due.
+  Advisory? _credit;
+
   /// The app coming back to the foreground.
   final _resumed = StreamController<void>.broadcast();
   late AppLifecycleListener _lifecycle;
@@ -202,6 +205,7 @@ class _MapPageState extends State<MapPage> {
     super.initState();
     _listen();
     unawaited(_readElevations());
+    unawaited(_showCredit());
   }
 
   /// Every change is saved as it happens, the POINT sub-page kept
@@ -344,7 +348,10 @@ class _MapPageState extends State<MapPage> {
       }
     }
     _tracking = next;
-    _cleared = stillCleared(_cleared, activeAdvisories(_tracking));
+    _cleared = stillCleared(
+      _cleared,
+      activeAdvisories(_tracking, credit: _credit),
+    );
   });
 
   @override
@@ -356,7 +363,16 @@ class _MapPageState extends State<MapPage> {
 
   /// The advisories to show now.
   List<Advisory> get _shownAdvisories =>
-      shownAdvisories(activeAdvisories(_tracking), _cleared);
+      shownAdvisories(activeAdvisories(_tracking, credit: _credit), _cleared);
+
+  /// Shows the map's credit for [creditTime], once per start of the app.
+  Future<void> _showCredit() async {
+    final kind = (await _archive).kind;
+    if (kind == null || !mounted) return;
+    setState(() => _credit = creditFor(kind));
+    await Future<void>.delayed(creditTime);
+    if (mounted) setState(() => _credit = null);
+  }
 
   /// The map's archive, what it holds, and where its labels' glyphs are,
   /// once the app's directories are known.
