@@ -544,8 +544,8 @@ class Shell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 2,
                   children: [
-                    if (mapPercent case final percent?)
-                      _smallReadout('MAP $percent%'),
+                    if (mapPercent case final percent? when percent < 100)
+                      _smallReadout('MAP ${'$percent'.padLeft(2)}%'),
                     // Its line resting on the labels' baseline, as on the
                     // TSD. Hidden, it keeps its place, and so the map's.
                     Visibility.maintain(

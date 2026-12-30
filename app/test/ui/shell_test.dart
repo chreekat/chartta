@@ -69,9 +69,8 @@ Finder keyLabeled(String label) =>
 void main() {
   showTests();
   routeMenuTests();
-  testWidgets('how much of a map is here shows in one place, grid or no grid', (
-    tester,
-  ) async {
+  testWidgets('how much of a map is here shows in one place, grid or no grid, '
+      'one digit or two, until all of it is', (tester) async {
     Future<void> show(Grid grid, int? percent) => tester.pumpWidget(
       host(
         Shell(
@@ -87,8 +86,12 @@ void main() {
     final at = tester.getRect(find.text('MAP 42%'));
     await show(Grid.hidden, 42);
     expect(tester.getRect(find.text('MAP 42%')), at);
-    await show(Grid.hidden, null);
-    expect(find.textContaining('MAP '), findsNothing);
+    await show(Grid.shown, 8);
+    expect(tester.getRect(find.text('MAP  8%')), at);
+    for (final percent in [100, null]) {
+      await show(Grid.shown, percent);
+      expect(find.textContaining('MAP '), findsNothing);
+    }
   });
 
   testWidgets('a prompt sends what was entered', (tester) async {
