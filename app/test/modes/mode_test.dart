@@ -1144,12 +1144,17 @@ void main() {
       expect(reviewed(const MapMode(subPage: PointSubPage())), isNull);
     });
 
-    test('ends on entering ADD format or closing the sub-page', () {
+    test('pauses in ADD format, coming back on leaving it, however far a '
+        'point got, and ends on closing the sub-page', () {
       const reviewing = MapMode(subPage: PointSubPage(reviewing: 1));
-      expect(
-        step(reviewing, Action.toggleAdd).$1,
-        const MapMode(subPage: PointAdd()),
-      );
+      final adding = step(reviewing, Action.toggleAdd).$1;
+      expect(adding, const MapMode(subPage: PointAdd(reviewed: 1)));
+      expect(reviewed(adding), isNull);
+      expect(step(adding, Action.toggleAdd).$1, reviewing);
+      final (naming, _) = drop(adding, const [], const Place(lon: 0, lat: 0));
+      expect(step(naming, Action.toggleAdd).$1, reviewing);
+      final keying = step(adding, Action.toggleKeyPoint).$1;
+      expect(step(keying, Action.toggleAdd).$1, reviewing);
       expect(step(reviewing, Action.togglePoint).$1, const MapMode());
     });
   });

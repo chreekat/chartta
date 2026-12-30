@@ -128,7 +128,12 @@ final class PointDelete extends SubPage {
 
 /// The POINT sub-page in ADD format: adding a waypoint.
 final class PointAdd extends SubPage {
-  const PointAdd({this.naming, this.keyed, this.field = PointField.type});
+  const PointAdd({
+    this.naming,
+    this.keyed,
+    this.field = PointField.type,
+    this.reviewed,
+  });
 
   /// The index of the waypoint dropped and being described, if any.
   final int? naming;
@@ -140,18 +145,23 @@ final class PointAdd extends SubPage {
   /// What of [naming] or [keyed] is being prompted for.
   final PointField field;
 
+  /// The index of the waypoint under review when ADD format opened, if any.
+  final int? reviewed;
+
   @override
   bool operator ==(Object other) =>
       other is PointAdd &&
       other.naming == naming &&
       other.keyed == keyed &&
-      other.field == field;
+      other.field == field &&
+      other.reviewed == reviewed;
 
   @override
-  int get hashCode => Object.hash(naming, keyed, field);
+  int get hashCode => Object.hash(naming, keyed, field, reviewed);
 
   @override
-  String toString() => 'PointAdd(naming: $naming, keyed: $keyed, $field)';
+  String toString() =>
+      'PointAdd(naming: $naming, keyed: $keyed, $field, reviewed: $reviewed)';
 }
 
 /// A waypoint's type and label, keyed in before its place.
@@ -1468,26 +1478,31 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       ),
       null,
     ),
-  (MapMode(subPage: PointSubPage()) && final map, Action.toggleAdd) => (
-    map.copyWith(subPage: const PointAdd()),
-    null,
-  ),
   (
-    MapMode(subPage: PointAdd(naming: null, :final keyed)) && final map,
+    MapMode(subPage: PointSubPage(:final reviewing)) && final map,
+    Action.toggleAdd,
+  ) =>
+    (map.copyWith(subPage: PointAdd(reviewed: reviewing)), null),
+  (
+    MapMode(subPage: PointAdd(naming: null, :final keyed, :final reviewed)) &&
+        final map,
     Action.toggleKeyPoint,
   ) =>
     (
       map.copyWith(
-        subPage: keyed == null
-            ? const PointAdd(keyed: (type: PointType.waypoint, label: ''))
-            : const PointAdd(),
+        subPage: PointAdd(
+          keyed: keyed == null ? (type: PointType.waypoint, label: '') : null,
+          reviewed: reviewed,
+        ),
       ),
       null,
     ),
-  (MapMode(subPage: PointAdd()) && final map, Action.toggleAdd) => (
-    map.copyWith(subPage: const PointSubPage()),
-    null,
-  ),
+  // Leaving it reviews again the point under review before.
+  (
+    MapMode(subPage: PointAdd(:final reviewed)) && final map,
+    Action.toggleAdd,
+  ) =>
+    (map.copyWith(subPage: PointSubPage(reviewing: reviewed)), null),
 
   (
     MapMode(subPage: PointSubPage(:final reviewing)) && final map,
@@ -2031,7 +2046,15 @@ int? reviewed(Mode mode) => switch (mode) {
       final map =>
     _keyedAt(map, waypoints, keyed, position),
   final MapMode map => (
-    map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),
+    map.copyWith(
+      subPage: PointAdd(
+        naming: nextIndex(waypoints),
+        reviewed: switch (map.subPage) {
+          PointAdd(:final reviewed) => reviewed,
+          _ => null,
+        },
+      ),
+    ),
     addWaypoint(waypoints, position),
   ),
   RouteMenuMode() || PointMenuMode() => (mode, waypoints),
@@ -2074,11 +2097,21 @@ int? reviewed(Mode mode) => switch (mode) {
       ),
       retypeWaypoint(waypoints, index, PointType.values[choice]),
     ),
-  MapMode(subPage: PointAdd(naming: final index?, field: PointField.type)) &&
+  MapMode(
+        subPage: PointAdd(
+          naming: final index?,
+          field: PointField.type,
+          :final reviewed,
+        ),
+      ) &&
       final map =>
     (
       map.copyWith(
-        subPage: PointAdd(naming: index, field: PointField.label),
+        subPage: PointAdd(
+          naming: index,
+          field: PointField.label,
+          reviewed: reviewed,
+        ),
       ),
       retypeWaypoint(waypoints, index, PointType.values[choice]),
     ),
@@ -2086,6 +2119,7 @@ int? reviewed(Mode mode) => switch (mode) {
         subPage: PointAdd(
           keyed: (type: _, :final label),
           field: PointField.type,
+          :final reviewed,
         ),
       ) &&
       final map =>
@@ -2094,6 +2128,7 @@ int? reviewed(Mode mode) => switch (mode) {
         subPage: PointAdd(
           keyed: (type: PointType.values[choice], label: label),
           field: PointField.label,
+          reviewed: reviewed,
         ),
       ),
       waypoints,
@@ -2118,6 +2153,7 @@ int? reviewed(Mode mode) => switch (mode) {
         subPage: PointAdd(
           keyed: (:final type, label: _),
           field: PointField.label,
+          :final reviewed,
         ),
       ) &&
       final map =>
@@ -2126,6 +2162,7 @@ int? reviewed(Mode mode) => switch (mode) {
         subPage: PointAdd(
           keyed: (type: type, label: text),
           field: PointField.place,
+          reviewed: reviewed,
         ),
       ),
       waypoints,
