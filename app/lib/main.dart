@@ -424,7 +424,12 @@ class _MapPageState extends State<MapPage> {
         }
       case MapTap.directTo:
         if (_waypointAt(screen) case final index?) {
-          final (mode, navigation) = directTo(_mode, _navigation, index);
+          final (mode, navigation) = directTo(
+            _mode,
+            _navigation,
+            _route,
+            index,
+          );
           setState(() {
             _mode = mode;
             _navigation = navigation;

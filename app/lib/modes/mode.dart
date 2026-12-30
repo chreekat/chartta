@@ -2101,8 +2101,9 @@ typedef RouteRow = ({
 /// format, the chosen waypoint goes there unless the route has it already,
 /// as on the TSD, ending the choice; in DEL
 /// format, the point there leaves the route, [navigation] following either
-/// edit; in DIR format, [navigation] takes a direct route to it, ending
-/// the format. Otherwise its point is reviewed. END does only ADD's.
+/// edit; in DIR format, [navigation] goes on along the route from there,
+/// ending the format. Otherwise its point is reviewed. END does only
+/// ADD's.
 (Mode, List<int>, Navigation) pressRouteSlot(
   Mode mode,
   List<int> route,
@@ -2132,9 +2133,7 @@ typedef RouteRow = ({
     ),
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct))
       when position < route.length =>
-    switch (directTo(mode, navigation, route[position])) {
-      (final mode, final navigation) => (mode, route, navigation),
-    },
+    (_unformatted(mode), route, Navigation(leg: position)),
   _ when position < route.length => (
     review(mode, route[position]),
     route,
@@ -2143,10 +2142,22 @@ typedef RouteRow = ({
   _ => (mode, route, navigation),
 };
 
-/// DIR format's choice of the waypoint at [index]: [navigation] with a
-/// direct route to it, and [mode] out of DIR format.
-(Mode, Navigation) directTo(Mode mode, Navigation navigation, int index) =>
-    (_unformatted(mode), Navigation(leg: navigation.leg, direct: index));
+/// DIR format's choice of the waypoint at [index], [mode] leaving DIR
+/// format: a point on [route] becomes the next in its sequence, as if the
+/// ones before it were passed; any other gets a direct route, as on the
+/// TSD.
+(Mode, Navigation) directTo(
+  Mode mode,
+  Navigation navigation,
+  List<int> route,
+  int index,
+) => (
+  _unformatted(mode),
+  switch (route.indexOf(index)) {
+    -1 => Navigation(leg: navigation.leg, direct: index),
+    final position => Navigation(leg: position),
+  },
+);
 
 /// A tap on the waypoint at [index] in DEL format: [route] without it,
 /// [navigation] following.

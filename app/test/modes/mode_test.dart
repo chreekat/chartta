@@ -945,18 +945,31 @@ void main() {
       );
     });
 
-    test('in DIR format, a tap on any waypoint, or a route slot, sets a '
-        'direct route to its point and leaves DIR format', () {
+    test('in DIR format, a tap on a waypoint off the route sets a direct '
+        'route to it and leaves DIR format', () {
       const navigation = Navigation(leg: 1);
       expect(mapTap(dir), MapTap.directTo);
-      expect(directTo(dir, navigation, 4), (
+      expect(directTo(dir, navigation, [1, 2], 4), (
         rte,
         const Navigation(leg: 1, direct: 4),
+      ));
+    });
+
+    test('in DIR format, choosing a route point makes it the next in the '
+        'sequence, with no direct route, as on the TSD', () {
+      const navigation = Navigation(leg: 1, direct: 7);
+      expect(directTo(dir, navigation, [1, 2, 3], 3), (
+        rte,
+        const Navigation(leg: 2),
+      ));
+      expect(directTo(dir, navigation, [1, 2, 3], 1), (
+        rte,
+        const Navigation(),
       ));
       final (mode, route, next) = pressRouteSlot(dir, [1, 2], navigation, 0);
       expect(mode, rte);
       expect(route, [1, 2]);
-      expect(next, const Navigation(leg: 1, direct: 1));
+      expect(next, const Navigation());
     });
 
     test('ADD does not put a point into a route that has it already, as on '
