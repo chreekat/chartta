@@ -36,7 +36,7 @@ void main() {
     );
   });
 
-  test('the map\'s credit shows below any location trouble while due', () {
+  test('the map\'s credit shows below any location trouble', () {
     const credit = Advisory.openStreetMapCredit;
     expect(activeAdvisories(const Tracking(), credit: credit), {credit});
     expect(

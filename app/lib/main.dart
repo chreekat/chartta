@@ -186,7 +186,7 @@ class _MapPageState extends State<MapPage> {
   /// The advisories the user cleared, while they stay in force.
   Set<Advisory> _cleared = const {};
 
-  /// The map's credit, while it is due.
+  /// The map's credit, once the map's archive is known.
   Advisory? _credit;
 
   /// The app coming back to the foreground.
@@ -365,13 +365,11 @@ class _MapPageState extends State<MapPage> {
   List<Advisory> get _shownAdvisories =>
       shownAdvisories(activeAdvisories(_tracking, credit: _credit), _cleared);
 
-  /// Shows the map's credit for [creditTime], once per start of the app.
+  /// Shows the map's credit, until CLR, once per start of the app.
   Future<void> _showCredit() async {
     final kind = (await _archive).kind;
     if (kind == null || !mounted) return;
     setState(() => _credit = creditFor(kind));
-    await Future<void>.delayed(creditTime);
-    if (mounted) setState(() => _credit = null);
   }
 
   /// The map's archive, what it holds, and where its labels' glyphs are,

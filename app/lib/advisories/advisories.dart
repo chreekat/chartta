@@ -17,13 +17,8 @@ enum Advisory {
   landSurveyCredit,
 }
 
-/// How long the map's credit shows when the app starts: the least the
-/// OpenStreetMap Foundation's attribution guidelines ask for.
-const creditTime = Duration(seconds: 5);
-
 /// The advisories in force while [tracking]: location trouble, if any, or
-/// else no fix, once a check for one failed; and the map's [credit] while
-/// it is due.
+/// else no fix, once a check for one failed; and the map's [credit].
 Set<Advisory> activeAdvisories(Tracking tracking, {Advisory? credit}) => {
   ...switch ((tracking.trouble, tracking.check)) {
     (LocationTrouble.off, _) => {Advisory.locationOff},
