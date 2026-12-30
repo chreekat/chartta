@@ -76,9 +76,10 @@ does not otherwise say.
   what makes it read over any map color without a strip behind it. A
   drawn symbol is hollow, as on the TSD: black only inside its outlines,
   the map around them.
-- Nothing animates on its own: a key or a tap jumps the map or a list
-  to where it sends it, and nothing fades or bounces. Only a swipe moves
-  things smoothly: the map glides on after a flick, and a list slides
-  fast into its places. The one other motion answers the user too: an
-  entry the display can't take shakes its prompt, with a buzz, where the
-  TSD's keyboard flashes.
+- Things move only with the hand. The test for any motion is whether
+  the hand drives it, not whether pixels change: what a finger drags
+  follows it and what it flings carries on, while a key or a tap changes
+  the display at once, with no transition between before and after.
+  Feedback answering the hand passes too, such as a refused entry's
+  shake; a menu growing out of its key, or a list scrolling itself after
+  a paging press, does not.
