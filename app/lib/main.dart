@@ -210,8 +210,14 @@ class _MapPageState extends State<MapPage> {
       ),
       _ => null,
     },
-    credits: {...?_files?.sheets.held.values.map(creditFor)},
+    credits: _credits,
   );
+
+  /// Whose the sheets on the phone are.
+  Set<Advisory> get _credits => {...?_files?.sheets.held.values.map(creditFor)};
+
+  /// When each of [_credits] came into force.
+  Map<Advisory, DateTime> _creditsSince = const {};
 
   /// The app coming back to the foreground.
   final _resumed = StreamController<void>.broadcast();
@@ -232,8 +238,9 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// Every change is saved as it happens, the POINT sub-page kept
-  /// reviewing a point, a cleared advisory forgotten once out of force, and a
-  /// new waypoint's elevation read.
+  /// reviewing a point, a credit cleared after a while, a cleared
+  /// advisory forgotten once out of force, and a new waypoint's elevation
+  /// read.
   @override
   void setState(VoidCallback change) {
     super.setState(() {
@@ -242,7 +249,12 @@ class _MapPageState extends State<MapPage> {
         _mode,
         pointToReview(_navigation, _route, _waypoints),
       );
-      _cleared = stillCleared(_cleared, _advisories);
+      final now = DateTime.now();
+      _creditsSince = creditsSince(_creditsSince, _credits, now);
+      _cleared = stillCleared({
+        ..._cleared,
+        ...creditsDone(_creditsSince, now),
+      }, _advisories);
     });
     final settings = _settings;
     writeSettings(

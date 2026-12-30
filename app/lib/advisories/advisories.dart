@@ -41,6 +41,23 @@ Set<Advisory> activeAdvisories(
   ...credits,
 };
 
+/// How long a credit shows before it clears itself.
+const creditShown = Duration(minutes: 2);
+
+/// When each of the [credits] in force at [now] came into force, those of
+/// [since] having been in force before.
+Map<Advisory, DateTime> creditsSince(
+  Map<Advisory, DateTime> since,
+  Set<Advisory> credits,
+  DateTime now,
+) => {for (final credit in credits) credit: since[credit] ?? now};
+
+/// The credits shown long enough at [now], in force [since].
+Set<Advisory> creditsDone(Map<Advisory, DateTime> since, DateTime now) => {
+  for (final MapEntry(key: credit, value: from) in since.entries)
+    if (now.difference(from) >= creditShown) credit,
+};
+
 /// The [active] advisories still to show, in a fixed order, less those
 /// the user [cleared].
 List<Advisory> shownAdvisories(Set<Advisory> active, Set<Advisory> cleared) => [

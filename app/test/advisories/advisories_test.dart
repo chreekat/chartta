@@ -53,6 +53,22 @@ void main() {
     );
   });
 
+  test('a credit is done two minutes after it came into force, each by its '
+      'own clock, and starts over when it returns', () {
+    const osm = Advisory.openStreetMapCredit;
+    const mml = Advisory.landSurveyCredit;
+    final start = DateTime(2026);
+    DateTime at(int seconds) => start.add(Duration(seconds: seconds));
+    var since = creditsSince(const {}, {osm}, start);
+    since = creditsSince(since, {osm, mml}, at(60));
+    expect(creditsDone(since, at(119)), isEmpty);
+    expect(creditsDone(since, at(120)), {osm});
+    expect(creditsDone(since, at(180)), {osm, mml});
+    since = creditsSince(since, {osm}, at(200));
+    since = creditsSince(since, {osm, mml}, at(300));
+    expect(creditsDone(since, at(301)), {osm});
+  });
+
   test('advisories read as the EUFD writes them', () {
     expect(Advisory.values.map(advisoryText), [
       'LOCATION OFF',
