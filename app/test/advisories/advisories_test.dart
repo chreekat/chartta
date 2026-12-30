@@ -75,7 +75,7 @@ void main() {
       'LOCATION REFUSED',
       'NO GPS FIX',
       'NO MAP DETAIL HERE',
-      'MAP DETAIL NOT REACHED',
+      'MAP DOWNLOAD FAILED',
       'MAP © OPENSTREETMAP',
       'MAP © MAANMITTAUSLAITOS',
     ]);

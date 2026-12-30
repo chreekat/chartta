@@ -76,7 +76,7 @@ String advisoryText(Advisory advisory) => switch (advisory) {
   Advisory.locationRefused => 'LOCATION REFUSED',
   Advisory.noFix => 'NO GPS FIX',
   Advisory.noDetail => 'NO MAP DETAIL HERE',
-  Advisory.detailNotReached => 'MAP DETAIL NOT REACHED',
+  Advisory.detailNotReached => 'MAP DOWNLOAD FAILED',
   Advisory.openStreetMapCredit => 'MAP © OPENSTREETMAP',
   Advisory.landSurveyCredit => 'MAP © MAANMITTAUSLAITOS',
 };
