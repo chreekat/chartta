@@ -168,7 +168,8 @@ void main() {
       expect(sheets.trouble(_fine), isNull);
     });
 
-    test('trouble is over once more of a sheet comes', () async {
+    test('trouble is over, and how much is here known, once some of a sheet '
+        'comes', () async {
       for (final failure in [FetchFailure.noAnswer, FetchFailure.notServed]) {
         final sheets = open()..want({_fine});
         await end(failure);
@@ -176,6 +177,10 @@ void main() {
         expect(sheets.mapPercent, isNull);
         now = now.add(const Duration(minutes: 1));
         sheets.want({_fine});
+        expect(sheets.mapPercent, isNull);
+        changed = Completer();
+        gain(0);
+        expect(sheets.mapPercent, 0);
         changed = Completer();
         gain(0.42);
         expect(changed.isCompleted, isTrue);

@@ -177,14 +177,13 @@ class Sheets {
   /// The piece on its way.
   ({Piece piece, HttpClient client})? _current;
 
-  /// How much of [_current] is here, in percent.
-  int _percent = 0;
+  /// How much of [_current] is here, in percent; null until some of it comes.
+  int? _percent;
 
-  /// How much of the map on its way is here, in percent; null when none is.
+  /// How much of the map now coming is here, in percent; null when none is
+  /// coming, though one may have been asked for.
   int? get mapPercent => switch (_current) {
-    (piece: (sheet: _, archive: Archive.map), client: _)
-        when _silence == null =>
-      _percent,
+    (piece: (sheet: _, archive: Archive.map), client: _) => _percent,
     _ => null,
   };
 
@@ -297,7 +296,7 @@ class Sheets {
       final client = fetchClient();
       _abandoned = false;
       _current = (piece: piece, client: client);
-      _percent = 0;
+      _percent = null;
       try {
         final coming = piece;
         await fetch(
@@ -324,11 +323,7 @@ class Sheets {
   /// having come.
   void _comes(Piece piece, double fraction) {
     final percent = (fraction * 100).floor();
-    if (_silence == null &&
-        !_refused.containsKey(piece) &&
-        percent == _percent) {
-      return;
-    }
+    if (percent == _percent) return;
     _percent = percent;
     _silence = null;
     _refused.remove(piece);
