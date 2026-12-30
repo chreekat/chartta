@@ -30,7 +30,7 @@ what it got against `sha256`.
 cd chart && nix develop path:.
 echo 'KEYS={"me":"secret"}' > .dev.vars
 node publish.js ../pipeline/out/sheets --local
-wrangler dev
+wrangler dev --no-bundle
 ```
 
 Then, from `app/`'s dev shell:
