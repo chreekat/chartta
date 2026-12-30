@@ -938,10 +938,11 @@ const _windowPadding = EdgeInsets.symmetric(
 );
 
 /// The room beside a window's text.
-const double _windowPaddingX = 4;
+const double _windowPaddingX = 3;
 
-/// The room above and below a window's text.
-const double _windowPaddingY = 2;
+/// The room above and below a window's text: with the room its lines
+/// hold, its lines' distance apart, as on the TSD.
+const double _windowPaddingY = labelFontSize * labelDescent;
 
 /// The shadow that lifts the status window off the map.
 const _windowShadow = [
@@ -1758,7 +1759,6 @@ class _StatusWindowState extends State<_StatusWindow>
           Row(
             children: [
               Text(prompt, style: style),
-              const SizedBox(width: 8),
               Expanded(
                 child: _PromptField(
                   // A new prompt starts afresh.

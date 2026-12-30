@@ -50,7 +50,7 @@ class SoftKey extends StatelessWidget {
   static const double minHeight = 56;
 
   /// The margin between the label and its box, on each side.
-  static const double boxMargin = 2;
+  static const double boxMargin = 1;
 
   /// The width of the box's line.
   static const double boxWidth = 2.5;
@@ -60,6 +60,14 @@ class SoftKey extends StatelessWidget {
 
   /// How far a label's text sits inside its box's outer edge.
   static const double _textInset = boxWidth + boxMargin;
+
+  /// The room a line of label text holds above its capitals and below its
+  /// baseline: Chartta Mono centers its capitals in the line.
+  static const double _lineRoom = labelFontSize * labelDescent;
+
+  /// How far a data entry's box reaches past its value's line, above and
+  /// below.
+  static const double _entryOverhang = _textInset - _lineRoom;
 
   /// The width of the bar marking a disabled key.
   static const double _barWidth = 5;
@@ -89,9 +97,10 @@ class SoftKey extends StatelessWidget {
 
   /// The label as text. A data entry key's, a name ending in `>` over a
   /// value, has the value against the same edge as the name, set below it
-  /// by its box's margin and line; boxed while [KeyDisplay.entering], the
-  /// box overhanging the edge, as on the TSD (DCS AH-64D manual, p. 169).
-  /// The box never overlaps the name, and never moves the text.
+  /// by room for its box; boxed while [KeyDisplay.entering], the box
+  /// hugging the value and overhanging the edge, as on the TSD (DCS AH-64D
+  /// manual, p. 169). The box never overlaps the name, and never moves the
+  /// text.
   Widget _text(Color ink, Color paper, {required bool boxed}) {
     final lines = label.split('\n');
     if (lines.length < 2 || !lines.first.endsWith('>')) {
@@ -107,7 +116,10 @@ class SoftKey extends StatelessWidget {
       children: [
         _line(lines.first, ink, paper, boxed: boxed),
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: _textInset),
+          // The box's line between the glyphs, a margin off either.
+          padding: const EdgeInsets.only(
+            top: _entryOverhang + SoftKey.boxMargin - _lineRoom,
+          ),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -116,8 +128,8 @@ class SoftKey extends StatelessWidget {
                 Positioned.fill(
                   left: -_textInset,
                   right: -_textInset,
-                  top: -_textInset,
-                  bottom: -_textInset,
+                  top: -_entryOverhang,
+                  bottom: -_entryOverhang,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
