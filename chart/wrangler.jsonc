@@ -1,0 +1,10 @@
+{
+  "name": "chart",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-30",
+  "routes": [{ "pattern": "chart.chartta.fi", "custom_domain": true }],
+  "workers_dev": false,
+  "r2_buckets": [{ "binding": "CHART", "bucket_name": "chart" }],
+  // The secret KEYS holds each key by its holder's name, as JSON.
+  "observability": { "enabled": true }
+}

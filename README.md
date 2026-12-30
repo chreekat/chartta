@@ -44,7 +44,10 @@ dart run bin/osm.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
 dart run bin/elevation.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
 ```
 
-Put an area's archives where the app looks for them, and run the app:
+The app's `LOAD` key fetches the test area's archives from the service in
+`chart/`; [its README](chart/README.md) says how to run that on the
+laptop, as it is not deployed yet. Or put an area's archives where the
+app looks for them by hand, and run the app:
 
 ```sh
 adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/map.pmtiles

@@ -73,8 +73,8 @@ for, and an interrupted download resumes with a range request.
 saying which archives exist: at least each one's object path, hash and
 size, and beyond that what the app turns out to need. It is the only
 path whose content
-changes, so it alone has a short cache life with
-`stale-while-revalidate`. Its fields are only ever added, and readers
+changes, so it alone has a short cache life: a
+minute. Its fields are only ever added, and readers
 are expected to ignore what they do not know, so a manifest written
 today is readable by any client written before it. Breaking that would
 need a new path prefix and serving both.
@@ -189,16 +189,10 @@ and a Worker's response has none **(verified)**.
 
 Each ends in something that can be shown with `curl` or the app.
 
-1. **A tracer bullet: one archive, served.** The whole path, built by
-   hand.
-   - The app fetches the test area's archives from chart.chartta.fi, and
-     the manifest holds what that fetch used and nothing more.
-   - Publish uploads the archives content-addressed, with that
-     manifest.
-   - chart.chartta.fi serves them from the edge; a second fetch is a
-     cache hit.
-   - A key on the edge's list fetches; no key or an unknown one gets a
-     401.
+1. **A tracer bullet: one archive, served.** The app, publish and the
+   Worker are in the code and work against each other on one machine.
+   - chart.chartta.fi serves the test area's archives from the edge to
+     the app on a phone; a second fetch is a cache hit.
 2. **A release published.** A release's form is fixed by what publish
    needs to write the manifest. Publish takes one from chart-sourcing.md
    and uploads only its new objects, manifest last; a second publish of

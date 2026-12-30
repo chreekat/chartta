@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Publishes two small archives to a Worker on this machine and fetches them
+# with curl and with the app's own code. Needs app/'s dev shell for `dart`,
+# besides this one's: `nix develop path:../app -c nix develop path:. -c ./test.sh`.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+port=${PORT:-8799}
+manifest=http://localhost:$port/v1/test/manifest.json
+map=$PWD/../app/test/map/osm.pmtiles
+elevation=$PWD/../app/test/elevation/taivaskero.pmtiles
+tmp=$(mktemp -d)
+trap 'kill "${server:-}" 2>/dev/null || true; wait; rm -rf "$tmp"' EXIT
+
+fail() {
+  echo "FAIL: $1" >&2
+  cat "$tmp/log" >&2
+  exit 1
+}
+
+# Tries a command until it succeeds, for up to a minute while the server runs.
+await() {
+  local deadline=$((SECONDS + 60))
+  until "$@"; do
+    kill -0 "$server" 2>/dev/null || fail 'the server stopped'
+    [ $SECONDS -lt $deadline ] || fail "still not so after a minute: $*"
+    sleep 0.2
+  done
+}
+
+node publish.js test "$map" "$elevation" --local --persist-to "$tmp/state"
+
+wrangler dev --port "$port" --persist-to "$tmp/state" --var 'KEYS:{"tester":"secret"}' \
+  >"$tmp/log" 2>&1 &
+server=$!
+
+status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+key=(-H 'Authorization: Bearer secret')
+ready() { [ "$(status "${key[@]}" "$manifest")" = 200 ]; }
+await ready
+
+[ "$(status "$manifest")" = 401 ] || fail 'no key is refused'
+[ "$(status -H 'Authorization: Bearer other' "$manifest")" = 401 ] || fail 'an unknown key is refused'
+[ "$(status "${key[@]}" "${manifest/test/none}")" = 404 ] || fail 'an unknown region is not found'
+
+object=http://localhost:$port/v1/o/$(sha256sum "$map" | cut -d' ' -f1)
+curl -s "${key[@]}" "$object" | cmp - "$map" || fail 'an archive is served as published'
+hit() { curl -s -D - -o /dev/null "${key[@]}" "$object" | grep -qi '^cf-cache-status: hit'; }
+await hit
+[ "$(status "$object")" = 401 ] || fail 'a cached archive needs a key too'
+# Once cached and once not: the elevation has not been fetched yet.
+for archive in "$map" "$elevation"; do
+  curl -s "${key[@]}" -H 'Range: bytes=1000-' "${object%/*}/$(sha256sum "$archive" | cut -d' ' -f1)" |
+    cmp - <(tail -c +1001 "$archive") || fail 'a range is served'
+done
+
+# The app, its map already begun.
+mkdir "$tmp/phone"
+head -c 5000 "$map" >"$tmp/phone/${object##*/}.part"
+(cd ../app && dart run tool/fetch.dart "$manifest" secret "$tmp/phone")
+cmp "$tmp/phone/map.pmtiles" "$map" || fail 'the app has the map'
+cmp "$tmp/phone/elevation.pmtiles" "$elevation" || fail 'the app has the elevation'
+[ "$(ls "$tmp/phone" | wc -l)" = 2 ] || fail 'the app leaves no parts behind'
+grep -q '"status":206' "$tmp/log" || fail 'the app resumes'
+echo PASS
