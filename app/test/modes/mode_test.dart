@@ -279,12 +279,13 @@ void main() {
       ));
     });
 
-    test('shows the index the next waypoint will get', () {
+    test('shows the next waypoint\'s review window, empty but for its '
+        'index, as on the TSD', () {
       const here = Place(lon: 24.1, lat: 68.0);
       const one = [Waypoint(index: 1, position: here)];
       expect(
         status(const MapMode(subPage: PointAdd()), one, date: date),
-        const StatusLine('W02'),
+        PointReview(nextPointLines('W02').join('\n')),
       );
       expect(
         status(const MapMode(subPage: PointSubPage()), one, date: date),
@@ -524,8 +525,11 @@ void main() {
       expect(step(review(rte, 2), Action.toggleRouteDraw).$1, draw);
     });
 
-    test('in DRAW format, the status window shows the next index', () {
-      expect(status(draw, waypoints, date: date), const StatusLine('W07'));
+    test('in DRAW format, the next waypoint\'s empty review window shows', () {
+      expect(
+        status(draw, waypoints, date: date),
+        PointReview(nextPointLines('W07').join('\n')),
+      );
     });
 
     test('in DRAW format, a tap clear of every waypoint drops one there at '

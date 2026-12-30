@@ -87,3 +87,11 @@ typedef _Measures = ({String bearing, String distance, String times});
 String clockText(DateTime time) =>
     '${time.hour.toString().padLeft(2, '0')}:'
     '${time.minute.toString().padLeft(2, '0')}';
+
+/// The review window of the point to be numbered [indexText], before it
+/// is placed: its number, its data still to come, as on the TSD.
+List<String> nextPointLines(String indexText) => [
+  '$indexText ...'.padRight(_width),
+  ''.padRight(_width),
+  ''.padRight(_width),
+];

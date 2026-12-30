@@ -84,6 +84,15 @@ void main() {
       expect(lines[1], endsWith(' 29.5 KM'));
     });
 
+    test('before a point is placed, shows only its index, its data to '
+        'come', () {
+      expect(nextPointLines('W13'), [
+        'W13 ...                            ',
+        '                                   ',
+        '                                   ',
+      ]);
+    });
+
     test('marks the southern and western hemispheres', () {
       final south = Waypoint(
         index: 12,

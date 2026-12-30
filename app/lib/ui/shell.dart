@@ -1703,14 +1703,13 @@ class _StatusWindow extends StatelessWidget {
           border: Border.all(color: _dimmed(scheme), width: SoftKey.boxWidth),
           boxShadow: _windowShadow,
         ),
-        StatusLine() || TextPrompt() => BoxDecoration(
+        TextPrompt() => BoxDecoration(
           color: scheme.surface,
           border: Border.all(color: scheme.onSurface, width: SoftKey.boxWidth),
           boxShadow: _windowShadow,
         ),
       },
       child: switch (status) {
-        StatusLine(:final text) ||
         PointReview(:final text) => Text(text, style: style),
         ChoicePrompt(:final prompt) => Text(
           prompt,
@@ -1736,7 +1735,7 @@ class _StatusWindow extends StatelessWidget {
     );
     return switch (status) {
       PointReview() => Center(heightFactor: 1, child: window),
-      StatusLine() || TextPrompt() => window,
+      TextPrompt() => window,
       // Beside the prompt, sharing its border, rising from its line.
       ChoicePrompt(:final choices) => Row(
         crossAxisAlignment: CrossAxisAlignment.end,

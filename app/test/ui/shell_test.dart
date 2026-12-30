@@ -93,7 +93,11 @@ void main() {
       host(
         Shell(
           mode: const MapMode(subPage: PointSubPage()),
-          status: const StatusLine('W01'),
+          status: const TextPrompt(
+            prompt: 'W01 LABEL:',
+            limit: 10,
+            initial: '',
+          ),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
         ),
@@ -103,7 +107,7 @@ void main() {
     const mode = MapMode(subPage: PointSubPage());
     final l1 = tester.getRect(slot(mode, (k) => k.left, 0));
     expect(l1.left, screen.left);
-    final window = tester.getRect(find.text('W01'));
+    final window = tester.getRect(find.text('W01 LABEL:'));
     expect(
       window.bottom,
       lessThan(tester.getRect(slot(mode, (k) => k.bottom, 2)).top),
@@ -377,7 +381,10 @@ void main() {
       'N68 10.39',
       position: const ['', 'N68 10.39 E024 5.53'],
     );
-    final status = await line('W01', status: const StatusLine('W01'));
+    final status = await line(
+      'W01 LABEL:',
+      status: const TextPrompt(prompt: 'W01 LABEL:', limit: 10, initial: ''),
+    );
     expect(status.bottom, moreOrLessEquals(position.bottom, epsilon: 1));
   });
 

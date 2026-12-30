@@ -1465,22 +1465,6 @@ sealed class Status {
   const Status();
 }
 
-/// A line of text.
-final class StatusLine extends Status {
-  const StatusLine(this.text);
-
-  final String text;
-
-  @override
-  bool operator ==(Object other) => other is StatusLine && other.text == text;
-
-  @override
-  int get hashCode => text.hashCode;
-
-  @override
-  String toString() => 'StatusLine($text)';
-}
-
 /// A waypoint's review, as [text]: information over the map rather than
 /// on it.
 final class PointReview extends Status {
@@ -1611,7 +1595,7 @@ Status? status(
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
       subPage: RouteSubPage(format: RouteFormat.draw),
-    ) => StatusLine(nextIndexText(waypoints)),
+    ) => PointReview(nextPointLines(nextIndexText(waypoints)).join('\n')),
     _ => null,
   };
 }
