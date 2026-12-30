@@ -1520,25 +1520,34 @@ final class TextPrompt extends Status {
     required this.prompt,
     required this.limit,
     this.initial = '',
+    this.keys = PromptKeys.letters,
   });
 
   final String prompt;
   final int limit;
   final String initial;
 
+  /// The keyboard it brings up.
+  final PromptKeys keys;
+
   @override
   bool operator ==(Object other) =>
       other is TextPrompt &&
       other.prompt == prompt &&
       other.limit == limit &&
-      other.initial == initial;
+      other.initial == initial &&
+      other.keys == keys;
 
   @override
-  int get hashCode => Object.hash(prompt, limit, initial);
+  int get hashCode => Object.hash(prompt, limit, initial, keys);
 
   @override
-  String toString() => 'TextPrompt($prompt, $limit, $initial)';
+  String toString() => 'TextPrompt($prompt, $limit, $initial, $keys)';
 }
+
+/// The keyboard a text prompt brings up: letters and digits, or only
+/// digits, for an entry that takes nothing else.
+enum PromptKeys { letters, digits }
 
 /// The status window in [mode] on [date], given the [waypoints] on the map,
 /// the [elevations] known of their places, in meters, and the phone's
@@ -1556,7 +1565,13 @@ Status? status(
     subPage: PointSubPage(prompt: PointPrompt.point) ||
         RouteSubPage(prompt: PointPrompt.point),
   )) {
-    return const TextPrompt(prompt: 'POINT:', limit: indexLimit);
+    // Holding the W every waypoint's number starts with, the rest digits.
+    return const TextPrompt(
+      prompt: 'POINT:',
+      limit: indexLimit,
+      initial: 'W',
+      keys: PromptKeys.digits,
+    );
   }
   if (mode case MapMode(
     subPage: PointEdit(reviewing: final index?, field: final field?),

@@ -1715,22 +1715,24 @@ class _StatusWindow extends StatelessWidget {
           prompt,
           style: style.copyWith(color: _dimmed(scheme)),
         ),
-        TextPrompt(:final prompt, :final limit, :final initial) => Row(
-          children: [
-            Text(prompt, style: style),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _PromptField(
-                // A new prompt starts afresh.
-                key: ValueKey(prompt),
-                initial: initial,
-                limit: limit,
-                style: style,
-                onSubmitted: onText,
+        TextPrompt(:final prompt, :final limit, :final initial, :final keys) =>
+          Row(
+            children: [
+              Text(prompt, style: style),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PromptField(
+                  // A new prompt starts afresh.
+                  key: ValueKey(prompt),
+                  initial: initial,
+                  limit: limit,
+                  keys: keys,
+                  style: style,
+                  onSubmitted: onText,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
       },
     );
     return switch (status) {
@@ -1828,6 +1830,7 @@ class _PromptField extends StatefulWidget {
   const _PromptField({
     required this.initial,
     required this.limit,
+    required this.keys,
     required this.style,
     required this.onSubmitted,
     super.key,
@@ -1835,6 +1838,7 @@ class _PromptField extends StatefulWidget {
 
   final String initial;
   final int limit;
+  final PromptKeys keys;
   final TextStyle style;
   final void Function(String text) onSubmitted;
 
@@ -1858,6 +1862,10 @@ class _PromptFieldState extends State<_PromptField> {
     style: widget.style,
     cursorColor: widget.style.color,
     textCapitalization: TextCapitalization.characters,
+    keyboardType: switch (widget.keys) {
+      PromptKeys.letters => TextInputType.text,
+      PromptKeys.digits => TextInputType.number,
+    },
     textInputAction: TextInputAction.done,
     inputFormatters: [
       LengthLimitingTextInputFormatter(widget.limit),

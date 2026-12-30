@@ -159,7 +159,12 @@ void main() {
           waypoints,
           date: DateTime(2026),
         ),
-        const TextPrompt(prompt: 'POINT:', limit: indexLimit),
+        const TextPrompt(
+          prompt: 'POINT:',
+          limit: indexLimit,
+          initial: 'W',
+          keys: PromptKeys.digits,
+        ),
       );
     });
 
@@ -857,7 +862,12 @@ void main() {
       expect(step(asking, Action.togglePointPrompt).$1, add);
       expect(
         status(asking, waypoints, date: date),
-        const TextPrompt(prompt: 'POINT:', limit: indexLimit),
+        const TextPrompt(
+          prompt: 'POINT:',
+          limit: indexLimit,
+          initial: 'W',
+          keys: PromptKeys.digits,
+        ),
       );
     });
 
