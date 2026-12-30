@@ -14,6 +14,7 @@ import 'tracking/tracking.dart';
 import 'geo/geo.dart';
 import 'location/gps.dart';
 import 'map/brightness.dart';
+import 'map/fetch.dart';
 import 'map/glyphs.dart';
 import 'map/map_view.dart';
 import 'map/pick.dart';
@@ -26,7 +27,17 @@ import 'store/nav.dart';
 import 'store/settings.dart';
 import 'store/store.dart';
 import 'ui/hue.dart';
+import 'ui/no_map.dart';
 import 'ui/shell.dart';
+
+/// The manifest naming the archives the app loads.
+const _manifest = String.fromEnvironment(
+  'CHART_MANIFEST',
+  defaultValue: 'https://chart.chartta.fi/v1/pallas/manifest.json',
+);
+
+/// The key shown to chart.chartta.fi, its holder's own.
+const _chartKey = String.fromEnvironment('CHART_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -365,7 +376,7 @@ class _MapPageState extends State<MapPage> {
   List<Advisory> get _shownAdvisories =>
       shownAdvisories(activeAdvisories(_tracking, credit: _credit), _cleared);
 
-  /// Shows the map's credit, until CLR, once per start of the app.
+  /// Shows the map's credit, until CLR.
   Future<void> _showCredit() async {
     final kind = (await _archive).kind;
     if (kind == null || !mounted) return;
@@ -374,29 +385,50 @@ class _MapPageState extends State<MapPage> {
 
   /// The map's archive, what it holds, and where its labels' glyphs are,
   /// once the app's directories are known.
-  late final Future<({String path, MapKind? kind, String glyphsDir})> _archive =
+  late Future<({String path, MapKind? kind, String glyphsDir})> _archive =
       _findArchive();
 
-  /// `map.pmtiles` in the app's external files directory, where `adb push`
-  /// can write without root; the glyphs installed in its support directory.
+  /// The map's archive in the app's external files directory, where
+  /// `adb push` can write without root; the glyphs installed in its support directory.
   Future<({String path, MapKind? kind, String glyphsDir})>
   _findArchive() async {
     final dir = await getExternalStorageDirectory();
-    final path = p.join(dir?.path ?? '/', 'map.pmtiles');
+    final path = p.join(dir?.path ?? '/', archiveNames.map);
     final support = await getApplicationSupportDirectory();
     final glyphsDir = p.join(support.path, 'glyphs');
     await installGlyphs(glyphsDir);
     return (path: path, kind: await mapKindOf(path), glyphsDir: glyphsDir);
   }
 
+  /// Loads the map into [dir], then draws it, shows its credit and reads
+  /// the elevations it came with.
+  Future<void> _load(
+    String dir,
+    void Function(int bytes, int of) onProgress,
+  ) async {
+    await fetchArchives(
+      Uri.parse(_manifest),
+      key: _chartKey,
+      dir: dir,
+      onProgress: onProgress,
+    );
+    if (!mounted) return;
+    _elevationsAsked.clear();
+    setState(() => _archive = _findArchive());
+    unawaited(_showCredit());
+  }
+
   /// Reads the elevations of the waypoints' places not asked for yet from
-  /// `elevation.pmtiles` beside the map's archive.
+  /// the elevation archive beside the map's.
   Future<void> _readElevations() async {
     final places = {for (final waypoint in _waypoints) waypoint.position}
         .difference(_elevationsAsked);
     if (places.isEmpty) return;
     _elevationsAsked.addAll(places);
-    final path = p.join(p.dirname((await _archive).path), 'elevation.pmtiles');
+    final path = p.join(
+      p.dirname((await _archive).path),
+      archiveNames.elevation,
+    );
     final read = await elevationsAt(path, places);
     if (mounted && read.isNotEmpty) {
       setState(() => _elevations = {..._elevations, ...read});
@@ -536,7 +568,12 @@ class _MapPageState extends State<MapPage> {
           final archive = snapshot.data;
           if (archive == null) return const SizedBox.expand();
           final (:path, :kind, :glyphsDir) = archive;
-          if (kind == null) return Center(child: Text('NO MAP AT $path'));
+          if (kind == null) {
+            return NoMap(
+              path: path,
+              load: (onProgress) => _load(p.dirname(path), onProgress),
+            );
+          }
           // The chrome's ink at the chosen hue; see ui/hue.dart.
           final theme = Theme.of(context);
           return Theme(

@@ -40,7 +40,7 @@ over gestures so the design language in DESIGN.md is enforceable.
 
 4. **Offline is the only path.** The map reads tiles from a local
    archive, full stop. Rendering never blocks on the network, and never
-   issues a request on its own.
+   issues a request on its own; only a key press loads a map.
 
 5. **Modes are a sum type.** The TSD page model is a state machine: each
    mode carries the state it needs and nothing else, everything a mode
@@ -74,6 +74,7 @@ over gestures so the design language in DESIGN.md is enforceable.
 ## Repository layout
 
     app/        the Flutter app
+    chart/      serves the app its archives, as chart.chartta.fi
     bin/        laptop tools for reaching the phone
     pipeline/   turns official map data into the archives the app reads
 

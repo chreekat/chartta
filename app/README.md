@@ -39,5 +39,6 @@ The chartta Flutter app. The root README says how to run it.
 - **Build-time downloads outside Nix.** `maplibre_native_ffi` downloads
   the prebuilt MapLibre Native C library from GitHub releases on the first
   build.
-- **The archive is pushed by hand** to the app's external files directory;
-  the AREAS mode will fetch it from static storage instead.
+- **One area is loaded, once.** `LOAD` shows only while the phone has no
+  map, and fetches the one manifest the build names (`CHART_MANIFEST`,
+  `CHART_KEY`; see `chart/README.md`).
