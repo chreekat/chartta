@@ -50,11 +50,17 @@ have them.
 
     release ──publish──▶ R2 ◀── Worker ◀── client
 
-**A release comes in; delivery does not look inside it.** A release is a
-region's archives, each under a name the release gives it, and a
-description of each: what it was made from, its licenses and
-attribution. Delivery passes the description through untouched and asks
-only that every archive be at most 512 MB, the reason below.
+**The API is found by experiment, from the app backwards.** What the app
+needs decides the API between chart.chartta.fi and its clients; the API
+decides what publish needs; and that decides what a release holds. Each
+is found in that order, by trying it against the one before, and fixed
+only once it works. This plan fixes only what follows from caching,
+permission and compatibility.
+
+**A release comes in; delivery does not look inside it.** A release is
+a region's archives and whatever else the manifest turns out to need.
+Delivery asks only that every archive be at most 512 MB, the reason
+below.
 
 **Objects are immutable and content-addressed.** An archive is stored
 under the SHA-256 of its bytes. Nothing at such a path ever changes, so
@@ -64,8 +70,9 @@ one object, a client can check what it got against the name it asked
 for, and an interrupted download resumes with a range request.
 
 **One small mutable thing per region: the manifest.** A JSON document
-listing each archive's name, object path, hash and size, with its
-description from the release. It is the only path whose content
+saying which archives exist: at least each one's object path, hash and
+size, and beyond that what the app turns out to need. It is the only
+path whose content
 changes, so it alone has a short cache life with
 `stale-while-revalidate`. Its fields are only ever added, and readers
 are expected to ignore what they do not know, so a manifest written
@@ -169,8 +176,8 @@ and a Worker's response has none **(verified)**.
   nothing up to about 300 people and $0.17 each at 1,000; a person
   taking all of Finland once costs $4.30 each at 100 and $4.60 each at
   1,000 **(estimate)**.
-- **Licensing.** The manifest carries each archive's licenses and
-  attribution as the release gave them.
+- **Licensing.** Each archive's licenses and attribution reach the
+  client with it; where they travel is found with the rest of the API.
 - **Privacy.** The service learns which archives a key's holder fetched,
   which can say where they mean to go. Edge logs keep whose key it was
   and the object, nothing finer, and only as long as abuse needs.
@@ -180,16 +187,19 @@ and a Worker's response has none **(verified)**.
 
 ## Milestones
 
-Each ends in something that can be shown with `curl`.
+Each ends in something that can be shown with `curl` or the app.
 
 1. **A tracer bullet: one archive, served.** The whole path, built by
    hand.
-   - Publish uploads today's test-area archives content-addressed, with a
+   - The app fetches the test area's archives from chart.chartta.fi, and
+     the manifest holds what that fetch used and nothing more.
+   - Publish uploads the archives content-addressed, with that
      manifest.
    - chart.chartta.fi serves them from the edge; a second fetch is a
      cache hit.
    - A key on the edge's list fetches; no key or an unknown one gets a
      401.
-2. **A release published.** Publish takes a release from
-   chart-sourcing.md and uploads only its new objects, manifest last; a
-   second publish of the same release uploads nothing.
+2. **A release published.** A release's form is fixed by what publish
+   needs to write the manifest. Publish takes one from chart-sourcing.md
+   and uploads only its new objects, manifest last; a second publish of
+   the same release uploads nothing.
