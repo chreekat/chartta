@@ -1238,13 +1238,14 @@ void main() {
       expect(mapTap(const MapMode(subPage: PointAdd(naming: 1))), isNull);
     });
 
-    test('entering the label names it and leaves ADD format', () {
+    test('entering the label names it and leaves ADD format, reviewing '
+        'it', () {
       final (mode, waypoints) = enterText(
         const MapMode(subPage: PointAdd(naming: 1, field: PointField.label)),
         one,
         'lunch',
       );
-      expect(mode, const MapMode(subPage: PointSubPage()));
+      expect(mode, const MapMode(subPage: PointSubPage(reviewing: 1)));
       expect(waypoints.single.mapText, 'LUNCH');
     });
 

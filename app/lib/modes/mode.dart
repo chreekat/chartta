@@ -1931,7 +1931,7 @@ int? reviewed(Mode mode) => switch (mode) {
   MapMode(subPage: PointAdd(naming: final index?, field: PointField.label)) &&
       final map =>
     (
-      map.copyWith(subPage: const PointSubPage()),
+      map.copyWith(subPage: PointSubPage(reviewing: index)),
       nameWaypoint(waypoints, index, text),
     ),
   MapMode(
