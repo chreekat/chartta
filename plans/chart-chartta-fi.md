@@ -82,11 +82,13 @@ change, say to put a license class in it, without an old client
 noticing.
 
 **Publish uploads only new objects, then the manifest.** Objects first,
-manifest last, so no manifest names an object that is not there. An
-object no manifest has named for a grace period is deleted; the period
-outlasts the longest a client could sit on an old manifest before
-fetching, which is open. Publish is a one-shot program that runs where
-the release was built.
+manifest last, so no manifest names an object that is not there.
+Nothing is ever deleted, so every object any manifest ever named stays
+fetchable, however old the manifest a client holds. Publish is a
+one-shot program that runs where the release was built.
+
+**It lives in this repository**, in `chart/` beside `app/` and
+`pipeline/`: the Worker and publish.
 
 **Permission is one check at the edge, a hole to fill later.** Every
 request passes through a single function at the edge, "may this request
@@ -105,12 +107,16 @@ nothing else in the design changes.
 **Serving on Cloudflare: R2 behind a Worker.** It is the one provider at
 hand with both a global edge and free egress from its own storage. AWS
 and Google charge for every byte out; Hetzner and Vultr have no edge.
-Cloudflare's terms forbid serving large files through its CDN except
-from its own paid services, R2 named among them, so this arrangement is
-the allowed one **(verified via Cloudflare's 2023 blog post on its
-terms, read through a search, not the terms themselves)**. R2 speaks
-the S3 API and the Worker is one function in JavaScript, so leaving
-costs a rewrite of that function and a bulk copy.
+Cloudflare's terms say that below Enterprise, video and other large
+files go through the CDN only by way of its paid services, the
+Developer Platform (Workers and R2) named first; otherwise it may limit
+or disable the CDN. The Developer Platform "can be used to host
+content", subject to temporary limits if requests put an undue burden
+on its network **(verified: the Service-Specific Terms, updated
+2026-12-14)**. So the Worker runs on the paid plan, which makes this
+arrangement unambiguously the one the terms ask for. R2 speaks the S3
+API and the Worker is one function in JavaScript, so leaving costs a
+rewrite of that function and a bulk copy.
 
 **Every object is at most 512 MB**, the largest file Cloudflare caches
 below its Enterprise plan; the Worker's Cache API has the same limit,
@@ -140,23 +146,23 @@ and a Worker's response has none **(verified)**.
 
 - **Cost.** Prices are Cloudflare's own documentation **(verified)**:
   R2 storage $0.0185 per GB-month (its price from 2027), egress free,
-  10 million reads a month free and $0.36 per million after; Workers
-  free for 100,000 requests a day at 10 ms of CPU each, or $5 a month
-  for 10 million.
+  10 million reads a month free and $0.36 per million after; the
+  Workers paid plan $5 a month for 10 million requests.
 
-  The bill is storage, whatever the traffic. Finland, about 61 GB, is
-  $1.13 a month. A person's month is a handful of requests (the
-  manifest, a few dozen archives, the odd resumed download), so even a
-  thousand people stay inside both free allowances. Per person a
-  month **(estimate)**:
+  The bill is the plan and storage, whatever the traffic. Finland,
+  about 61 GB, is $1.13 a month, so $6.13 in all. A person's month is a
+  handful of requests (the manifest, a few dozen archives, the odd
+  resumed download), so even a thousand people stay inside both
+  allowances. Per person a month **(estimate)**:
 
-  | people | free Worker plan ($1.13) | paid Worker plan ($6.13) |
-  |---|---|---|
-  | 10 | $0.11 | $0.61 |
-  | 100 | $0.011 | $0.061 |
-  | 1,000 | $0.0011 | $0.0061 |
+  | people | per person |
+  |---|---|
+  | 10 | $0.61 |
+  | 100 | $0.061 |
+  | 1,000 | $0.0061 |
 
-  Every new region adds its storage to the fixed sum and nothing per
+  Every new region, and every release, adds its new objects' storage to
+  the fixed sum, since nothing is deleted; nothing is added per
   person. For contrast, S3 behind CloudFront, at 1 TB a month free then
   about $0.085 per GB in Europe and North America **(verified via
   search, not AWS's own page)**: a person taking 3 GB a month costs
@@ -171,14 +177,6 @@ and a Worker's response has none **(verified)**.
 - **Observability.** One structured log line per publish (region,
   release, objects new and kept, bytes, outcome), and the edge's hit
   ratio.
-
-## Open questions
-
-- **Cloudflare's terms, first hand.** The CDN section of its
-  Service-Specific Terms has not been read directly; this session's
-  network could not reach it.
-- **The grace period** before an unreferenced object is deleted.
-- **Repository.** Whether delivery lives in this repository or its own.
 
 ## Milestones
 
@@ -195,5 +193,3 @@ Each ends in something that can be shown with `curl`.
 2. **A release published.** Publish takes a release from
    chart-sourcing.md and uploads only its new objects, manifest last; a
    second publish of the same release uploads nothing.
-3. **Old objects go.** An object no manifest has named for the grace
-   period is deleted.
