@@ -69,10 +69,10 @@ List<Place> routeVia(
 }
 
 /// How near the destination, past its threshold, counts as there.
-const arrivalRadiusKm = 0.02;
+const arrivalRadiusKm = 0.03;
 
 /// How far to either side of the destination passing it counts as there.
-const passingReachKm = 0.1;
+const passingReachKm = 0.15;
 
 /// [navigation] once the phone moves from [previous] to [here]: there at
 /// its destination, navigation goes on along the route to the point after

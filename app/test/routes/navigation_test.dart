@@ -134,27 +134,27 @@ void main() {
     const north = [1, 2, 3, 4];
     const onLeg1 = Navigation(leg: 1);
 
-    test('abeam, within 100 m, moves on', () {
+    test('abeam, within 150 m, moves on', () {
       expect(
-        arrive(onLeg1, north, points, m(90, 990), m(90, 1010)),
+        arrive(onLeg1, north, points, m(140, 990), m(140, 1010)),
         const Navigation(leg: 2),
       );
     });
 
-    test('abeam, further than 100 m, does not', () {
-      expect(arrive(onLeg1, north, points, m(120, 990), m(120, 1010)), onLeg1);
+    test('abeam, further than 150 m, does not', () {
+      expect(arrive(onLeg1, north, points, m(170, 990), m(170, 1010)), onLeg1);
     });
 
-    test('within 20 m on the way in does not, as on the TSD', () {
+    test('within 30 m on the way in does not, as on the TSD', () {
       expect(arrive(onLeg1, north, points, m(0, 970), m(0, 985)), onLeg1);
     });
 
-    test('within 20 m past the threshold does, rejoining from beyond', () {
+    test('within 30 m past the threshold does, rejoining from beyond', () {
       expect(
         arrive(onLeg1, north, points, m(5, 1030), m(5, 1015)),
         const Navigation(leg: 2),
       );
-      expect(arrive(onLeg1, north, points, m(5, 1040), m(5, 1025)), onLeg1);
+      expect(arrive(onLeg1, north, points, m(5, 1050), m(5, 1035)), onLeg1);
     });
 
     test('the route\'s last point is never passed, staying the '
