@@ -455,7 +455,7 @@ class _MapPageState extends State<MapPage> {
   /// Fetches the sheets the map shows and the phone lacks.
   void _wantSheets() {
     if ((_sight, _files) case (final sight?, final files?)) {
-      files.sheets.want(sheetsNeeded(sight));
+      files.sheets.want(sheetsNeeded(sight), center: centerSheets(sight));
     }
   }
 

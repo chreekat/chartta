@@ -57,10 +57,15 @@ typedef MapSight = ({
 Iterable<int> _gridsNeeded(MapSight sight) =>
     sheetZooms.where((zoom) => zoom <= sight.zoom);
 
+/// The sheets at the center of [sight] that it needs, coarse to fine.
+Set<Sheet> centerSheets(MapSight sight) => {
+  for (final zoom in _gridsNeeded(sight)) sheetAt(sight.center, zoom),
+};
+
 /// The sheets [sight] needs, the most needed first: those at its center, then
 /// the rest, each coarse to fine.
 Set<Sheet> sheetsNeeded(MapSight sight) => {
-  for (final zoom in _gridsNeeded(sight)) sheetAt(sight.center, zoom),
+  ...centerSheets(sight),
   for (final zoom in _gridsNeeded(sight)) ..._sheetsIn(sight, zoom),
 };
 
@@ -252,9 +257,9 @@ class Sheets {
   }
 
   /// Fetches what the phone lacks of the [needed] sheets, the most needed
-  /// first. What is on its way for another sheet is put off for them, but
-  /// not for nothing.
-  void want(Set<Sheet> needed) {
+  /// first. What is on its way is put off for them where its sheet is not one
+  /// of them, or for a map at the [center] where it is not.
+  void want(Set<Sheet> needed, {Set<Sheet> center = const {}}) {
     _needed = needed;
     final next = _next();
     if (next == null) return;
@@ -263,7 +268,10 @@ class Sheets {
         _running ??= _run();
       case (:final piece, client: _):
         if (!needed.contains(piece.sheet) ||
-            piece.archive.index > next.archive.index) {
+            piece.archive.index > next.archive.index ||
+            next.archive == Archive.map &&
+                center.contains(next.sheet) &&
+                !center.contains(piece.sheet)) {
           _abandon();
         }
     }

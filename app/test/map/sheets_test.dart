@@ -206,8 +206,8 @@ void main() {
     });
 
     test(
-      'a sheet on its way is put off for one now needed more, and discarding '
-      'waits for nothing',
+      'a sheet on its way is put off for one needed in its place or at the '
+      'center, but not for one elsewhere, and discarding waits for nothing',
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -232,6 +232,23 @@ void main() {
         await requests.moveNext();
         expect(requests.current.uri.path, '/9/291/122');
         expect(sheets.trouble(_fine), isNull);
+        sheets.want({_fine, beside}, center: {_fine});
+        await requests.moveNext();
+        expect(requests.current.uri.path, '/9/290/122');
+        // Neither puts it off, so the next request is this test's own.
+        sheets
+          ..want({_fine, beside}, center: {_fine})
+          ..want({beside, _fine});
+        await pumpEventQueue();
+        final other = HttpClient();
+        addTearDown(() => other.close(force: true));
+        final asked = other
+            .get('localhost', server.port, 'other')
+            .then((request) => request.close());
+        await requests.moveNext();
+        expect(requests.current.uri.path, '/other');
+        await requests.current.response.close();
+        await asked;
         await sheets.discard();
         expect(Directory(sheets.dir).existsSync(), isFalse);
       },
