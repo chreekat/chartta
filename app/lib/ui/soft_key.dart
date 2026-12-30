@@ -88,9 +88,10 @@ class SoftKey extends StatelessWidget {
   };
 
   /// The label as text. A data entry key's, a name ending in `>` over a
-  /// value, sets the value apart by its box's margin and line, boxed
-  /// while [KeyDisplay.entering], as on the TSD (DCS AH-64D manual,
-  /// p. 300): the box never overlaps the name, and never moves the text.
+  /// value, has the value against the same edge as the name, set below it
+  /// by its box's margin and line; boxed while [KeyDisplay.entering], the
+  /// box overhanging the edge, as on the TSD (DCS AH-64D manual, p. 169).
+  /// The box never overlaps the name, and never moves the text.
   Widget _text(Color ink, Color paper, {required bool boxed}) {
     final lines = label.split('\n');
     if (lines.length < 2 || !lines.first.endsWith('>')) {
@@ -105,15 +106,28 @@ class SoftKey extends StatelessWidget {
       },
       children: [
         _line(lines.first, ink, paper, boxed: boxed),
-        Container(
-          padding: const EdgeInsets.all(SoftKey.boxMargin),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: display == KeyDisplay.entering ? ink : Colors.transparent,
-              width: SoftKey.boxWidth,
-            ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: _textInset),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _line(lines.skip(1).join('\n'), ink, paper, boxed: boxed),
+              if (display == KeyDisplay.entering)
+                Positioned.fill(
+                  left: -_textInset,
+                  right: -_textInset,
+                  top: -_textInset,
+                  bottom: -_textInset,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: ink, width: SoftKey.boxWidth),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          child: _line(lines.skip(1).join('\n'), ink, paper, boxed: boxed),
         ),
       ],
     );
