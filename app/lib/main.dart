@@ -204,11 +204,17 @@ class _MapPageState extends State<MapPage> {
     unawaited(_readElevations());
   }
 
-  /// Every change is saved as it happens, and a new waypoint's elevation
-  /// read.
+  /// Every change is saved as it happens, the POINT sub-page kept
+  /// reviewing a point, and a new waypoint's elevation read.
   @override
   void setState(VoidCallback change) {
-    super.setState(change);
+    super.setState(() {
+      change();
+      _mode = keepReviewing(
+        _mode,
+        pointToReview(_navigation, _route, _waypoints),
+      );
+    });
     final settings = _settings;
     writeSettings(
       widget.store,

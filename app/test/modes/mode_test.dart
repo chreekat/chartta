@@ -399,7 +399,8 @@ void main() {
         status(reviewing, [lunch], date: date),
         PointReview(reviewLines(lunch, here: null, date: date).join('\n')),
       );
-      expect(review(reviewing, 1), deleting);
+      expect(review(reviewing, 1), reviewing);
+      expect(review(reviewing, null), reviewing);
     });
 
     test('a review shows the elevation known of the waypoint\'s place', () {
@@ -1022,17 +1023,33 @@ void main() {
       label: 'LUNCH',
     );
 
-    test('a tap on it reviews it, and a tap clear of every waypoint stops', () {
+    test('on the POINT sub-page, a tap on it reviews it, and neither a '
+        'second tap nor one clear of every waypoint stops', () {
       final reviewing = review(const MapMode(subPage: PointSubPage()), 1);
       expect(reviewing, const MapMode(subPage: PointSubPage(reviewing: 1)));
-      expect(review(reviewing, null), const MapMode(subPage: PointSubPage()));
+      expect(review(reviewing, null), reviewing);
+      expect(review(reviewing, 1), reviewing);
     });
 
-    test('a second tap on it stops', () {
+    test('the POINT sub-page and its DEL and EDIT formats always review a '
+        'point while there is one', () {
+      for (final page in const <SubPage>[
+        PointSubPage(prompt: PointPrompt.point),
+        PointDelete(),
+        PointEdit(),
+      ]) {
+        final kept = keepReviewing(MapMode(subPage: page), 3);
+        expect(reviewed(kept), 3);
+        expect(keepReviewing(kept, 4), kept);
+      }
       expect(
-        review(const MapMode(subPage: PointSubPage(reviewing: 1)), 1),
-        const MapMode(subPage: PointSubPage()),
+        keepReviewing(const MapMode(subPage: PointSubPage()), 3),
+        const MapMode(subPage: PointSubPage(reviewing: 3)),
       );
+      const choosingMany = MapMode(subPage: PointDelete(many: {}));
+      expect(keepReviewing(choosingMany, 3), choosingMany);
+      const route = MapMode(subPage: RouteSubPage());
+      expect(keepReviewing(route, 3), route);
     });
 
     test('shows it in the status window', () {

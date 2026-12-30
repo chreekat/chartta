@@ -1761,20 +1761,23 @@ MapTap? mapTap(Mode mode) => switch (mode) {
 };
 
 /// [mode] after a tap on the waypoint at [index], or clear of every
-/// waypoint when null: reviewing it, or none if it was already under review.
+/// waypoint when null: reviewing it. On the ROUTE sub-page, a tap clear of
+/// them, or on the one under review, reviews none; the POINT sub-page
+/// always keeps one, see keepReviewing.
 Mode review(Mode mode, int? index) {
-  int? next(int? reviewing) => index == reviewing ? null : index;
+  int? kept(int? reviewing) => index ?? reviewing;
+  int? toggled(int? reviewing) => index == reviewing ? null : index;
   return switch (mode) {
     MapMode(subPage: PointSubPage(:final reviewing)) && final map =>
-      map.copyWith(subPage: PointSubPage(reviewing: next(reviewing))),
+      map.copyWith(subPage: PointSubPage(reviewing: kept(reviewing))),
     MapMode(subPage: PointDelete(:final reviewing)) && final map =>
-      map.copyWith(subPage: PointDelete(reviewing: next(reviewing))),
+      map.copyWith(subPage: PointDelete(reviewing: kept(reviewing))),
     MapMode(subPage: PointEdit(:final reviewing, field: null)) && final map =>
-      map.copyWith(subPage: PointEdit(reviewing: next(reviewing))),
+      map.copyWith(subPage: PointEdit(reviewing: kept(reviewing))),
     MapMode(subPage: final RouteSubPage page) && final map => map.copyWith(
       subPage: RouteSubPage(
         format: page.format,
-        reviewing: next(page.reviewing),
+        reviewing: toggled(page.reviewing),
         scroll: page.scroll,
         prompt: page.prompt,
       ),
@@ -1782,6 +1785,23 @@ Mode review(Mode mode, int? index) {
     _ => mode,
   };
 }
+
+/// [mode] on the POINT sub-page, or its DEL or EDIT format, reviewing
+/// [toReview] if it reviews none: there is always a point under review
+/// while there is one to review. Choosing many to delete reviews none.
+Mode keepReviewing(Mode mode, int? toReview) => switch (mode) {
+  MapMode(subPage: PointSubPage(reviewing: null, :final prompt)) && final map =>
+    map.copyWith(
+      subPage: PointSubPage(reviewing: toReview, prompt: prompt),
+    ),
+  MapMode(subPage: PointDelete(reviewing: null, many: null)) && final map =>
+    map.copyWith(subPage: PointDelete(reviewing: toReview)),
+  MapMode(subPage: PointEdit(reviewing: null, :final field)) && final map =>
+    map.copyWith(
+      subPage: PointEdit(reviewing: toReview, field: field),
+    ),
+  _ => mode,
+};
 
 /// [mode] after a tap on the ROUTE sub-page on the waypoint at [index],
 /// or clear of every waypoint when null, as [review] does, but only for
