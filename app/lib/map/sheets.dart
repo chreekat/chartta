@@ -141,13 +141,13 @@ class Sheets {
   final String dir;
 
   /// Fetches an archive into a directory, telling `onGain` whenever more of it
-  /// comes. Throws a [FetchFailure], and may be abandoned by closing the
+  /// comes, and how much of the whole is here. Throws a [FetchFailure], and may be abandoned by closing the
   /// client.
   final Future<void> Function(
     HttpClient client,
     Piece piece,
     String dir, {
-    required void Function() onGain,
+    required void Function(double fraction) onGain,
   })
   fetch;
 
@@ -176,6 +176,17 @@ class Sheets {
 
   /// The piece on its way.
   ({Piece piece, HttpClient client})? _current;
+
+  /// How much of [_current] is here, in percent.
+  int _percent = 0;
+
+  /// How much of the map on its way is here, in percent; null when none is.
+  int? get mapPercent => switch (_current) {
+    (piece: (sheet: _, archive: Archive.map), client: _)
+        when _silence == null =>
+      _percent,
+    _ => null,
+  };
 
   /// Whether [_current] was abandoned, its failure saying nothing of the
   /// service.
@@ -286,16 +297,18 @@ class Sheets {
       final client = fetchClient();
       _abandoned = false;
       _current = (piece: piece, client: client);
+      _percent = 0;
       try {
         final coming = piece;
         await fetch(
           client,
           piece,
           p.join(dir, sheetPath(piece.sheet)),
-          onGain: () => _comes(coming),
+          onGain: (fraction) => _comes(coming, fraction),
         );
         await _hold(piece);
-        _comes(piece);
+        _refused.remove(piece);
+        _silence = null;
       } on FetchFailure catch (why) {
         if (!_abandoned) _failed(piece, why);
       } finally {
@@ -307,10 +320,16 @@ class Sheets {
     _running = null;
   }
 
-  /// Ends the trouble with [piece] and with the service, some of it having
-  /// come.
-  void _comes(Piece piece) {
-    if (_silence == null && !_refused.containsKey(piece)) return;
+  /// Ends the trouble with [piece] and with the service, [fraction] of it
+  /// having come.
+  void _comes(Piece piece, double fraction) {
+    final percent = (fraction * 100).floor();
+    if (_silence == null &&
+        !_refused.containsKey(piece) &&
+        percent == _percent) {
+      return;
+    }
+    _percent = percent;
     _silence = null;
     _refused.remove(piece);
     onChange();

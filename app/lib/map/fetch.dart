@@ -78,15 +78,16 @@ HttpClient fetchClient() => HttpClient()..connectionTimeout = _patience;
 
 /// Fetches, over [client], the [wanted] archive that the manifest at
 /// [manifest] names into [dir], showing [key]. It appears under its file name
-/// only once whole, and [onGain] is told whenever more of it comes. Throws a
-/// [FetchFailure]; fetching again then takes up where this left off.
+/// only once whole, and [onGain] is told whenever more of it comes, and how much of
+/// the whole is here. Throws a [FetchFailure]; fetching again then takes up
+/// where this left off.
 Future<void> fetchArchive(
   HttpClient client,
   Uri manifest,
   Archive wanted, {
   required String key,
   required String dir,
-  void Function()? onGain,
+  void Function(double fraction)? onGain,
 }) async {
   var gained = false;
   try {
@@ -108,9 +109,9 @@ Future<void> fetchArchive(
       archive,
       part,
       key: key,
-      onGain: () {
+      onGain: (fraction) {
         gained = true;
-        onGain?.call();
+        onGain?.call(fraction);
       },
     );
     await part.rename(p.join(dir, wanted.fileName));
@@ -136,7 +137,7 @@ Future<void> _fetch(
   ServedArchive archive,
   File part, {
   required String key,
-  required void Function() onGain,
+  required void Function(double fraction) onGain,
 }) async {
   var bytes = part.existsSync() ? part.lengthSync() : 0;
   if (bytes < archive.size) {
@@ -149,7 +150,7 @@ Future<void> _fetch(
       await for (final chunk in response.timeout(_patience)) {
         await file.writeFrom(chunk);
         bytes += chunk.length;
-        onGain();
+        onGain(bytes / archive.size);
       }
     } finally {
       await file.close();

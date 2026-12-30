@@ -55,6 +55,7 @@ class Shell extends StatelessWidget {
     this.onPointRow,
     this.commandHeading,
     this.metersPerPixel,
+    this.mapPercent,
     this.presentPosition,
     this.waypointStatus,
     this.waypointClosingKmh,
@@ -133,6 +134,9 @@ class Shell extends StatelessWidget {
 
   /// The map's scale at the display's center, once known.
   final double? metersPerPixel;
+
+  /// How much of the map on its way is here, in percent, while one is.
+  final int? mapPercent;
 
   /// The present position window's lines, while it shows.
   final List<String>? presentPosition;
@@ -537,6 +541,22 @@ class Shell extends StatelessWidget {
                   // baseline, as on the TSD.
                   child: _Readout(
                     gridStatus(square * metersPerPixel / 1000),
+                    fontSize: 11.5,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: SoftKey.edgeMargin,
+                    ),
+                  ),
+                ),
+              ),
+            // Over the grid's status.
+            if (mapPercent case final percent?)
+              Positioned(
+                right: 0,
+                bottom:
+                    _topRowBottom + 1.5 * SoftKey.minHeight - _labelBaseline,
+                child: IgnorePointer(
+                  child: _Readout(
+                    'MAP $percent%',
                     fontSize: 11.5,
                     margin: const EdgeInsets.symmetric(
                       horizontal: SoftKey.edgeMargin,

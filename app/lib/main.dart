@@ -783,6 +783,7 @@ class _MapPageState extends State<MapPage> {
                   });
                 },
                 metersPerPixel: _metersPerPixel,
+                mapPercent: _files?.sheets.mapPercent,
                 presentPosition: presentPositionLines(
                   _mode,
                   _tracking.here,

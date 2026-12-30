@@ -69,6 +69,28 @@ Finder keyLabeled(String label) =>
 void main() {
   showTests();
   routeMenuTests();
+  testWidgets('how much of a map is here shows in one place, grid or no grid', (
+    tester,
+  ) async {
+    Future<void> show(Grid grid, int? percent) => tester.pumpWidget(
+      host(
+        Shell(
+          mode: MapMode(grid: grid),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          metersPerPixel: 10,
+          mapPercent: percent,
+        ),
+      ),
+    );
+    await show(Grid.shown, 42);
+    final at = tester.getRect(find.text('MAP 42%'));
+    await show(Grid.hidden, 42);
+    expect(tester.getRect(find.text('MAP 42%')), at);
+    await show(Grid.hidden, null);
+    expect(find.textContaining('MAP '), findsNothing);
+  });
+
   testWidgets('a prompt sends what was entered', (tester) async {
     final entered = <String>[];
     await tester.pumpWidget(

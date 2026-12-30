@@ -106,7 +106,7 @@ void main() {
 
     late List<Piece> asked;
     late Completer<void> answer;
-    late void Function() gain;
+    late void Function(double fraction) gain;
     late DateTime now;
     late Completer<void> changed;
 
@@ -173,11 +173,13 @@ void main() {
         final sheets = open()..want({_fine});
         await end(failure);
         expect(sheets.trouble(_fine), failure);
+        expect(sheets.mapPercent, isNull);
         now = now.add(const Duration(minutes: 1));
         sheets.want({_fine});
         changed = Completer();
-        gain();
+        gain(0.42);
         expect(changed.isCompleted, isTrue);
+        expect(sheets.mapPercent, 42);
         expect(sheets.trouble(_fine), isNull);
       }
     });
