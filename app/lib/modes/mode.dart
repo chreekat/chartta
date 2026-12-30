@@ -1824,6 +1824,27 @@ Mode keepReviewing(Mode mode, int? toReview) => switch (mode) {
   _ => mode,
 };
 
+/// [waypoints] once a key press takes [mode] to [next]: a point being
+/// added, its type or label still to come, goes if the press leaves it
+/// unfinished.
+List<Waypoint> leaveUnfinished(
+  Mode mode,
+  Mode next,
+  List<Waypoint> waypoints,
+) => switch ((mode, next)) {
+  (
+    MapMode(subPage: PointAdd(naming: final index?)),
+    MapMode(subPage: PointAdd(naming: final still?)),
+  )
+      when still == index =>
+    waypoints,
+  (MapMode(subPage: PointAdd(naming: final index?)), _) => deleteWaypoint(
+    waypoints,
+    index,
+  ),
+  _ => waypoints,
+};
+
 /// [mode] after a tap on the ROUTE sub-page on the waypoint at [index],
 /// or clear of every waypoint when null, as [review] does, but only for
 /// the waypoints it can choose: in ADD format, those off [route], the one

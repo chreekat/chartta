@@ -1259,11 +1259,25 @@ void main() {
       expect(waypoints.single.mapText, 'LUNCH');
     });
 
-    test('leaving ADD format closes the prompt, the waypoint unnamed', () {
-      expect(
-        step(const MapMode(subPage: PointAdd(naming: 1)), Action.toggleAdd),
-        (const MapMode(subPage: PointSubPage()), null),
+    test('leaving ADD format closes the prompt, and the unfinished point '
+        'goes', () {
+      const naming = MapMode(subPage: PointAdd(naming: 1));
+      final (left, _) = step(naming, Action.toggleAdd);
+      expect(left, const MapMode(subPage: PointSubPage()));
+      expect(leaveUnfinished(naming, left, one), isEmpty);
+      final (closed, _) = step(naming, Action.togglePoint);
+      expect(leaveUnfinished(naming, closed, one), isEmpty);
+    });
+
+    test('a point whose type or label is still being entered stays while '
+        'its prompts do, and once finished', () {
+      const typing = MapMode(subPage: PointAdd(naming: 1));
+      const labeling = MapMode(
+        subPage: PointAdd(naming: 1, field: PointField.label),
       );
+      expect(leaveUnfinished(typing, labeling, one), one);
+      const done = MapMode(subPage: PointSubPage(reviewing: 1));
+      expect(leaveUnfinished(done, done, one), one);
     });
   });
 

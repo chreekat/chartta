@@ -492,7 +492,10 @@ class _MapPageState extends State<MapPage> {
       toReview: pointToReview(_navigation, _route, _waypoints),
       points: _waypoints.length,
     );
-    setState(() => _mode = mode);
+    setState(() {
+      _waypoints = leaveUnfinished(_mode, mode, _waypoints);
+      _mode = mode;
+    });
     if (effect != null) _run(effect);
   }
 
