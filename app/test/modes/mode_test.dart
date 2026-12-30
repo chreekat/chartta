@@ -1969,27 +1969,26 @@ void showTests() {
       );
     });
 
-    test('WAYPOINT DATA at L5, off at first, boxed while shown, and '
-        'toggling it; nothing at L3', () {
+    test('WAYPOINT DATA at L4, off at first, boxed while shown, and '
+        'toggling it', () {
       SoftKeySpec key(String label, KeyDisplay display, Action action) => (
         label: label,
         opens: Opens.nothing,
         display: display,
         action: action,
       );
-      expect(softKeys(show).left[2], isNull);
       expect(
-        softKeys(show).left[4],
+        softKeys(show).left[3],
         key('WAYPOINT DATA', KeyDisplay.plain, Action.toggleWaypointData),
       );
       final (shown, _) = step(show, Action.toggleWaypointData);
       expect((shown as MapMode).waypointData, WaypointData.shown);
-      expect(softKeys(shown).left[4]?.display, KeyDisplay.boxed);
+      expect(softKeys(shown).left[3]?.display, KeyDisplay.boxed);
       expect(step(shown, Action.toggleWaypointData).$1, show);
     });
 
-    test('GRID at L4, on at first, boxed while shown, and toggling it', () {
-      expect(softKeys(show).left[3], (
+    test('GRID at L3, on at first, boxed while shown, and toggling it', () {
+      expect(softKeys(show).left[2], (
         label: 'GRID',
         opens: Opens.nothing,
         display: KeyDisplay.boxed,
@@ -1997,13 +1996,13 @@ void showTests() {
       ));
       final (bare, _) = step(show, Action.toggleGrid);
       expect((bare as MapMode).grid, Grid.hidden);
-      expect(softKeys(bare).left[3]?.display, KeyDisplay.plain);
+      expect(softKeys(bare).left[2]?.display, KeyDisplay.plain);
       expect(step(bare, Action.toggleGrid).$1, show);
     });
 
-    test('HUE at L6 opens the hue bar in place of the left column, and a '
+    test('HUE at L5 opens the hue bar in place of the left column, and a '
         'tap in it closes it', () {
-      expect(softKeys(show).left[5], (
+      expect(softKeys(show).left[4], (
         label: 'HUE',
         opens: Opens.nothing,
         display: KeyDisplay.plain,

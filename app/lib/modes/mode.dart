@@ -833,7 +833,6 @@ SoftKeyLayout _softKeys(
                 display: KeyDisplay.plain,
                 action: Action.openBrightnessMenu,
               ),
-              null,
               (
                 // The TSD keeps it at T5 of its MAP sub-page.
                 label: 'GRID',
