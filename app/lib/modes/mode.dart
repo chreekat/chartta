@@ -2098,7 +2098,8 @@ typedef RouteRow = ({
 };
 
 /// A press on the route window slot for [position] in [route]: in ADD
-/// format, the chosen waypoint goes there, ending the choice; in DEL
+/// format, the chosen waypoint goes there unless the route has it already,
+/// as on the TSD, ending the choice; in DEL
 /// format, the point there leaves the route, [navigation] following either
 /// edit; in DIR format, [navigation] takes a direct route to it, ending
 /// the format. Otherwise its point is reviewed. END does only ADD's.
@@ -2110,7 +2111,8 @@ typedef RouteRow = ({
 ) => switch (mode) {
   MapMode(
     subPage: RouteSubPage(format: RouteFormat.add, reviewing: final index?),
-  ) =>
+  )
+      when !route.contains(index) =>
     (
       review(mode, index),
       insertIntoRoute(route, position, index),

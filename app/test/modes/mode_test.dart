@@ -959,6 +959,20 @@ void main() {
       expect(next, const Navigation(leg: 1, direct: 1));
     });
 
+    test('ADD does not put a point into a route that has it already, as on '
+        'the TSD', () {
+      final chosen = review(add, 2);
+      final (mode, route, navigation) = pressRouteSlot(
+        chosen,
+        [1, 2],
+        const Navigation(),
+        0,
+      );
+      expect(mode, chosen);
+      expect(route, [1, 2]);
+      expect(navigation, const Navigation());
+    });
+
     test('route edits keep navigation heading to the same point', () {
       const navigation = Navigation(leg: 1);
       expect(
