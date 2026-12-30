@@ -17,7 +17,7 @@ goodwill.
 - Upstream sees each of its tiles fetched once per upstream release, by
   us, never because of a user.
 - A new region costs a bounding box and, if it has a new upstream, one
-  harvester; the grid and the build are the same everywhere on Earth.
+  fetcher; the grid and the build are the same everywhere on Earth.
 - A rebuild that changes nothing produces a release delivery publishes
   nothing new from.
 
@@ -34,9 +34,9 @@ goodwill.
 This project makes the releases that
 [chart-chartta-fi.md](chart-chartta-fi.md) delivers.
 
-    upstream ──harvest──▶ mirror ──build──▶ release ──▶ delivery
+    upstream ──fetch──▶ mirror ──build──▶ release ──▶ delivery
 
-**Harvest: the only thing that talks to upstream.** One harvester per
+**Fetch: the only thing that talks to upstream.** One fetcher per
 kind of upstream, each writing into the mirror, a private store of
 upstream data exactly as fetched, keyed by source and release:
 
@@ -45,7 +45,7 @@ upstream data exactly as fetched, keyed by source and release:
 - a bulk file download (MML's topographic database for the vector map,
   OpenStreetMap extracts), as they come.
 
-Each harvester is polite by construction: a bounded rate and
+Each fetcher is polite by construction: a bounded rate and
 concurrency, a stop on 429 or 5xx that honors `Retry-After` (today's
 crawler stops but ignores it), a `User-Agent` naming chartta and a
 contact URL, and a refresh that fetches only what upstream says changed.
@@ -73,13 +73,13 @@ unchanged.
 description naming each one's cell, recipe, and sources' licenses and
 attribution.
 
-**Where it runs.** Harvest and build are one-shot programs that run on
+**Where it runs.** Fetch and build are one-shot programs that run on
 the laptop until a region's refresh is routine, then on a schedule
 outside the programs (architecture-defaults: scheduled work), on a
 Hetzner server: cheap disk and CPU, and 20 TB of traffic a month
 included in the EU, €1 per TB past it **(verified via search)**. The
 mirror lives on its disk. In R2, a tile per object would cost $4.50 per
-million writes, a few dollars per country per harvest **(estimate)**,
+million writes, a few dollars per country per fetch **(estimate)**,
 for data only the build reads. The programs stay in Dart, in
 `pipeline/`, to share the grid with the app.
 
@@ -97,7 +97,7 @@ for data only the build reads. The programs stay in Dart, in
 
 ## Cross-cutting
 
-- **Observability.** One structured log line per harvest and build run
+- **Observability.** One structured log line per fetch and build run
   (source, release, cells touched, bytes, outcome).
 
 ## Open questions
@@ -113,10 +113,10 @@ for data only the build reads. The programs stay in Dart, in
 
 ## Milestones
 
-1. **A polite mirror.** Harvest replaces the laptop crawl.
-   - The WMTS and PMTiles harvesters write into the mirror, resumable,
+1. **A polite mirror.** Fetch replaces the laptop crawl.
+   - The WMTS and PMTiles fetchers write into the mirror, resumable,
      honoring `Retry-After`, with a `User-Agent`.
-   - A second harvest of an unchanged release fetches nothing.
+   - A second fetch of an unchanged release downloads nothing.
 2. **A country in sheets.**
    - The grid is one package that the app and the pipeline import.
    - Build writes a release of every cell of Finland and its overview
@@ -124,4 +124,4 @@ for data only the build reads. The programs stay in Dart, in
 3. **A refresh on a schedule.** A new upstream release becomes a new
    release of ours with no one at the laptop.
 4. **A second country**, once map-data.md picks its map: a bounding box
-   and, if needed, one harvester.
+   and, if needed, one fetcher.
