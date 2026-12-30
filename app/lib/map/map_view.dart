@@ -17,6 +17,7 @@ import 'archive.dart';
 import 'fit.dart';
 import 'geographic.dart';
 import 'route_marks.dart';
+import 'sheets.dart';
 import 'style.dart';
 
 /// Pallastunturi, the middle of the first test area.
@@ -25,7 +26,7 @@ const _initialCamera = CameraUpdate.position(
   zoom: 10,
 );
 
-/// The map, drawn by MapLibre from the archive at [archivePath], of [kind],
+/// The map, drawn by MapLibre from the [sheets], the finer over the coarser,
 /// its labels from the glyphs under [glyphsDir], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
 /// as a line, the phone at [here], and a direct route from it to
@@ -38,8 +39,7 @@ const _initialCamera = CameraUpdate.position(
 /// in inverse video. The map's white is drawn at [brightness].
 class MapView extends StatefulWidget {
   const MapView({
-    required this.archivePath,
-    required this.kind,
+    required this.sheets,
     required this.glyphsDir,
     required this.brightness,
     required this.here,
@@ -60,6 +60,7 @@ class MapView extends StatefulWidget {
     this.preview,
     this.camera,
     this.onCameraRest,
+    this.onSight,
     super.key,
   });
 
@@ -72,13 +73,17 @@ class MapView extends StatefulWidget {
   final void Function(({Place center, double zoom, double bearing}) camera)?
   onCameraRest;
 
+  /// What the map shows, each time it comes to rest and at first.
+  final void Function(MapSight sight)? onSight;
+
   /// The waypoints a preview shows, north up, as large as they fit with
   /// their labels inside the map inset by its padding; see
   /// _MapViewState._syncPreview.
   final ({List<Waypoint> points, EdgeInsets padding})? preview;
 
-  final String archivePath;
-  final MapKind kind;
+  /// The map archive of each sheet to draw, and what it holds. Only ever
+  /// gains sheets.
+  final Map<Sheet, ({String path, MapKind kind})> sheets;
   final String glyphsDir;
   final double brightness;
 
@@ -125,17 +130,7 @@ class MapView extends StatefulWidget {
 
 class _MapViewState extends State<MapView> {
   /// The style, fixed for the map's life: a new one would reload it.
-  late final _style = MapStyle.json(switch (widget.kind) {
-    MapKind.raster => maastokarttaStyle(
-      archivePath: widget.archivePath,
-      brightness: widget.brightness,
-    ),
-    MapKind.vector => osmStyle(
-      archivePath: widget.archivePath,
-      glyphsDir: widget.glyphsDir,
-      brightness: widget.brightness,
-    ),
-  });
+  late final _style = MapStyle.json(emptyStyle(glyphsDir: widget.glyphsDir));
 
   StyleController? _loaded;
   MapController? _controller;
@@ -239,6 +234,22 @@ class _MapViewState extends State<MapView> {
     }
   }
 
+  void _reportSight() {
+    final map = _controller;
+    if (map == null) return;
+    final camera = map.getCamera();
+    final bounds = map.getVisibleBounds();
+    widget.onSight?.call((
+      zoom: camera.zoom,
+      center: camera.center.place,
+      northWest: Place(lat: bounds.north, lon: bounds.west),
+      southEast: Place(
+        lat: bounds.south,
+        lon: bounds.east + (bounds.east < bounds.west ? 360 : 0),
+      ),
+    ));
+  }
+
   void _reportScale(Geographic center) {
     if (_controller case final map?) {
       widget.onScale(map.getMetersPerPixelAtLatitude(center.lat));
@@ -321,8 +332,11 @@ class _MapViewState extends State<MapView> {
   void didUpdateWidget(MapView old) {
     super.didUpdateWidget(old);
     _syncPreview(old);
-    if (_loaded case final style? when widget.brightness != old.brightness) {
-      _setBrightness(style, widget.kind, widget.brightness);
+    if (_loaded case final style?) {
+      _addSheets(style, widget.sheets, widget.brightness);
+      if (widget.brightness != old.brightness) {
+        _setBrightness(style, widget.sheets, widget.brightness);
+      }
     }
   }
 
@@ -376,6 +390,7 @@ class _MapViewState extends State<MapView> {
           },
           onCameraMove: (event) => _reportScale(event.camera.center),
           onCameraMoveEnd: (event) {
+            _reportSight();
             if (widget.preview != null || _beforePreview != null) return;
             final camera = event.camera;
             widget.onCameraRest?.call((
@@ -389,7 +404,9 @@ class _MapViewState extends State<MapView> {
               _reportScale(map.getCamera().center);
             }
             _loaded = style;
-            _setBrightness(style, widget.kind, widget.brightness);
+            _addSheets(style, widget.sheets, widget.brightness);
+            _setBrightness(style, widget.sheets, widget.brightness);
+            _reportSight();
           },
           onClick: switch (widget.tap) {
             modes.MapTap() => (event) => widget.onTap(
@@ -539,32 +556,66 @@ Future<void> centerOn(MapController map, Place place) =>
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
 
-/// Draws the map of [kind]'s white at [brightness], dimming the rest with
-/// it, in place: the style does not reload.
-void _setBrightness(StyleController style, MapKind kind, double brightness) {
-  switch (kind) {
-    case MapKind.raster:
-      if (style.layers[mapLayer] case final RasterStyleLayer layer) {
-        layer.brightnessMax = .literal(brightness);
-      }
-    case MapKind.vector:
-      for (final (:layer, :colors) in osmLayers) {
-        final drawn = style.layers[layer['id'] as String];
-        for (final MapEntry(key: property, value: rgb) in colors.entries) {
-          final color = Expression<Color>.literal(
-            Color(0xff000000 | dimmed(rgb, brightness)),
-          );
-          switch ((drawn, property)) {
-            case (final FillStyleLayer fill, 'fill-color'):
-              fill.color = color;
-            case (final LineStyleLayer line, 'line-color'):
-              line.color = color;
-            case (final SymbolStyleLayer symbol, 'text-color'):
-              symbol.textColor = color;
-            case (final SymbolStyleLayer symbol, 'text-halo-color'):
-              symbol.textHaloColor = color;
+/// Draws those of [sheets] that [style] lacks, at [brightness].
+void _addSheets(
+  StyleController style,
+  Map<Sheet, ({String path, MapKind kind})> sheets,
+  double brightness,
+) {
+  for (final MapEntry(key: sheet, value: (:path, :kind)) in sheets.entries) {
+    final source = sheetPath(sheet);
+    if (style.sources[source] != null) continue;
+    final url = archiveUrl(path);
+    style.sources.add(switch (kind) {
+      MapKind.raster => RasterSource.url(id: source, url: url, tileSize: 256),
+      MapKind.vector => VectorSource.url(id: source, url: url),
+    });
+    final layers = switch (kind) {
+      MapKind.raster => [rasterLayer(source, brightness: brightness)],
+      MapKind.vector => vectorLayers(source, brightness: brightness),
+    };
+    for (final layer in layers) {
+      style.layers.add(
+        StyleLayer.fromJson(layer),
+        belowLayerId: topOfSheets(sheet.zoom),
+      );
+    }
+  }
+}
+
+/// Draws the [sheets]' white at [brightness], dimming the
+/// rest with it, in place: the style does not reload.
+void _setBrightness(
+  StyleController style,
+  Map<Sheet, ({String path, MapKind kind})> sheets,
+  double brightness,
+) {
+  for (final MapEntry(key: sheet, value: (path: _, :kind)) in sheets.entries) {
+    final source = sheetPath(sheet);
+    switch (kind) {
+      case MapKind.raster:
+        if (style.layers[source] case final RasterStyleLayer layer) {
+          layer.brightnessMax = .literal(brightness);
+        }
+      case MapKind.vector:
+        for (final (:layer, :colors) in osmLayers) {
+          final drawn = style.layers[layerId(source, layer)];
+          for (final MapEntry(key: property, value: rgb) in colors.entries) {
+            final color = Expression<Color>.literal(
+              Color(0xff000000 | dimmed(rgb, brightness)),
+            );
+            switch ((drawn, property)) {
+              case (final FillStyleLayer fill, 'fill-color'):
+                fill.color = color;
+              case (final LineStyleLayer line, 'line-color'):
+                line.color = color;
+              case (final SymbolStyleLayer symbol, 'text-color'):
+                symbol.textColor = color;
+              case (final SymbolStyleLayer symbol, 'text-halo-color'):
+                symbol.textHaloColor = color;
+            }
           }
         }
-      }
+    }
   }
 }

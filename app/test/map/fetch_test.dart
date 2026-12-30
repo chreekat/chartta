@@ -1,7 +1,7 @@
 import 'package:chartta/map/fetch.dart';
 import 'package:test/test.dart';
 
-final _from = Uri.parse('https://chart.example/v1/pallas/manifest.json');
+final _from = Uri.parse('https://chart.example/v1/sheets/9/290/122.json');
 
 void main() {
   test('a manifest names both archives, by paths on its own host; what the '
@@ -26,12 +26,23 @@ void main() {
     ));
   });
 
+  test('a sheet may have no elevations', () {
+    final archives = archivesIn(
+      '{"map": {"path": "/a", "sha256": "a", "size": 1}}',
+      from: _from,
+    );
+    expect(archives.elevation, isNull);
+  });
+
   for (final (what, manifest) in [
     ('not JSON', '<html>'),
-    ('without an archive', '{"map": {"path": "/a", "sha256": "a", "size": 1}}'),
+    (
+      'without a map',
+      '{"elevation": {"path": "/a", "sha256": "a", "size": 1}}',
+    ),
     (
       'with an archive missing its size',
-      '{"map": {"path": "/a", "sha256": "a"}, "elevation": {}}',
+      '{"map": {"path": "/a", "sha256": "a"}}',
     ),
   ]) {
     test('a manifest $what is not understood', () {

@@ -16,7 +16,7 @@ const List<Credit> credits = [
     url: 'github.com/chreekat/chartta',
   ),
   (
-    use: 'MAP, OUTSIDE FINLAND',
+    use: 'MAP, OVERVIEW AND OUTSIDE FINLAND',
     owner: '© OpenStreetMap contributors. Tiles by Protomaps.',
     license: 'Open Database License (ODbL) 1.0',
     url: 'openstreetmap.org/copyright',

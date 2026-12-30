@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Publishes two small archives to a Worker on this machine and fetches them
+# Publishes a small sheet to a Worker on this machine and fetches them
 # with curl and with the app's own code. Needs app/'s dev shell for `dart`,
 # besides this one's: `nix develop path:../app -c nix develop path:. -c ./test.sh`.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 port=${PORT:-8799}
-manifest=http://localhost:$port/v1/test/manifest.json
+manifest=http://localhost:$port/v1/sheets/6/36/15.json
 map=$PWD/../app/test/map/osm.pmtiles
 elevation=$PWD/../app/test/elevation/taivaskero.pmtiles
 tmp=$(mktemp -d)
@@ -28,7 +28,10 @@ await() {
   done
 }
 
-node publish.js test "$map" "$elevation" --local --persist-to "$tmp/state"
+mkdir -p "$tmp/sheets/6/36/15"
+cp "$map" "$tmp/sheets/6/36/15/map.pmtiles"
+cp "$elevation" "$tmp/sheets/6/36/15/elevation.pmtiles"
+node publish.js "$tmp/sheets" --local --persist-to "$tmp/state"
 
 wrangler dev --port "$port" --persist-to "$tmp/state" --var 'KEYS:{"tester":"secret"}' \
   >"$tmp/log" 2>&1 &
@@ -41,7 +44,7 @@ await ready
 
 [ "$(status "$manifest")" = 401 ] || fail 'no key is refused'
 [ "$(status -H 'Authorization: Bearer other' "$manifest")" = 401 ] || fail 'an unknown key is refused'
-[ "$(status "${key[@]}" "${manifest/test/none}")" = 404 ] || fail 'an unknown region is not found'
+[ "$(status "${key[@]}" "${manifest/15/16}")" = 404 ] || fail 'a sheet not published is not found'
 
 object=http://localhost:$port/v1/o/$(sha256sum "$map" | cut -d' ' -f1)
 curl -s "${key[@]}" "$object" | cmp - "$map" || fail 'an archive is served as published'

@@ -36,18 +36,20 @@ void main() {
     );
   });
 
-  test('the map\'s credit shows below any location trouble', () {
+  test('what the map lacks shows below any location trouble, and its credit '
+      'below both', () {
     const credit = Advisory.openStreetMapCredit;
-    expect(activeAdvisories(const Tracking(), credit: credit), {credit});
+    expect(activeAdvisories(const Tracking(), credits: {credit}), {credit});
     expect(
       shownAdvisories(
         activeAdvisories(
           const Tracking(check: FixCheck.failed),
-          credit: credit,
+          detail: Advisory.noDetail,
+          credits: {credit},
         ),
         const {},
       ),
-      [Advisory.noFix, credit],
+      [Advisory.noFix, Advisory.noDetail, credit],
     );
   });
 
@@ -56,6 +58,8 @@ void main() {
       'LOCATION OFF',
       'LOCATION REFUSED',
       'NO GPS FIX',
+      'NO MAP DETAIL HERE',
+      'MAP DETAIL NOT REACHED',
       'MAP © OPENSTREETMAP',
       'MAP © MAANMITTAUSLAITOS',
     ]);

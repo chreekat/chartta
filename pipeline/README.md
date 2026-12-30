@@ -19,7 +19,7 @@ crawl covers the coarse sheets too. `bin/sheets.dart` cuts the archives
 into the sheets that `chart/` publishes.
 
 `bin/overview.dart` cuts the world's zooms 0 to 5 out of the same build of
-Protomaps', into the overview the app ships with. It needs no key.
+Protomaps', into the overview, the sheet `0/0/0`. It needs no key.
 
 The API key is read from the file `--key-file` names and sent as the user
 name of HTTP basic auth; it is never written anywhere. A 429 or 5xx answer

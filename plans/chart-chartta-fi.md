@@ -2,15 +2,15 @@
 
 ## Context
 
-The app draws its map only from archives on the phone. Today an archive
-reaches a phone by `adb push` from the laptop that built it, so only the
-author has a map.
+The app draws its map only from archives on the phone. The detailed ones
+come from a service that runs on the author's laptop, so only the author
+has a detailed map.
 
 A phone cannot hold a detailed map of a whole country: Finland's is
 about 60 GB **(estimate, from [map-data.md](map-data.md))**. So a phone
-holds a country's low zooms and, in detail, the squares of ground its
-routes cross, and it fetches them over the network before a trip.
-Nothing on the network serves them.
+holds the squares of ground its user looked at or its routes cross, and it
+fetches them over the network before a trip. Nothing on the network serves
+them.
 
 The data is big and mostly unchanging: a square a phone fetched a year
 ago is usually still right. Not all of it is ours to give to everyone:
@@ -69,8 +69,8 @@ max-age=31536000, immutable`), an unchanged archive across releases is
 one object, a client can check what it got against the name it asked
 for, and an interrupted download resumes with a range request.
 
-**One small mutable thing per region: the manifest.** A JSON document
-saying which archives exist: at least each one's object path, hash and
+**One small mutable thing per sheet: its manifest.** A JSON document
+saying which archives it has: at least each one's object path, hash and
 size, and beyond that what the app turns out to need. It is the only
 path whose content
 changes, so it alone has a short cache life: a
@@ -81,8 +81,11 @@ need a new path prefix and serving both.
 
 **URL layout.**
 
-    /v1/<region>/manifest.json          mutable, short TTL
-    /v1/o/<sha256>                      immutable, forever
+    /v1/sheets/<zoom>/<column>/<row>.json    mutable, short TTL
+    /v1/o/<sha256>                           immutable, forever
+
+A sheet nobody made has no manifest: the 404 tells a client there is
+nothing to fetch there, with no list of what exists to keep.
 
 The manifest names each object by its path, so the object layout can
 change, say to put a license class in it, without an old client

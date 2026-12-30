@@ -18,6 +18,7 @@ import 'map/fetch.dart';
 import 'map/glyphs.dart';
 import 'map/map_view.dart';
 import 'map/pick.dart';
+import 'map/sheets.dart';
 import 'modes/mode.dart';
 import 'points/waypoint.dart';
 import 'routes/closing.dart';
@@ -27,13 +28,12 @@ import 'store/nav.dart';
 import 'store/settings.dart';
 import 'store/store.dart';
 import 'ui/hue.dart';
-import 'ui/no_map.dart';
 import 'ui/shell.dart';
 
-/// The manifest naming the archives the app loads.
-const _manifest = String.fromEnvironment(
-  'CHART_MANIFEST',
-  defaultValue: 'https://chart.chartta.fi/v1/pallas/manifest.json',
+/// The service the app fetches the detailed map from.
+const _chart = String.fromEnvironment(
+  'CHART',
+  defaultValue: 'https://chart.chartta.fi',
 );
 
 /// The key shown to chart.chartta.fi, its holder's own.
@@ -197,8 +197,21 @@ class _MapPageState extends State<MapPage> {
   /// The advisories the user cleared, while they stay in force.
   Set<Advisory> _cleared = const {};
 
-  /// The map's credit, once the map's archive is known.
-  Advisory? _credit;
+  /// What the map shows, once known.
+  MapSight? _sight;
+
+  /// The advisories in force.
+  Set<Advisory> get _advisories => activeAdvisories(
+    _tracking,
+    detail: switch ((_sight, _files)) {
+      (final sight?, final files?) => detailAdvisory(
+        sight,
+        files.sheets.failures,
+      ),
+      _ => null,
+    },
+    credits: {...?_files?.sheets.held.values.map(creditFor)},
+  );
 
   /// The app coming back to the foreground.
   final _resumed = StreamController<void>.broadcast();
@@ -215,12 +228,12 @@ class _MapPageState extends State<MapPage> {
   void initState() {
     super.initState();
     _listen();
-    unawaited(_readElevations());
-    unawaited(_showCredit());
+    unawaited(_openMap());
   }
 
   /// Every change is saved as it happens, the POINT sub-page kept
-  /// reviewing a point, and a new waypoint's elevation read.
+  /// reviewing a point, a cleared advisory forgotten once out of force, and a
+  /// new waypoint's elevation read.
   @override
   void setState(VoidCallback change) {
     super.setState(() {
@@ -229,6 +242,7 @@ class _MapPageState extends State<MapPage> {
         _mode,
         pointToReview(_navigation, _route, _waypoints),
       );
+      _cleared = stillCleared(_cleared, _advisories);
     });
     final settings = _settings;
     writeSettings(
@@ -314,10 +328,12 @@ class _MapPageState extends State<MapPage> {
     fix: event is Fix ? event : null,
   );
 
-  /// Checks for a fix if the regular ones have stopped, and redraws, as
+  /// Checks for a fix if the regular ones have stopped, asks again for the
+  /// sheets that did not come, and redraws, as
   /// what is shown ages with the clock (the present position window's age of the last fix).
   void _onTick() {
     setState(() {});
+    _wantSheets();
     if (checkDue(_tracking, DateTime.now())) _checkFix();
   }
 
@@ -330,8 +346,8 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// Takes [next] as the tracked position, navigation and, under the crosshairs, the
-  /// map following a move, the distance to the destination at the time of
-  /// its [fix], and the cleared advisories still in force.
+  /// map following a move, and the distance to the destination at the time of
+  /// its [fix].
   void _follow(Tracking next, {Fix? fix}) => setState(() {
     if ((_tracking.here, next.here) case (final from, final to?)
         when next.lastFix != _tracking.lastFix) {
@@ -359,10 +375,6 @@ class _MapPageState extends State<MapPage> {
       }
     }
     _tracking = next;
-    _cleared = stillCleared(
-      _cleared,
-      activeAdvisories(_tracking, credit: _credit),
-    );
   });
 
   @override
@@ -373,65 +385,59 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// The advisories to show now.
-  List<Advisory> get _shownAdvisories =>
-      shownAdvisories(activeAdvisories(_tracking, credit: _credit), _cleared);
+  List<Advisory> get _shownAdvisories => shownAdvisories(_advisories, _cleared);
 
-  /// Shows the map's credit, until CLR.
-  Future<void> _showCredit() async {
-    final kind = (await _archive).kind;
-    if (kind == null || !mounted) return;
-    setState(() => _credit = creditFor(kind));
-  }
+  /// What the map is drawn from, once in place.
+  ({String glyphsDir, Sheets sheets})? _files;
 
-  /// The map's archive, what it holds, and where its labels' glyphs are,
-  /// once the app's directories are known.
-  late Future<({String path, MapKind? kind, String glyphsDir})> _archive =
-      _findArchive();
-
-  /// The map's archive in the app's external files directory, where
-  /// `adb push` can write without root; the glyphs installed in its support directory.
-  Future<({String path, MapKind? kind, String glyphsDir})>
-  _findArchive() async {
-    final dir = await getExternalStorageDirectory();
-    final path = p.join(dir?.path ?? '/', archiveNames.map);
-    final support = await getApplicationSupportDirectory();
-    final glyphsDir = p.join(support.path, 'glyphs');
+  /// Puts the glyphs in the app's support directory, and finds the sheets already on the phone.
+  Future<void> _openMap() async {
+    final support = (await getApplicationSupportDirectory()).path;
+    final glyphsDir = p.join(support, 'glyphs');
     await installGlyphs(glyphsDir);
-    return (path: path, kind: await mapKindOf(path), glyphsDir: glyphsDir);
-  }
-
-  /// Loads the map into [dir], then draws it, shows its credit and reads
-  /// the elevations it came with.
-  Future<void> _load(
-    String dir,
-    void Function(int bytes, int of) onProgress,
-  ) async {
-    await fetchArchives(
-      Uri.parse(_manifest),
-      key: _chartKey,
-      dir: dir,
-      onProgress: onProgress,
+    final sheets = Sheets(
+      dir: p.join(support, 'sheets'),
+      fetch: (sheet, dir) => fetchArchives(
+        Uri.parse('$_chart/v1/sheets/${sheetPath(sheet)}.json'),
+        key: _chartKey,
+        dir: dir,
+      ),
+      onChange: () {
+        if (mounted) setState(() {});
+      },
     );
+    await sheets.open();
     if (!mounted) return;
-    _elevationsAsked.clear();
-    setState(() => _archive = _findArchive());
-    unawaited(_showCredit());
+    setState(() => _files = (glyphsDir: glyphsDir, sheets: sheets));
   }
 
-  /// Reads the elevations of the waypoints' places not asked for yet from
-  /// the elevation archive beside the map's.
+  /// Fetches the sheets the map shows and the phone lacks.
+  void _wantSheets() {
+    if ((_sight, _files) case (final sight?, final files?)) {
+      files.sheets.want(sheetsNeeded(sight), DateTime.now());
+    }
+  }
+
+  /// Reads the elevations of the waypoints' places on the sheets held and not
+  /// asked for yet.
   Future<void> _readElevations() async {
-    final places = {for (final waypoint in _waypoints) waypoint.position}
-        .difference(_elevationsAsked);
-    if (places.isEmpty) return;
-    _elevationsAsked.addAll(places);
-    final path = p.join(
-      p.dirname((await _archive).path),
-      archiveNames.elevation,
-    );
-    final read = await elevationsAt(path, places);
-    if (mounted && read.isNotEmpty) {
-      setState(() => _elevations = {..._elevations, ...read});
+    final sheets = _files?.sheets;
+    if (sheets == null) return;
+    final bySheet = <Sheet, Set<Place>>{};
+    for (final Waypoint(:position) in _waypoints) {
+      final sheet = sheetAt(position, sheetZooms.last);
+      if (sheets.held.containsKey(sheet) && _elevationsAsked.add(position)) {
+        (bySheet[sheet] ??= {}).add(position);
+      }
+    }
+    for (final MapEntry(key: sheet, value: places) in bySheet.entries) {
+      final read = await elevationsAt(
+        sheets.archiveOf(sheet, archiveNames.elevation),
+        places,
+      );
+      if (mounted && read.isNotEmpty) {
+        setState(() => _elevations = {..._elevations, ...read});
+      }
     }
   }
 
@@ -562,18 +568,11 @@ class _MapPageState extends State<MapPage> {
     // The keyboard covers the map; the shell lifts the status window clear.
     resizeToAvoidBottomInset: false,
     body: SafeArea(
-      child: FutureBuilder(
-        future: _archive,
-        builder: (context, snapshot) {
-          final archive = snapshot.data;
-          if (archive == null) return const SizedBox.expand();
-          final (:path, :kind, :glyphsDir) = archive;
-          if (kind == null) {
-            return NoMap(
-              path: path,
-              load: (onProgress) => _load(p.dirname(path), onProgress),
-            );
-          }
+      child: Builder(
+        builder: (context) {
+          final files = _files;
+          if (files == null) return const SizedBox.expand();
+          final (:glyphsDir, :sheets) = files;
           // The chrome's ink at the chosen hue; see ui/hue.dart.
           final theme = Theme.of(context);
           return Theme(
@@ -596,8 +595,18 @@ class _MapPageState extends State<MapPage> {
                   navigation: _navigation,
                 ),
                 map: MapView(
-                  archivePath: path,
-                  kind: kind,
+                  sheets: {
+                    for (final MapEntry(key: sheet, value: kind)
+                        in sheets.held.entries)
+                      sheet: (
+                        path: sheets.archiveOf(sheet, archiveNames.map),
+                        kind: kind,
+                      ),
+                  },
+                  onSight: (sight) {
+                    setState(() => _sight = sight);
+                    _wantSheets();
+                  },
                   glyphsDir: glyphsDir,
                   brightness: _brightness,
                   here: _tracking.here,

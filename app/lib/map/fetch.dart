@@ -13,14 +13,11 @@ import 'package:path/path.dart' as p;
 /// bytes in hex, and how many they are.
 typedef ServedArchive = ({Uri url, String sha256, int size});
 
-/// The archives the app draws and reads from.
-typedef Archives<T> = ({T map, T elevation});
+/// The archives of a sheet: the map, and the elevations where it has them.
+typedef Archives = ({ServedArchive map, ServedArchive? elevation});
 
-/// The names of the files the app keeps its archives in.
-const Archives<String> archiveNames = (
-  map: 'map.pmtiles',
-  elevation: 'elevation.pmtiles',
-);
+/// The names of the files the app keeps a sheet's archives in.
+const archiveNames = (map: 'map.pmtiles', elevation: 'elevation.pmtiles');
 
 /// Why the archives did not come.
 enum FetchFailure implements Exception {
@@ -32,20 +29,10 @@ enum FetchFailure implements Exception {
   notWritten,
 }
 
-/// [failure] as the display writes it.
-String failureText(FetchFailure failure) => switch (failure) {
-  FetchFailure.keyRefused => 'KEY REFUSED',
-  FetchFailure.notServed => 'MAP NOT SERVED',
-  FetchFailure.noAnswer => 'NO ANSWER',
-  FetchFailure.notUnderstood => 'ANSWER NOT UNDERSTOOD',
-  FetchFailure.damaged => 'MAP DAMAGED IN TRANSIT',
-  FetchFailure.notWritten => 'MAP NOT WRITTEN',
-};
-
 /// The archives that the manifest fetched from [from] names, their paths
 /// resolved against it. Throws [FetchFailure.notUnderstood] where it lacks
 /// something the app needs; what the app does not know is ignored.
-Archives<ServedArchive> archivesIn(String manifest, {required Uri from}) {
+Archives archivesIn(String manifest, {required Uri from}) {
   ServedArchive archive(Object? json) => switch (json) {
     {
       'path': final String path,
@@ -62,9 +49,12 @@ Archives<ServedArchive> archivesIn(String manifest, {required Uri from}) {
     throw FetchFailure.notUnderstood;
   }
   return switch (json) {
-    {'map': final map, 'elevation': final elevation} => (
+    {'map': final map} => (
       map: archive(map),
-      elevation: archive(elevation),
+      elevation: switch (json['elevation']) {
+        null => null,
+        final elevation => archive(elevation),
+      },
     ),
     _ => throw FetchFailure.notUnderstood,
   };
@@ -74,15 +64,13 @@ Archives<ServedArchive> archivesIn(String manifest, {required Uri from}) {
 const _patience = Duration(seconds: 30);
 
 /// Fetches the archives that the manifest at [manifest] names into [dir],
-/// showing [key], and tells [onProgress] how much of them is there. The
-/// archives appear under their [archiveNames] only once both are whole.
-/// Throws a [FetchFailure]; fetching again then takes up where this left
-/// off.
+/// showing [key]. The archives appear under their [archiveNames] only once
+/// all are whole. Throws a [FetchFailure]; fetching again then takes up where
+/// this left off.
 Future<void> fetchArchives(
   Uri manifest, {
   required String key,
   required String dir,
-  required void Function(int bytes, int of) onProgress,
 }) async {
   final client = HttpClient()..connectionTimeout = _patience;
   try {
@@ -91,23 +79,23 @@ Future<void> fetchArchives(
       await utf8.decodeStream(response.timeout(_patience)),
       from: manifest,
     );
-    final (:map, :elevation) = archives;
-    // Named by hash, so that a part is only ever added to by its own archive.
-    final parts = (
-      map: File(p.join(dir, '${map.sha256}.part')),
-      elevation: File(p.join(dir, '${elevation.sha256}.part')),
-    );
-    final of = map.size + elevation.size;
-    await _fetch(client, elevation, parts.elevation, key: key, (bytes) {
-      onProgress(bytes, of);
-    });
-    await _fetch(client, map, parts.map, key: key, (bytes) {
-      onProgress(elevation.size + bytes, of);
-    });
+    Directory(dir).createSync(recursive: true);
     // The map last: the app takes its presence to mean there is nothing to
     // fetch.
-    await parts.elevation.rename(p.join(dir, archiveNames.elevation));
-    await parts.map.rename(p.join(dir, archiveNames.map));
+    final named = [
+      if (archives.elevation case final elevation?)
+        (elevation, archiveNames.elevation),
+      (archives.map, archiveNames.map),
+    ];
+    // Named by hash, so that a part is only ever added to by its own archive.
+    File part(ServedArchive archive) =>
+        File(p.join(dir, '${archive.sha256}.part'));
+    for (final (archive, _) in named) {
+      await _fetch(client, archive, part(archive), key: key);
+    }
+    for (final (archive, name) in named) {
+      await part(archive).rename(p.join(dir, name));
+    }
   } on FileSystemException {
     throw FetchFailure.notWritten;
   } on IOException {
@@ -125,8 +113,7 @@ Future<void> fetchArchives(
 Future<void> _fetch(
   HttpClient client,
   ServedArchive archive,
-  File part,
-  void Function(int bytes) onProgress, {
+  File part, {
   required String key,
 }) async {
   var bytes = part.existsSync() ? part.lengthSync() : 0;
@@ -139,13 +126,11 @@ Future<void> _fetch(
     try {
       await for (final chunk in response.timeout(_patience)) {
         await file.writeFrom(chunk);
-        onProgress(bytes += chunk.length);
       }
     } finally {
       await file.close();
     }
   }
-  onProgress(bytes);
   final path = part.path;
   final hash = await Isolate.run(
     () async => '${await sha256.bind(File(path).openRead()).first}',

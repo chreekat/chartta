@@ -20,7 +20,7 @@ function holder(authorization, keys) {
 // The Cache-Control of what is served at a path; null where nothing is.
 function cacheControl(pathname) {
   if (/^\/v1\/o\/[0-9a-f]{64}$/.test(pathname)) return "public, max-age=31536000, immutable";
-  if (/^\/v1\/[a-z0-9-]+\/manifest\.json$/.test(pathname)) return "public, max-age=60";
+  if (/^\/v1\/sheets\/\d+\/\d+\/\d+\.json$/.test(pathname)) return "public, max-age=60";
   return null;
 }
 

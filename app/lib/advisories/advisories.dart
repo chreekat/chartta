@@ -10,6 +10,12 @@ enum Advisory {
   locationRefused,
   noFix,
 
+  /// The place on the display has no detailed map to fetch.
+  noDetail,
+
+  /// The detailed map of the place on the display could not be fetched.
+  detailNotReached,
+
   /// Whose the map is, OpenStreetMap's.
   openStreetMapCredit,
 
@@ -18,15 +24,21 @@ enum Advisory {
 }
 
 /// The advisories in force while [tracking]: location trouble, if any, or
-/// else no fix, once a check for one failed; and the map's [credit].
-Set<Advisory> activeAdvisories(Tracking tracking, {Advisory? credit}) => {
+/// else no fix, once a check for one failed; what the map lacks in [detail],
+/// if anything; and the map's [credits].
+Set<Advisory> activeAdvisories(
+  Tracking tracking, {
+  Advisory? detail,
+  Set<Advisory> credits = const {},
+}) => {
   ...switch ((tracking.trouble, tracking.check)) {
     (LocationTrouble.off, _) => {Advisory.locationOff},
     (LocationTrouble.refused, _) => {Advisory.locationRefused},
     (null, FixCheck.failed) => {Advisory.noFix},
     (null, FixCheck.idle || FixCheck.checking) => {},
   },
-  ?credit,
+  ?detail,
+  ...credits,
 };
 
 /// The [active] advisories still to show, in a fixed order, less those
@@ -46,6 +58,8 @@ String advisoryText(Advisory advisory) => switch (advisory) {
   Advisory.locationOff => 'LOCATION OFF',
   Advisory.locationRefused => 'LOCATION REFUSED',
   Advisory.noFix => 'NO GPS FIX',
+  Advisory.noDetail => 'NO MAP DETAIL HERE',
+  Advisory.detailNotReached => 'MAP DETAIL NOT REACHED',
   Advisory.openStreetMapCredit => 'MAP © OPENSTREETMAP',
   Advisory.landSurveyCredit => 'MAP © MAANMITTAUSLAITOS',
 };

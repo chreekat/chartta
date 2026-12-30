@@ -9,15 +9,9 @@ import 'package:chartta/map/fetch.dart';
 Future<void> main(List<String> args) async {
   final [manifest, key, dir] = args;
   try {
-    await fetchArchives(
-      Uri.parse(manifest),
-      key: key,
-      dir: dir,
-      onProgress: (bytes, of) => stdout.write('\r$bytes / $of'),
-    );
-    stdout.writeln();
+    await fetchArchives(Uri.parse(manifest), key: key, dir: dir);
   } on FetchFailure catch (failure) {
-    stderr.writeln(failureText(failure));
+    stderr.writeln(failure.name);
     exitCode = 1;
   }
 }

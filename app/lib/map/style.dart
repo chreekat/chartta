@@ -1,78 +1,72 @@
 import 'dart:convert';
 
-/// A MapLibre style that draws one raster archive, the `maastokartta` as
-/// the pipeline packed it, from the file at [archivePath] (ARCHITECTURE.md,
-/// decisions 3 and 4: the app reads a local store and nothing else), its
-/// white at [brightness].
-String maastokarttaStyle({
-  required String archivePath,
-  required double brightness,
-}) => jsonEncode({
-  'version': 8,
-  'sources': {
-    'maastokartta': {
-      'type': 'raster',
-      'url': 'pmtiles://file://$archivePath',
-      'tileSize': 256,
-      'attribution': '© Maanmittauslaitos',
-    },
-  },
-  'layers': [
+import 'sheets.dart';
+
+/// The URL MapLibre reads the archive at [path] by.
+String archiveUrl(String path) => 'pmtiles://file://$path';
+
+/// The layer that draws the raster source [source], the `maastokartta` as
+/// the pipeline packed it, its white at [brightness]. Its id is the source's.
+Map<String, Object?> rasterLayer(String source, {required double brightness}) =>
     {
-      'id': mapLayer,
+      'id': source,
       'type': 'raster',
-      'source': 'maastokartta',
+      'source': source,
       'paint': {'raster-brightness-max': brightness},
+    };
+
+/// The layers that draw the vector source [source], OpenStreetMap in
+/// Protomaps' schema as the pipeline cuts it, its colors at [brightness].
+List<Map<String, Object?>> vectorLayers(
+  String source, {
+  required double brightness,
+}) => [
+  for (final (:layer, :colors) in osmLayers)
+    {
+      ...layer,
+      'id': layerId(source, layer),
+      'source': source,
+      'paint': {
+        ...?layer['paint'] as Map<String, Object?>?,
+        for (final MapEntry(key: property, value: rgb) in colors.entries)
+          property: colorText(dimmed(rgb, brightness)),
+      },
     },
-  ],
-});
+];
 
-/// The id of the map's raster layer.
-const mapLayer = 'maastokartta';
+/// The id of the one of [osmLayers] whose layer is [layer], drawing [source].
+String layerId(String source, Map<String, Object?> layer) =>
+    '$source/${layer['id']}';
 
-/// The font every label of [osmStyle] is drawn in, by the name of the
+/// The font every label of [vectorLayers] is drawn in, by the name of the
 /// directory its glyphs are under; see installGlyphs.
 const labelFont = 'NotoSansRegular';
 
-/// A MapLibre style that draws the OpenStreetMap archive at [archivePath],
-/// vector tiles in Protomaps' schema as the pipeline cuts them, its
-/// labels from the glyphs under [glyphsDir], its colors at [brightness];
-/// outside the archive, black.
-String osmStyle({
-  required String archivePath,
-  required String glyphsDir,
-  required double brightness,
-}) => jsonEncode({
+/// The MapLibre style of the map with no sheet on it, the labels of those to
+/// come from the glyphs under [glyphsDir]. It reads local files and nothing
+/// else (ARCHITECTURE.md, decision 4).
+String emptyStyle({required String glyphsDir}) => jsonEncode({
   'version': 8,
   'glyphs': 'file://$glyphsDir/{fontstack}/{range}.pbf',
-  'sources': {
-    osmSource: {
-      'type': 'vector',
-      'url': 'pmtiles://file://$archivePath',
-      'attribution': '© OpenStreetMap',
-    },
-  },
+  'sources': <String, Object?>{},
   'layers': [
     {
       'id': 'background',
       'type': 'background',
       'paint': {'background-color': '#000000'},
     },
-    for (final (:layer, :colors) in osmLayers)
+    for (final zoom in sheetZooms)
       {
-        ...layer,
-        'source': osmSource,
-        'paint': {
-          ...?layer['paint'] as Map<String, Object?>?,
-          for (final MapEntry(key: property, value: rgb) in colors.entries)
-            property: colorText(dimmed(rgb, brightness)),
-        },
+        'id': topOfSheets(zoom),
+        'type': 'background',
+        'layout': {'visibility': 'none'},
       },
   ],
 });
 
-/// The id of [osmStyle]'s source.
-const osmSource = 'osm';
+/// The id of a layer that draws nothing: the sheets of the grid at [zoom] go
+/// right below it, over any coarser sheets.
+String topOfSheets(int zoom) => 'top-of-sheets-$zoom';
 
 /// [rgb], 0xRRGGBB, with each channel scaled by [brightness].
 int dimmed(int rgb, double brightness) {
@@ -83,9 +77,26 @@ int dimmed(int rgb, double brightness) {
 /// [rgb], 0xRRGGBB, as a CSS color.
 String colorText(int rgb) => '#${rgb.toRadixString(16).padLeft(6, '0')}';
 
-/// A layer of [osmStyle]: the MapLibre layer without its source, and the
+/// One of [vectorLayers]: the MapLibre layer without its source, and the
 /// paint properties that are colors, each as 0xRRGGBB at full brightness.
 typedef OsmLayer = ({Map<String, Object?> layer, Map<String, int> colors});
+
+/// A feature's name as written there, or in English where that is not in
+/// the Latin script, the one the glyphs are for.
+const _name = [
+  'case',
+  ['has', 'script'],
+  [
+    'coalesce',
+    ['get', 'name:en'],
+    '',
+  ],
+  [
+    'coalesce',
+    ['get', 'name'],
+    '',
+  ],
+];
 
 /// A filter for features of [layer] whose kind is one of [kinds].
 Map<String, Object?> _ofKind(String layer, List<String> kinds) => {
@@ -128,7 +139,7 @@ List<Object?> _width(double width) => [
   width * 4,
 ];
 
-/// [osmStyle]'s layers, bottom up: land and its cover, water, ways, then
+/// What [vectorLayers] draws, bottom up: land and its cover, water, ways, then
 /// labels. Ways a walker takes are drawn dashed, in strong colors.
 final List<OsmLayer> osmLayers = [
   (
@@ -139,6 +150,24 @@ final List<OsmLayer> osmLayers = [
     },
     colors: {'fill-color': 0xf4f1e8},
   ),
+  for (final (id, kinds, rgb) in [
+    ('cover_farmland', ['farmland'], 0xefe9d4),
+    ('cover_grass', ['grassland'], 0xe2ecc8),
+    ('cover_scrub', ['scrub'], 0xd3dfb3),
+    ('cover_forest', ['forest'], 0xbcd5a0),
+    ('cover_barren', ['barren'], 0xdcd7ce),
+    ('cover_built', ['urban_area'], 0xe2ddd6),
+    ('cover_glacier', ['glacier'], 0xffffff),
+  ])
+    (
+      layer: {
+        'id': id,
+        'type': 'fill',
+        ..._ofKind('landcover', kinds),
+        'paint': {'fill-antialias': false},
+      },
+      colors: {'fill-color': rgb},
+    ),
   for (final (id, kinds, rgb) in [
     ('farmland', ['farmland', 'farmyard', 'orchard'], 0xefe9d4),
     ('grass', ['grass', 'grassland', 'meadow', 'park', 'heath'], 0xe2ecc8),
@@ -190,6 +219,15 @@ final List<OsmLayer> osmLayers = [
       'paint': {'line-width': _width(1.2)},
     },
     colors: {'line-color': 0x6aa6cc},
+  ),
+  (
+    layer: {
+      'id': 'border',
+      'type': 'line',
+      ..._ofKind('boundaries', ['country']),
+      'paint': {'line-width': 1.5},
+    },
+    colors: {'line-color': 0x7b4fa0},
   ),
   (
     layer: {
@@ -267,7 +305,7 @@ final List<OsmLayer> osmLayers = [
       ..._ofKind('pois', ['peak']),
       'minzoom': 12,
       'layout': {
-        'text-field': ['get', 'name'],
+        'text-field': _name,
         'text-font': [labelFont],
         'text-size': 12,
       },
@@ -281,7 +319,7 @@ final List<OsmLayer> osmLayers = [
       'type': 'symbol',
       'source-layer': 'places',
       'layout': {
-        'text-field': ['get', 'name'],
+        'text-field': _name,
         'text-font': [labelFont],
         'text-size': [
           'match',

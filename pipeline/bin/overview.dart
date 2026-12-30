@@ -3,18 +3,16 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:http/http.dart' as http;
 import 'package:pipeline/protomaps.dart';
+import 'package:pipeline/tiles.dart';
 
-/// The deepest zoom of the overview: one more triples its size, to 45 MB.
-const overviewZoom = 5;
-
-/// Cuts the low zooms of the whole world, the map the app ships with, out of
-/// the newest OpenStreetMap build.
+/// Cuts the overview, the sheet of the whole world's low zooms, out of the
+/// newest OpenStreetMap build.
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption(
       'out',
       help: 'The archive to write',
-      defaultsTo: '../app/assets/map/overview.pmtiles',
+      defaultsTo: 'out/sheets/0/0/0/map.pmtiles',
     )
     ..addFlag('help', abbr: 'h', negatable: false);
   final args = parser.parse(arguments);
@@ -30,7 +28,7 @@ Future<void> main(List<String> arguments) async {
     'extract',
     '$build',
     out.path,
-    '--maxzoom=$overviewZoom',
+    '--maxzoom=${sheetZooms.first - 1}',
   ], mode: ProcessStartMode.inheritStdio);
   exitCode = await extract.exitCode;
 }

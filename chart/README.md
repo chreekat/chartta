@@ -1,11 +1,15 @@
 # chart
 
 [chart.chartta.fi](../plans/chart-chartta-fi.md): serves the app the
-archives `pipeline/` builds. `worker.js` is the service, a Cloudflare
+sheets `pipeline/` cuts. `worker.js` is the service, a Cloudflare
 Worker in front of an R2 bucket; `publish.js` fills the bucket.
 
-    GET /v1/<region>/manifest.json    which archives a region has
-    GET /v1/o/<sha256>                an archive; takes a Range
+    GET /v1/sheets/<zoom>/<column>/<row>.json    a sheet's manifest
+    GET /v1/o/<sha256>                           an archive; takes a Range
+
+A sheet is a tile of the grid at zoom 0, 6 or 9, and what lies below it
+down to the next grid; `0/0/0` is the overview of the world. 404 means
+there is none.
 
 A request shows a key, as `Authorization: Bearer <key>`. The manifest
 holds what the app uses of it, and nothing more:
@@ -17,7 +21,7 @@ holds what the app uses of it, and nothing more:
 }
 ```
 
-The app asks for `path`, resumes and shows progress by `size`, and checks
+Only a sheet of the finest grid has an `elevation`. The app asks for `path`, resumes and shows progress by `size`, and checks
 what it got against `sha256`.
 
 ## On this machine, and a phone on its adb
@@ -25,21 +29,20 @@ what it got against `sha256`.
 ```sh
 cd chart && nix develop path:.
 echo 'KEYS={"me":"secret"}' > .dev.vars
-node publish.js pallas ../pipeline/out/pallas.pmtiles ../pipeline/out/pallas-elevation.pmtiles --local
+node publish.js ../pipeline/out/sheets --local
 wrangler dev
 ```
 
-Then, from `app/`'s dev shell, with the phone's own `map.pmtiles` moved
-away:
+Then, from `app/`'s dev shell:
 
 ```sh
 adb reverse tcp:8787 tcp:8787
-flutter run --dart-define=CHART_MANIFEST=http://localhost:8787/v1/pallas/manifest.json --dart-define=CHART_KEY=secret
+flutter run --dart-define=CHART=http://localhost:8787 --dart-define=CHART_KEY=secret
 ```
 
 `dart run tool/fetch.dart <manifest URL> <key> <directory>` in `app/`
-fetches with the app's code and no phone. `./test.sh` runs all of it on
-two small archives; its head says how.
+fetches a sheet with the app's code and no phone. `./test.sh` runs all of
+it on a small sheet; its head says how.
 
 ## On Cloudflare
 

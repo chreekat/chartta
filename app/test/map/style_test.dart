@@ -4,53 +4,47 @@ import 'package:chartta/map/style.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('the maastokartta style draws one local PMTiles archive as one raster layer', () {
-    final style = jsonDecode(
-      maastokarttaStyle(archivePath: '/data/pallas.pmtiles', brightness: 1),
-    ) as Map<String, Object?>;
-    final sources = style['sources'] as Map<String, Object?>;
-    final source = sources.values.single as Map<String, Object?>;
-    expect(source['type'], 'raster');
-    expect(source['url'], 'pmtiles://file:///data/pallas.pmtiles');
-    expect(source['attribution'], '© Maanmittauslaitos');
-    final layer = (style['layers'] as List).single as Map<String, Object?>;
-    expect(layer['type'], 'raster');
-    expect(layer['source'], sources.keys.single);
-    expect(
-      maastokarttaStyle(archivePath: '/x', brightness: 1),
-      isNot(contains('http')),
-    );
+  test('a raster sheet is one layer, named for its source', () {
+    expect(rasterLayer('9/290/122', brightness: 0.5), {
+      'id': '9/290/122',
+      'type': 'raster',
+      'source': '9/290/122',
+      'paint': {'raster-brightness-max': 0.5},
+    });
   });
 
-  group('the OpenStreetMap style', () {
-    Map<String, Object?> style(double brightness) => jsonDecode(
-      osmStyle(
-        archivePath: '/data/map.pmtiles',
-        glyphsDir: '/data/glyphs',
-        brightness: brightness,
-      ),
-    ) as Map<String, Object?>;
+  group('the style', () {
+    final style = jsonDecode(emptyStyle(glyphsDir: '/data/glyphs')) as Map;
 
-    test('draws one local vector archive, labels from local glyphs, and '
-        'reaches no network', () {
-      final drawn = style(1);
-      final source = (drawn['sources'] as Map).values.single as Map;
-      expect(source['type'], 'vector');
-      expect(source['url'], 'pmtiles://file:///data/map.pmtiles');
-      expect(source['attribution'], '© OpenStreetMap');
-      expect(drawn['glyphs'], 'file:///data/glyphs/{fontstack}/{range}.pbf');
-      expect(jsonEncode(drawn), isNot(contains('http')));
+    test('has its labels from local glyphs, and reaches no network', () {
+      expect(style['glyphs'], 'file:///data/glyphs/{fontstack}/{range}.pbf');
+      expect(jsonEncode(style), isNot(contains('http')));
     });
 
-    test('draws every color at the brightness, black staying black', () {
-      final layers = {
-        for (final layer in style(0.5)['layers'] as List)
-          (layer as Map)['id']: layer['paint'] as Map,
-      };
-      expect(layers['background']!['background-color'], '#000000');
-      expect(layers['place']!['text-halo-color'], '#808080');
-      expect(layers['earth']!['fill-color'], colorText(dimmed(0xf4f1e8, .5)));
+    test('has a place for each grid of sheets, the finer over the coarser, on '
+        'black', () {
+      final layers = style['layers'] as List;
+      expect(
+        [for (final layer in layers) (layer as Map)['id']],
+        ['background', topOfSheets(0), topOfSheets(6), topOfSheets(9)],
+      );
+      expect(
+        ((layers.first as Map)['paint'] as Map)['background-color'],
+        '#000000',
+      );
     });
+  });
+
+  test('a vector sheet has every color at the brightness', () {
+    final layers = {
+      for (final layer in vectorLayers('0/0/0', brightness: 0.5))
+        layer['id']: layer['paint']! as Map,
+    };
+    expect(layers['0/0/0/place']!['text-halo-color'], '#808080');
+    expect(
+      layers['0/0/0/earth']!['fill-color'],
+      colorText(dimmed(0xf4f1e8, .5)),
+    );
   });
 
   test('a dimmed color scales each channel, rounding', () {

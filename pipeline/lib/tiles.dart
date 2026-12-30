@@ -52,9 +52,10 @@ List<int> parseZoomRange(String text) {
   return [for (var z = from; z <= to; z++) z];
 }
 
-/// The zooms of the grids sheets are cut on: a sheet is one tile of a grid,
-/// and the tiles below it down to the next grid. The app's `sheetZooms` are
-/// the same.
+/// The zooms of the grids an area's sheets are cut on: a sheet is one tile of
+/// a grid, and the tiles below it down to the next grid. The app's
+/// `sheetZooms` are these, after the zoom of the one sheet that is the
+/// overview of the world, 0.
 const sheetZooms = [6, 9];
 
 /// The deepest zoom of the sheets of the grid at [sheetZoom]; null for as

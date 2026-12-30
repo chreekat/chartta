@@ -18,8 +18,8 @@ The chartta Flutter app. The root README says how to run it.
   is fixed when the map is created, so a device pixel ratio that changes
   while a map lives is not followed either, by the patch or by the plugin.
 - `lib/modes/`: the mode and its soft keys as data (ARCHITECTURE.md,
-  decision 5). `lib/map/`: the MapLibre widget and the style that reads
-  the archive. `lib/ui/`: the soft key and the shell. Tests in `test/`.
+  decision 5). `lib/map/`: the MapLibre widget, its style and the sheets it
+  draws, fetched as the map needs them. `lib/ui/`: the soft key and the shell. Tests in `test/`.
 - `android/`: the stock `flutter create --platforms=android` project plus
   the `gradle.properties` line that turns SDK auto-download off, and the
   launcher icon. The icon is the vector `ic_launcher_foreground.xml`;
@@ -32,6 +32,5 @@ The chartta Flutter app. The root README says how to run it.
 - **Build-time downloads outside Nix.** `maplibre_native_ffi` downloads
   the prebuilt MapLibre Native C library from GitHub releases on the first
   build.
-- **One area is loaded, once.** `LOAD` shows only while the phone has no
-  map, and fetches the one manifest the build names (`CHART_MANIFEST`,
-  `CHART_KEY`; see `chart/README.md`).
+- **A sheet is fetched once.** The phone keeps every sheet it fetched, and
+  never looks for a newer one.

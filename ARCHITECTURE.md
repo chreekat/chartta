@@ -38,9 +38,12 @@ over gestures so the design language in DESIGN.md is enforceable.
    it. MML's own vector tileset carries less content than the raster
    **(verified 2026-11-24)**, so it is not that product.
 
-4. **Offline is the only path.** The map reads tiles from a local
-   archive, full stop. Rendering never blocks on the network, and never
-   issues a request on its own; only a key press loads a map.
+4. **The map is drawn from the phone alone.** It lies on the
+   phone in sheets, each an archive: one is an overview of the world, the
+   others lie over it with the detail of a place. A display that needs a sheet the phone lacks has it fetched,
+   whole and to keep, while the map draws what there is: rendering never
+   waits on the network. Where a sheet is not to be had, an advisory
+   says so.
 
 5. **Modes are a sum type.** The TSD page model is a state machine: each
    mode carries the state it needs and nothing else, everything a mode

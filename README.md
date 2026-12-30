@@ -9,9 +9,10 @@ built.
 
 ## Status
 
-`app/` shows a map on the phone from an archive that `pipeline/` built:
-MML's raster `maastokartta` in Finland, OpenStreetMap vector tiles
-elsewhere. The code and its tests describe what the app does.
+`app/` shows an OpenStreetMap overview of the world, and over it, where
+`pipeline/` has built one, a detailed map that it fetches as the map is
+zoomed in: today MML's raster `maastokartta` of one test area. The code
+and its tests describe what the app does.
 The app never talks to MML and no build carries the API key; the key is
 used only by the pipeline, on the laptop.
 
@@ -23,43 +24,24 @@ dev shell, which brings everything else, adb and the Android SDK included:
 `direnv allow` in the directory, or `nix develop path:.`. The first
 `app/` shell takes about an hour to build and 6–7 GiB of disk.
 
-The app shows a map archive that `pipeline/` builds from MML's API. Either
-get `pallas.pmtiles` from someone who has built it, or build it yourself
-with your own MML API key: register for one, free, at
+The detailed map of the test area (Pallas-Yllästunturi) is built from
+MML's API with your own API key: register for one, free, at
 [maanmittauslaitos.fi](https://www.maanmittauslaitos.fi/en/rajapinnat/api-avaimen-ohje),
 and put it in the git-ignored file `.maanmittauslaitos` at the repository
-root. Then build the test area (Pallas-Yllästunturi):
+root. Then:
 
 ```sh
 cd pipeline
 dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
 dart run bin/elevation.dart --out out     # the area's elevations; needs no key
+dart run bin/overview.dart                # the overview of the world; needs no key
+dart run bin/sheets.dart --out out/sheets --map out/pallas.pmtiles --elevation out/pallas-elevation.pmtiles
 ```
 
-Elsewhere the map is OpenStreetMap's, and needs no key either. For
-example, southwest England from Land's End to Wincanton:
-
-```sh
-dart run bin/osm.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
-dart run bin/elevation.dart --out out --name southwest --bbox=-5.75,49.95,-1.9,51.4
-```
-
-The app's `LOAD` key fetches the test area's archives from the service in
-`chart/`; [its README](chart/README.md) says how to run that on the
-laptop, as it is not deployed yet. Or put an area's archives where the
-app looks for them by hand, and run the app:
-
-```sh
-adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/map.pmtiles
-adb push pipeline/out/pallas-elevation.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/elevation.pmtiles
-cd app && flutter run
-```
-
-The app says `NO MAP AT <path>` until the map's archive is there, and
-shows no elevations without the other. The directory
-exists once the app has run once. Over a flaky Wi-Fi link, `adb push`
-loses the file silently: split it, push the parts, compare checksums, and
-join them with `cat` on the phone.
+The app fetches the sheets from the service in `chart/`; [its
+README](chart/README.md) says how to run that on the laptop, as it is not
+deployed yet, and the app with it. Without it, `cd app && flutter run`
+shows no map.
 
 Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 

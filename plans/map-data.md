@@ -1,9 +1,8 @@
 # Plan: map data on the phone, elevation included
 
 A living document. It says what we intend to build and why; it carries no
-history. Nothing in it exists yet. What gets built leaves this file: its
-code and tests describe it, and only a decision that ripples widely gets
-a few lines in [ARCHITECTURE.md](../ARCHITECTURE.md).
+history. What gets built leaves this file: its code and tests describe it,
+and only a decision that ripples widely gets a few lines in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 Claims are tagged **(verified)** when checked against a source on
 2026-12-19, and **(estimate)** when they are arithmetic from such sources
@@ -11,10 +10,9 @@ rather than measurements.
 
 ## Context
 
-The app shows one map archive, built on a laptop for one bounding box and
-pushed to the phone by hand. A waypoint's elevation comes from a second
-archive, built and pushed the same way, and the planned ETE assumes flat
-ground.
+The app draws the world from an overview, and the detailed map of one test
+area from sheets it fetches as the map shows them. The planned ETE assumes
+flat ground.
 
 A phone cannot hold a detailed map of everywhere worth hiking. The raster
 map to zoom 15 is about 150-200 MB per 1,000 km², about 60 GB for Finland
@@ -53,9 +51,9 @@ The first regions of interest are Finland, Britain and mainland Portugal.
 of the raster map over the same ground **(estimate)**, so it is never
 loaded or dropped apart from the map.
 
-**An overview tier per country.** The low zooms of a whole country, map
-and elevation, loaded once: about 1 GB for Finland to zoom 12
-**(estimate)**. It is what a route is planned on.
+**An overview tier per country.** The middle zooms of a whole country, map
+and elevation: about 1 GB for Finland to zoom 12 **(estimate)**. It is
+what a route is planned on.
 
 **Detail in sheets.** A sheet is a square of our tile grid, some 20-40 km
 across, holding the detailed map and the elevation of that ground. It is
@@ -63,8 +61,7 @@ the one unit that is built, hosted, fetched, kept and removed.
 
 **The route selects sheets.** Loading a route's map fetches every sheet
 the route touches and their neighbors, so the ways off the route are
-there too. A sheet can also be picked by hand on the overview. Either is
-an action the user takes; the map fetches nothing by itself.
+there too, besides those the map fetched as it was looked at.
 
 **No automatic eviction.** A sheet a saved route needs stays while the
 route does. Any sheet leaves only when the user removes it.
@@ -118,8 +115,8 @@ before it is shown beside these.
 
 - **Contours outside Finland.** The OpenStreetMap map has none. Making
   them from the elevation data in the pipeline is the likely way.
-- **The sheet's size and form.** How large a square, and whether its map
-  and elevation are one file or two kept together.
+- **The sheet's size.** Whether the grids at zooms 6 and 9 are the right
+  ones.
 - **Scotland beyond the LiDAR.** Whether Mapterhorn's entry covers more
   than Phase 1 is unchecked. Where it does not, the choice is between
   its Copernicus fallback and patching in OS Terrain 50, a 50 m terrain
@@ -130,18 +127,13 @@ before it is shown beside these.
 
 Each ends in something that can be shown on the phone.
 
-1. **The map comes in sheets.**
-   - The pipeline builds a sheet: the map and elevation of one square.
-   - The app draws and reads from every sheet it holds.
-   - The map shows where detail ends.
+1. **The map shows where detail ends.**
 2. **A country can be planned on with no sheet loaded.**
    - The pipeline builds a country's overview tier.
-   - The app draws the overview under the sheets.
 3. **Loading a route brings its sheets.**
-   - The app fetches a sheet from a base URL.
    - A route names the sheets it needs, neighbors included, and one key
      fetches those missing.
-   - Sheets can be picked and removed by hand; one a saved route needs
+   - Sheets can be removed by hand; one a saved route needs
      says so before it goes.
 4. **A route's ETE and ETA count the climb.** It needs none of the
    above, so it can come sooner.
