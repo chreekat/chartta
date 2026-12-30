@@ -1135,12 +1135,12 @@ void main() {
         const ChoicePrompt(
           prompt: 'W01 TYPE:',
           choices: [
-            'WAYPOINT',
-            'PARKING',
             'START',
             'BREAK',
-            'NIGHT STOP',
             'END',
+            'NIGHT STOP',
+            'PARKING',
+            'WAYPOINT',
           ],
         ),
       );
@@ -1184,12 +1184,12 @@ void main() {
         const ChoicePrompt(
           prompt: 'W02 TYPE:',
           choices: [
-            'WAYPOINT',
-            'PARKING',
             'START',
             'BREAK',
-            'NIGHT STOP',
             'END',
+            'NIGHT STOP',
+            'PARKING',
+            'WAYPOINT',
           ],
         ),
       );

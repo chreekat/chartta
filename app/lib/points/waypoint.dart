@@ -2,19 +2,20 @@ import '../geo/geo.dart';
 
 /// What kind of point a waypoint is: the TSD's identifier, but spelled
 /// out, and a flat set.
+/// In the order the TYPE prompt lists them, the default last.
 enum PointType {
-  waypoint('WAYPOINT', 'WP'),
-
-  /// Where the car is left.
-  parking('PARKING', 'PK'),
   start('START', 'ST'),
 
   /// A lunch, a break, a short stop.
   rest('BREAK', 'BR'),
+  end('END', 'EN'),
 
   /// Where a night is spent.
   night('NIGHT STOP', 'NS'),
-  end('END', 'EN');
+
+  /// Where the car is left.
+  parking('PARKING', 'PK'),
+  waypoint('WAYPOINT', 'WP');
 
   const PointType(this.text, this.code);
 
