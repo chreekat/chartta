@@ -78,6 +78,39 @@ String _angle(double degrees, String positive, String negative, int digits) {
   return '${degrees < 0 ? negative : positive}$whole $minutes';
 }
 
+/// The place written in [text] as [latLonText] writes it or as the TSD's
+/// keyboard takes it, or null if [text] is no such place.
+///
+/// Each half is a hemisphere, whole degrees in 2 (latitude) or 3 (longitude)
+/// digits, and minutes either with a decimal point or as exactly four digits,
+/// MMhh. Case and whitespace between the parts are ignored.
+Place? placeFromText(String text) {
+  final match = _latLonPattern.firstMatch(text);
+  if (match == null) return null;
+  final lat = _degrees(match[1]!, match[2]!, match[3]!, 90);
+  final lon = _degrees(match[4]!, match[5]!, match[6]!, 180);
+  if (lat == null || lon == null) return null;
+  return Place(lat: lat, lon: lon);
+}
+
+final _latLonPattern = RegExp(
+  r'^\s*([NS])\s*(\d{2})\s*(\d{4}|\d{1,2}\.\d+)'
+  r'\s*([EW])\s*(\d{3})\s*(\d{4}|\d{1,2}\.\d+)\s*$',
+  caseSensitive: false,
+);
+
+/// Signed degrees from a hemisphere letter, whole degrees and minutes, or
+/// null if the minutes reach 60 or the angle exceeds [limit].
+double? _degrees(String hemisphere, String whole, String minutes, int limit) {
+  final min = minutes.contains('.')
+      ? double.parse(minutes)
+      : int.parse(minutes) / 100;
+  if (min >= 60) return null;
+  final degrees = int.parse(whole) + min / 60;
+  if (degrees > limit) return null;
+  return 'SW'.contains(hemisphere.toUpperCase()) ? -degrees : degrees;
+}
+
 /// A closed ring of [points] places around [center], [km] from it, for
 /// drawing a circle of that radius on the map.
 List<Place> circleAround(Place center, double km, {int points = 48}) {
