@@ -510,6 +510,13 @@ class Shell extends StatelessWidget {
     ),
   );
 
+  /// A readout smaller than the labels, as on the TSD.
+  static Widget _smallReadout(String text) => _Readout(
+    text,
+    fontSize: 11.5,
+    margin: const EdgeInsets.symmetric(horizontal: SoftKey.edgeMargin),
+  );
+
   @override
   Widget build(BuildContext context) {
     final keys = softKeys(mode, waypoints: waypoints, offLimits: offLimits);
@@ -529,41 +536,30 @@ class Shell extends StatelessWidget {
                 ),
               ),
             // At the top row's right end, as on the TSD.
-            if ((mapOf(mode).grid, metersPerPixel) case (
-              Grid.shown,
-              final metersPerPixel?,
-            ))
-              Positioned(
-                right: 0,
-                bottom: _topRowBottom + SoftKey.minHeight - _labelBaseline,
-                child: IgnorePointer(
-                  // Smaller than the labels, its line resting on their
-                  // baseline, as on the TSD.
-                  child: _Readout(
-                    gridStatus(square * metersPerPixel / 1000),
-                    fontSize: 11.5,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: SoftKey.edgeMargin,
+            Positioned(
+              right: 0,
+              bottom: _topRowBottom + SoftKey.minHeight - _labelBaseline,
+              child: IgnorePointer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 2,
+                  children: [
+                    if (mapPercent case final percent?)
+                      _smallReadout('MAP $percent%'),
+                    // Its line resting on the labels' baseline, as on the
+                    // TSD. Hidden, it keeps its place, and so the map's.
+                    Visibility.maintain(
+                      visible:
+                          mapOf(mode).grid == Grid.shown &&
+                          metersPerPixel != null,
+                      child: _smallReadout(
+                        gridStatus(square * (metersPerPixel ?? 0) / 1000),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            // Over the grid's status.
-            if (mapPercent case final percent?)
-              Positioned(
-                right: 0,
-                bottom:
-                    _topRowBottom + 1.5 * SoftKey.minHeight - _labelBaseline,
-                child: IgnorePointer(
-                  child: _Readout(
-                    'MAP $percent%',
-                    fontSize: 11.5,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: SoftKey.edgeMargin,
-                    ),
-                  ),
-                ),
-              ),
+            ),
             // RTM, PT MENU and LICENSE are pages of their own, RTM's showing
             // the map in its preview window only, and that untouchable.
             if (mode is PointMenuMode ||
