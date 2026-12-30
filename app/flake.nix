@@ -89,6 +89,17 @@
         installPhase = "cp -r . $out && rm $out/env-vars";
       };
 
+      # The labels' typeface, built from nixpkgs' Noto Sans Mono; the shellHook
+      # links it at vendor/fonts for pubspec.yaml.
+      charttaMono = pkgs.runCommand "chartta-mono" {
+        nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.fonttools ])) ];
+      } ''
+        mkdir -p $out
+        python3 ${./tool/chartta_mono.py} \
+          ${pkgs.noto-fonts}/share/fonts/noto/NotoSansMono.ttf \
+          $out/CharttaMono-Bold.ttf
+      '';
+
       # Drop the Linux-desktop and web engine artifacts; only Android is targeted.
       flutter = pkgs.flutter.override {
         supportedTargetFlutterPlatforms = [
@@ -98,6 +109,8 @@
       };
     in
     {
+      packages.${system}.chartta-mono = charttaMono;
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           flutter
@@ -131,6 +144,7 @@
             echo "${maplibreNative}" > vendor/maplibre_native/.store-path
           fi
           ln -sfn ${sqliteAmalgamation} vendor/sqlite3
+          ln -sfn ${charttaMono} vendor/fonts
         '';
       };
     };

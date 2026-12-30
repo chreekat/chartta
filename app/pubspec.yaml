@@ -66,6 +66,14 @@ flutter:
   assets:
     - assets/glyphs/NotoSansRegular/
 
+  # The labels' typeface, built by flake.nix; tool/chartta_mono.py says
+  # how. assets/glyphs/OFL.txt is its license too.
+  fonts:
+    - family: Chartta Mono
+      fonts:
+        - asset: vendor/fonts/CharttaMono-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

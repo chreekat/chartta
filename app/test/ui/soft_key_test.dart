@@ -95,7 +95,7 @@ void main() {
       );
       final text = tester.widget<Text>(find.byType(Text));
       expect(text.data, 'LOAD AREA');
-      expect(text.style?.fontFamily, 'monospace');
+      expect(text.style?.fontFamily, 'Chartta Mono');
       expect(text.style?.color, Colors.white);
       expect(text.style?.backgroundColor, Colors.black);
     },

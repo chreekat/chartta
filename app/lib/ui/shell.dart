@@ -173,15 +173,13 @@ class Shell extends StatelessWidget {
   static const double columnBottom = (_rowsBelow - 0.5) * SoftKey.minHeight;
 
   /// The depth of the top row's label baseline below the row's top: the
-  /// key's margin, a page arrow's room, the label's box, and its line less
-  /// its descent.
+  /// key's margin, a page arrow's room, the label's box, and its ascent.
   static const double _labelBaseline =
       SoftKey.edgeMargin +
       PageArrow.height +
       2 * SoftKey.boxMargin +
       SoftKey.boxWidth +
-      16.1 -
-      3;
+      labelFontSize * labelAscent;
 
   /// The height of the bottom row's label baseline above the row's
   /// bottom: the key's margin, the label's box, and its descent.
@@ -1400,7 +1398,9 @@ class _RouteMenuBand extends StatelessWidget {
   /// How far a route's name reaches down its cell: the key's margin, the
   /// label's box and its line.
   static const double _nameHeight =
-      SoftKey.edgeMargin + 2 * (SoftKey.boxWidth + SoftKey.boxMargin) + 16.1;
+      SoftKey.edgeMargin +
+      2 * (SoftKey.boxWidth + SoftKey.boxMargin) +
+      labelFontSize * labelLineHeight;
 
   /// The height of a route's box: the TSD's six lines, its margins and
   /// its border.
