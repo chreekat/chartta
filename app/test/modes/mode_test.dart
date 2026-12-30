@@ -1883,6 +1883,65 @@ void utilTests() {
     }
     expect(step(util, Action.toggleUtil), (const MapMode(), null));
   });
+
+  test('LICENSE at B2 in place of POINT, no ROUTE, and FRAME at R6, on at '
+      'first, boxed while shown, and toggling it', () {
+    const util = MapMode(subPage: UtilSubPage());
+    final keys = softKeys(util);
+    expect(keys.bottom.take(3), [
+      null,
+      (
+        label: 'LICENSE',
+        opens: Opens.subPage,
+        display: KeyDisplay.plain,
+        action: Action.toggleLicense,
+      ),
+      null,
+    ]);
+    expect(keys.left.nonNulls, isEmpty);
+    expect(keys.right[5], (
+      label: 'FRAME',
+      opens: Opens.nothing,
+      display: KeyDisplay.boxed,
+      action: Action.toggleBezel,
+    ));
+    final (bare, _) = step(util, Action.toggleBezel);
+    expect((bare as MapMode).bezel, Bezel.hidden);
+    expect(softKeys(bare).right[5]?.display, KeyDisplay.plain);
+    expect(step(bare, Action.toggleBezel).$1, util);
+  });
+
+  test('LICENSE opens a page of its own: LICENSE boxed, UTIL boxed at '
+      'partial intensity, no others; LICENSE returns to UTIL, and UTIL to '
+      'the main page, the map as it was', () {
+    const util = MapMode(subPage: UtilSubPage(), grid: Grid.hidden);
+    const license = LicenseMode(map: util);
+    expect(step(util, Action.toggleLicense), (license, null));
+    final keys = softKeys(license);
+    expect(keys.bottom, [
+      null,
+      (
+        label: 'LICENSE',
+        opens: Opens.subPage,
+        display: KeyDisplay.boxed,
+        action: Action.toggleLicense,
+      ),
+      null,
+      (
+        label: 'UTIL',
+        opens: Opens.subPage,
+        display: KeyDisplay.partial,
+        action: Action.toggleUtil,
+      ),
+    ]);
+    expect([...keys.top, ...keys.left, ...keys.right].nonNulls, isEmpty);
+    expect(step(license, Action.toggleLicense), (util, null));
+    expect(step(license, Action.toggleUtil), (
+      const MapMode(grid: Grid.hidden),
+      null,
+    ));
+    expect(mapTap(license), isNull);
+  });
 }
 
 void showTests() {
@@ -1910,18 +1969,15 @@ void showTests() {
       );
     });
 
-    test('FRAME at L3, on at first, and WAYPOINT DATA at L5, off at first, '
-        'each boxed while shown, and toggling it', () {
+    test('WAYPOINT DATA at L5, off at first, boxed while shown, and '
+        'toggling it; nothing at L3', () {
       SoftKeySpec key(String label, KeyDisplay display, Action action) => (
         label: label,
         opens: Opens.nothing,
         display: display,
         action: action,
       );
-      expect(
-        softKeys(show).left[2],
-        key('FRAME', KeyDisplay.boxed, Action.toggleBezel),
-      );
+      expect(softKeys(show).left[2], isNull);
       expect(
         softKeys(show).left[4],
         key('WAYPOINT DATA', KeyDisplay.plain, Action.toggleWaypointData),
@@ -1930,10 +1986,6 @@ void showTests() {
       expect((shown as MapMode).waypointData, WaypointData.shown);
       expect(softKeys(shown).left[4]?.display, KeyDisplay.boxed);
       expect(step(shown, Action.toggleWaypointData).$1, show);
-      final (bare, _) = step(show, Action.toggleBezel);
-      expect((bare as MapMode).bezel, Bezel.hidden);
-      expect(softKeys(bare).left[2]?.display, KeyDisplay.plain);
-      expect(step(bare, Action.toggleBezel).$1, show);
     });
 
     test('GRID at L4, on at first, boxed while shown, and toggling it', () {

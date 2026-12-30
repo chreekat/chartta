@@ -482,19 +482,19 @@ void main() {
     expect(cleared, 1);
   });
 
-  testWidgets('the UTIL sub-page lists every credit, a swipe reaching the '
+  testWidgets('the LICENSE page lists every credit, a swipe reaching the '
       'last, clear of the keys', (tester) async {
     await tester.pumpWidget(
       host(
         Shell(
-          mode: const MapMode(subPage: UtilSubPage()),
+          mode: const LicenseMode(map: MapMode(subPage: UtilSubPage())),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
         ),
       ),
     );
     final window = tester.getRect(find.byType(ListView));
-    for (final key in ['UTIL', 'POINT', 'ROUTE']) {
+    for (final key in ['LICENSE', 'UTIL']) {
       final label = tester.getRect(find.text(key));
       expect(window.overlaps(label), isFalse, reason: key);
     }

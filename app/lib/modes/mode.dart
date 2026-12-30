@@ -209,7 +209,7 @@ final class ShowSubPage extends SubPage {
   String toString() => 'ShowSubPage';
 }
 
-/// The UTIL sub-page: the licenses of what the app shows.
+/// The UTIL sub-page: the app's licenses, and tools for its development.
 final class UtilSubPage extends SubPage {
   const UtilSubPage();
 
@@ -461,10 +461,29 @@ final class PointMenuMode extends Mode {
       'PointMenuMode($map, scroll: $scroll, expanded: $expanded)';
 }
 
+/// LICENSE: the licenses of the app and of what it shows, a page of its
+/// own over the [map] it returns to.
+final class LicenseMode extends Mode {
+  const LicenseMode({required this.map});
+
+  final MapMode map;
+
+  @override
+  bool operator ==(Object other) => other is LicenseMode && other.map == map;
+
+  @override
+  int get hashCode => map.hashCode;
+
+  @override
+  String toString() => 'LicenseMode($map)';
+}
+
 /// The map [mode] shows, or returns to.
 MapMode mapOf(Mode mode) => switch (mode) {
   final MapMode map => map,
-  RouteMenuMode(:final map) || PointMenuMode(:final map) => map,
+  RouteMenuMode(:final map) ||
+  PointMenuMode(:final map) ||
+  LicenseMode(:final map) => map,
 };
 
 /// Whether the present position window shows (POSITION).
@@ -474,7 +493,7 @@ enum PresentPosition { hidden, shown }
 enum WaypointData { shown, hidden }
 
 /// Whether the bezel's button lines and the control area's frame show
-/// (SHOW's FRAME).
+/// (UTIL's FRAME).
 enum Bezel { shown, hidden }
 
 /// Whether the grid and its status window show (SHOW's GRID).
@@ -506,10 +525,13 @@ enum Action {
   /// UTIL.
   toggleUtil,
 
+  /// LICENSE on the UTIL sub-page.
+  toggleLicense,
+
   /// WAYPOINT DATA on the SHOW sub-page.
   toggleWaypointData,
 
-  /// FRAME on the SHOW sub-page.
+  /// FRAME on the UTIL sub-page.
   toggleBezel,
   toggleGrid,
 
@@ -811,15 +833,7 @@ SoftKeyLayout _softKeys(
                 display: KeyDisplay.plain,
                 action: Action.openBrightnessMenu,
               ),
-              (
-                label: 'FRAME',
-                opens: Opens.nothing,
-                display: switch (bezel) {
-                  Bezel.shown => KeyDisplay.boxed,
-                  Bezel.hidden => KeyDisplay.plain,
-                },
-                action: Action.toggleBezel,
-              ),
+              null,
               (
                 // The TSD keeps it at T5 of its MAP sub-page.
                 label: 'GRID',
@@ -927,8 +941,6 @@ SoftKeyLayout _softKeys(
         ],
       },
       right: switch ((menu, subPage)) {
-        // The licenses take both columns.
-        (_, UtilSubPage()) => [],
         (OpenMenu.zoom, _) => [],
         // The route window takes R2 to R5; see routeWindow.
         (_, RouteSubPage()) => [
@@ -974,31 +986,56 @@ SoftKeyLayout _softKeys(
             display: KeyDisplay.plain,
             action: Action.openZoomMenu,
           ),
+          // Beside UTIL.
+          if (subPage is UtilSubPage) ...[
+            null,
+            null,
+            (
+              label: 'FRAME',
+              opens: Opens.nothing,
+              display: switch (bezel) {
+                Bezel.shown => KeyDisplay.boxed,
+                Bezel.hidden => KeyDisplay.plain,
+              },
+              action: Action.toggleBezel,
+            ),
+          ],
         ],
       },
       bottom: [
         null,
-        (
-          label: 'POINT',
-          opens: Opens.subPage,
-          display: switch (subPage) {
-            PointSubPage() ||
-            PointAdd() ||
-            PointDelete() ||
-            PointEdit() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
-          },
-          action: Action.togglePoint,
-        ),
-        (
-          label: 'ROUTE',
-          opens: Opens.subPage,
-          display: switch (subPage) {
-            RouteSubPage() => KeyDisplay.boxed,
-            _ => KeyDisplay.plain,
-          },
-          action: Action.toggleRoute,
-        ),
+        if (subPage is UtilSubPage)
+          (
+            label: 'LICENSE',
+            opens: Opens.subPage,
+            display: KeyDisplay.plain,
+            action: Action.toggleLicense,
+          )
+        else
+          (
+            label: 'POINT',
+            opens: Opens.subPage,
+            display: switch (subPage) {
+              PointSubPage() ||
+              PointAdd() ||
+              PointDelete() ||
+              PointEdit() => KeyDisplay.boxed,
+              _ => KeyDisplay.plain,
+            },
+            action: Action.togglePoint,
+          ),
+        if (subPage is UtilSubPage)
+          null
+        else
+          (
+            label: 'ROUTE',
+            opens: Opens.subPage,
+            display: switch (subPage) {
+              RouteSubPage() => KeyDisplay.boxed,
+              _ => KeyDisplay.plain,
+            },
+            action: Action.toggleRoute,
+          ),
         switch (subPage) {
           RouteSubPage() => (
             label: 'RT MENU',
@@ -1103,6 +1140,28 @@ SoftKeyLayout _softKeys(
       ),
     ],
   ),
+  // The licenses take both columns; see Shell.
+  LicenseMode() => (
+    top: [null, null, null, null],
+    left: [],
+    right: [],
+    bottom: [
+      null,
+      (
+        label: 'LICENSE',
+        opens: Opens.subPage,
+        display: KeyDisplay.boxed,
+        action: Action.toggleLicense,
+      ),
+      null,
+      (
+        label: 'UTIL',
+        opens: Opens.subPage,
+        display: KeyDisplay.partial,
+        action: Action.toggleUtil,
+      ),
+    ],
+  ),
 };
 
 /// The mode after [action], given the [route], the waypoint POINT opens
@@ -1144,6 +1203,9 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     map: map.copyWith(menu: OpenMenu.none),
     scroll: scroll,
     expanded: expanded,
+  ),
+  LicenseMode(:final map) => LicenseMode(
+    map: map.copyWith(menu: OpenMenu.none),
   ),
 };
 
@@ -1198,6 +1260,15 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       ),
       null,
     ),
+  (MapMode(subPage: UtilSubPage()) && final map, Action.toggleLicense) => (
+    LicenseMode(map: map),
+    null,
+  ),
+  (LicenseMode(:final map), Action.toggleLicense) => (map, null),
+  (LicenseMode(:final map), Action.toggleUtil) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
   (MapMode(subPage: UtilSubPage()) && final map, Action.toggleUtil) => (
     map.copyWith(subPage: const NoSubPage()),
     null,
@@ -1936,7 +2007,8 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage()) => MapTap.pickOnRoute,
   MapMode(subPage: NoSubPage() || ShowSubPage() || UtilSubPage()) ||
   RouteMenuMode() ||
-  PointMenuMode() => null,
+  PointMenuMode() ||
+  LicenseMode() => null,
 };
 
 /// [mode] after a tap on the waypoint at [index], or clear of every
@@ -2093,7 +2165,7 @@ int? reviewed(Mode mode) => switch (mode) {
     ),
     addWaypoint(waypoints, position),
   ),
-  RouteMenuMode() || PointMenuMode() => (mode, waypoints),
+  RouteMenuMode() || PointMenuMode() || LicenseMode() => (mode, waypoints),
 };
 
 /// [keyed] made a waypoint at [place], under review on the POINT
@@ -2526,7 +2598,7 @@ const routeMenuColumns = 4;
     page: scroll ~/ routeMenuColumns + 1,
     pages: (routeNames.length / routeMenuColumns).ceil(),
   ),
-  MapMode() || PointMenuMode() => null,
+  MapMode() || PointMenuMode() || LicenseMode() => null,
 };
 
 /// A route as the route menu lists it: its place in [routeNames], its
@@ -2570,7 +2642,7 @@ List<RouteColumn?>? routeMenu(
           ]),
         ),
   ],
-  MapMode() || PointMenuMode() => null,
+  MapMode() || PointMenuMode() || LicenseMode() => null,
 };
 
 /// A route box's lines for the route through [points]: `PTS` over how
@@ -2600,7 +2672,7 @@ List<Waypoint>? routePreview(
   RouteMenuMode() => [
     for (final index in routes.route) ?waypointNumbered(waypoints, index),
   ],
-  MapMode() || PointMenuMode() => null,
+  MapMode() || PointMenuMode() || LicenseMode() => null,
 };
 
 /// A press on the route at [index] in the route menu: in NEW, [routes]
@@ -2623,7 +2695,7 @@ List<Waypoint>? routePreview(
     routes,
     navigation,
   ),
-  MapMode() || PointMenuMode() => (mode, routes, navigation),
+  MapMode() || PointMenuMode() || LicenseMode() => (mode, routes, navigation),
 };
 
 /// YES in the route menu's DELETE: [routes] with the chosen route emptied,
@@ -2677,7 +2749,7 @@ List<Waypoint>? routePreview(
         at: scroll,
         last: _lastPointPage(points),
       ),
-      MapMode() => null,
+      MapMode() || LicenseMode() => null,
     };
 
 /// How many waypoints the point menu shows at a time, one on each side
@@ -2696,7 +2768,7 @@ int _lastPointPage(int points) =>
     page: scroll ~/ pointMenuRows + 1,
     pages: _lastPointPage(points) ~/ pointMenuRows + 1,
   ),
-  MapMode() || RouteMenuMode() => null,
+  MapMode() || RouteMenuMode() || LicenseMode() => null,
 };
 
 /// A waypoint as the point menu lists it: its [index], its row's lines,
@@ -2741,7 +2813,7 @@ List<PointRow?>? pointMenu(
           null,
     ];
   }(),
-  MapMode() || RouteMenuMode() => null,
+  MapMode() || RouteMenuMode() || LicenseMode() => null,
 };
 
 /// [waypoint]'s collapsed row in the point menu: index, type code, label
@@ -2759,7 +2831,7 @@ Mode togglePointInfo(Mode mode, int index) => switch (mode) {
     scroll: scroll,
     expanded: index == expanded ? null : index,
   ),
-  MapMode() || RouteMenuMode() => mode,
+  MapMode() || RouteMenuMode() || LicenseMode() => mode,
 };
 
 /// [mode] after a tap on the waypoint [index]'s row in the point menu, the
@@ -2770,5 +2842,5 @@ Mode acquirePoint(Mode mode, int index) => switch (mode) {
     subPage: PointSubPage(reviewing: index),
     centering: Centering.free,
   ),
-  MapMode() || RouteMenuMode() => mode,
+  MapMode() || RouteMenuMode() || LicenseMode() => mode,
 };

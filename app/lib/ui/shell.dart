@@ -448,11 +448,11 @@ class Shell extends StatelessWidget {
   /// its button's line, but in the bottom row the middle two beside
   /// theirs, on the outer side, clear of the command heading between them:
   /// the TSD's exception. B3 keeps it on every page so ROUTE never moves;
-  /// B2 only where it is POINT, RTM's page indicator wanting its arrow
-  /// centered. B4 starts at its line too, clear of ROUTE.
+  /// B2 only where it is POINT or LICENSE, RTM's page indicator wanting its
+  /// arrow centered. B4 starts at its line too, clear of ROUTE.
   static LabelAnchor _rowLabelAnchor(Mode page, _RowEdge edge, int slot) =>
       switch ((page, edge, slot)) {
-        (MapMode() || PointMenuMode(), _RowEdge.bottom, 1) =>
+        (MapMode() || PointMenuMode() || LicenseMode(), _RowEdge.bottom, 1) =>
           LabelAnchor.endsAtCenter,
         (_, _RowEdge.bottom, 2 || 3) => LabelAnchor.startsAtCenter,
         _ => LabelAnchor.aligned,
@@ -542,9 +542,11 @@ class Shell extends StatelessWidget {
                   ),
                 ),
               ),
-            // RTM and PT MENU are pages of their own, RTM's showing the map
-            // in its preview window only, and that untouchable.
-            if (mode is PointMenuMode || mode is RouteMenuMode)
+            // RTM, PT MENU and LICENSE are pages of their own, RTM's showing
+            // the map in its preview window only, and that untouchable.
+            if (mode is PointMenuMode ||
+                mode is RouteMenuMode ||
+                mode is LicenseMode)
               Positioned.fill(
                 child: AbsorbPointer(
                   child: CustomPaint(
@@ -726,14 +728,15 @@ class Shell extends StatelessWidget {
                   ),
                 ],
               },
-            if (mode case MapMode(subPage: UtilSubPage()))
-              // In the side columns' place, which the sub-page leaves free.
-              const Positioned(
+            if (mode is LicenseMode)
+              // From the top row down to the bottom row, which the page
+              // leaves free.
+              Positioned(
                 left: SoftKey.edgeMargin,
                 right: SoftKey.edgeMargin,
-                bottom: columnBottom,
-                height: columnSlots * SoftKey.minHeight,
-                child: _Credits(),
+                top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
+                bottom: SoftKey.minHeight,
+                child: const _Credits(),
               ),
             // YES and NO in place of L3 and L4, as on the TSD.
             if (mode case MapMode(subPage: PointDelete()))
@@ -1586,7 +1589,7 @@ class _PointRowText extends StatelessWidget {
   }
 }
 
-/// The UTIL sub-page's window: every one of [credits], in a list a swipe
+/// The LICENSE page's window: every one of [credits], in a list a swipe
 /// scrolls.
 class _Credits extends StatelessWidget {
   const _Credits();
