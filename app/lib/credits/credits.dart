@@ -1,13 +1,20 @@
-/// Whose data and lettering the app shows, and under which licenses. Pure
-/// Dart.
+/// Whose the app is, and the data and lettering it shows, and under which
+/// licenses. Pure Dart.
 library;
 
-/// A work the app shows: what the app takes from it, whose it is, and its
+/// A work in the app: what the app takes from it, whose it is, and its
 /// license, with where to read more.
 typedef Credit = ({String use, String owner, String license, String url});
 
-/// Every work the app may show, whichever archives the phone holds.
+/// The app itself, then every work it may show, whichever archives the
+/// phone holds.
 const List<Credit> credits = [
+  (
+    use: 'CHARTTA',
+    owner: '© 2026 Bryan Richter.',
+    license: 'GNU Affero General Public License 3.0',
+    url: 'github.com/chreekat/chartta',
+  ),
   (
     use: 'MAP, OUTSIDE FINLAND',
     owner: '© OpenStreetMap contributors. Tiles by Protomaps.',
