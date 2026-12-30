@@ -57,14 +57,14 @@ typedef MapSight = ({
 Iterable<int> _gridsNeeded(MapSight sight) =>
     sheetZooms.where((zoom) => zoom <= sight.zoom);
 
-/// The sheets [sight] needs, coarse to fine, in each grid that at its center
-/// first.
+/// The sheets [sight] needs, the most needed first: those at its center, then
+/// the rest, each coarse to fine.
 Set<Sheet> sheetsNeeded(MapSight sight) => {
+  for (final zoom in _gridsNeeded(sight)) sheetAt(sight.center, zoom),
   for (final zoom in _gridsNeeded(sight)) ..._sheetsIn(sight, zoom),
 };
 
 Iterable<Sheet> _sheetsIn(MapSight sight, int zoom) sync* {
-  yield sheetAt(sight.center, zoom);
   final northWest = _tileAt(sight.northWest, zoom);
   final southEast = _tileAt(sight.southEast, zoom);
   for (var row = northWest.row; row <= southEast.row; row++) {
@@ -75,24 +75,29 @@ Iterable<Sheet> _sheetsIn(MapSight sight, int zoom) sync* {
 }
 
 /// The advisory due for [sight], where the place it centers on lacks a sheet
-/// it needs, by why the finest such did not come, of [failures].
-Advisory? detailAdvisory(MapSight sight, Map<Sheet, FetchFailure> failures) {
-  final lacking = [
+/// it needs, by the [trouble] with the finest such, null for none.
+Advisory? detailAdvisory(
+  MapSight sight,
+  FetchFailure? Function(Sheet sheet) trouble,
+) {
+  final troubles = [
     for (final zoom in _gridsNeeded(sight))
-      ?failures[sheetAt(sight.center, zoom)],
+      ?trouble(sheetAt(sight.center, zoom)),
   ];
-  return switch (lacking.lastOrNull) {
+  return switch (troubles.lastOrNull) {
     null => null,
     FetchFailure.notServed => Advisory.noDetail,
     _ => Advisory.detailNotReached,
   };
 }
 
-/// How long after [failure] to ask for a sheet again.
-Duration retryAfter(FetchFailure failure) => switch (failure) {
-  FetchFailure.noAnswer => const Duration(seconds: 10),
-  _ => const Duration(minutes: 1),
-};
+/// How long to wait before asking again for an archive that was refused.
+const _refusedFor = Duration(minutes: 1);
+
+/// How long to wait before asking for anything again after the service gave
+/// no answer: at first, and at most, each wait being twice the last.
+const _silentFor = Duration(seconds: 10);
+const _silentForAtMost = Duration(minutes: 1);
 
 /// The directory under [root] to keep sheets in: the newest made by
 /// [newSheetsDir], what an unfinished [Sheets.discard] left of others being
@@ -119,91 +124,226 @@ String newSheetsDir(String root) {
   return dir.path;
 }
 
-/// The sheets the phone holds under [dir], and those on their way.
+/// One of the archives of a sheet.
+typedef Piece = ({Sheet sheet, Archive archive});
+
+/// The sheets the phone holds under [dir], and the one on its way. One
+/// archive is fetched at a time, so that on a slow connection the one needed
+/// most gets all of it.
 class Sheets {
-  Sheets({required this.dir, required this.fetch, required this.onChange});
+  Sheets({
+    required this.dir,
+    required this.fetch,
+    required this.onChange,
+    this.clock = DateTime.now,
+  });
 
   final String dir;
 
-  /// Fetches a sheet's archives into a directory. Throws a [FetchFailure].
-  final Future<void> Function(Sheet sheet, String dir) fetch;
+  /// Fetches an archive into a directory, telling `onGain` whenever more of it
+  /// comes. Throws a [FetchFailure], and may be abandoned by closing the
+  /// client.
+  final Future<void> Function(
+    HttpClient client,
+    Piece piece,
+    String dir, {
+    required void Function() onGain,
+  })
+  fetch;
 
-  /// Called when [held] or [failures] changed.
+  /// Called when what is held changed, or the trouble with what is not.
   final void Function() onChange;
+
+  final DateTime Function() clock;
 
   /// What the map of each sheet on the phone holds.
   Map<Sheet, MapKind> get held => Map.unmodifiable(_held);
   final _held = <Sheet, MapKind>{};
 
-  /// Why each sheet asked for and not held did not come, the last time.
-  Map<Sheet, FetchFailure> get failures => {
-    for (final MapEntry(:key, :value) in _failures.entries) key: value.why,
-  };
-  final _failures = <Sheet, ({FetchFailure why, DateTime at})>{};
+  /// Whether the phone holds [sheet]'s elevations.
+  bool hasElevations(Sheet sheet) => _elevations.contains(sheet);
+  final _elevations = <Sheet>{};
 
-  final _fetching = <Sheet, Future<void>>{};
+  /// Why each piece the service answered for did not come, and when.
+  final _refused = <Piece, ({FetchFailure why, DateTime at})>{};
 
-  String archiveOf(Sheet sheet, String name) =>
-      p.join(dir, sheetPath(sheet), name);
+  /// How long to ask for nothing, and until when, once the service gave no
+  /// answer; null since it last gave one.
+  ({Duration pause, DateTime until})? _silence;
 
-  /// Finds the sheets already on the phone.
+  /// The sheets to fetch, the most needed first.
+  Set<Sheet> _needed = const {};
+
+  /// The piece on its way.
+  ({Piece piece, HttpClient client})? _current;
+
+  /// Whether [_current] was abandoned, its failure saying nothing of the
+  /// service.
+  bool _abandoned = false;
+
+  void _abandon() {
+    _abandoned = true;
+    _current?.client.close(force: true);
+  }
+
+  /// The fetching of all there is to fetch, while it goes on.
+  Future<void>? _running;
+
+  /// Why [sheet]'s map is not on the phone; null when it is, or may be on its
+  /// way.
+  FetchFailure? trouble(Sheet sheet) => _held.containsKey(sheet)
+      ? null
+      : _refused[(sheet: sheet, archive: Archive.map)]?.why ??
+            (_silence == null ? null : FetchFailure.noAnswer);
+
+  String fileOf(Sheet sheet, Archive archive) =>
+      p.join(dir, sheetPath(sheet), archive.fileName);
+
+  /// Finds the sheets already on the phone, but for any it cannot draw.
   Future<void> open() async {
-    final root = Directory(dir);
-    if (!root.existsSync()) return;
-    for (final found in root.listSync(recursive: true)) {
-      if (p.basename(found.path) != archiveNames.map) continue;
+    for (final found in Directory(dir).listSync(recursive: true)) {
       if (p.split(p.relative(found.path, from: dir)) case [
         final zoom,
         final column,
         final row,
-        _,
+        final name,
       ]) {
-        await _hold((
+        final sheet = (
           zoom: int.parse(zoom),
           column: int.parse(column),
           row: int.parse(row),
-        ));
+        );
+        for (final archive in Archive.values) {
+          if (archive.fileName == name) {
+            try {
+              await _hold((sheet: sheet, archive: archive));
+            } on FetchFailure {
+              continue;
+            }
+          }
+        }
       }
     }
     onChange();
   }
 
-  /// Holds [sheet], if its map is one the app can draw.
-  Future<void> _hold(Sheet sheet) async {
-    final kind = await mapKindOf(archiveOf(sheet, archiveNames.map));
-    if (kind != null) _held[sheet] = kind;
-  }
-
-  /// Fetches the [needed] sheets neither held nor on their way, but for one
-  /// that failed too short a time before [now].
-  void want(Set<Sheet> needed, DateTime now) {
-    for (final sheet in needed) {
-      if (_held.containsKey(sheet) || _fetching.containsKey(sheet)) continue;
-      if (_failures[sheet] case (:final why, :final at)
-          when now.difference(at) < retryAfter(why)) {
-        continue;
-      }
-      _fetching[sheet] = _fetch(sheet);
+  /// Holds [piece], its file being there. Throws
+  /// [FetchFailure.notUnderstood] for a map the app cannot draw.
+  Future<void> _hold(Piece piece) async {
+    final (:sheet, :archive) = piece;
+    switch (archive) {
+      case Archive.map:
+        final kind = await mapKindOf(fileOf(sheet, archive));
+        if (kind == null) throw FetchFailure.notUnderstood;
+        _held[sheet] = kind;
+      case Archive.elevation:
+        _elevations.add(sheet);
     }
   }
 
-  /// Deletes [dir], once the sheets on their way have come. Nothing may be
-  /// asked of these sheets any more.
+  /// Fetches what the phone lacks of the [needed] sheets, the most needed
+  /// first. What is on its way for another sheet is put off for them, but
+  /// not for nothing.
+  void want(Set<Sheet> needed) {
+    _needed = needed;
+    final next = _next();
+    if (next == null) return;
+    switch (_current) {
+      case null:
+        _running ??= _run();
+      case (:final piece, client: _):
+        if (!needed.contains(piece.sheet) ||
+            piece.archive.index > next.archive.index) {
+          _abandon();
+        }
+    }
+  }
+
+  /// The next piece to ask for now, if any: every map before any
+  /// elevations, those only for the maps held.
+  Piece? _next() {
+    final now = clock();
+    if (_silence case (pause: _, :final until) when now.isBefore(until)) {
+      return null;
+    }
+    bool due(Piece piece) => switch (_refused[piece]) {
+      (why: _, :final at) => now.difference(at) >= _refusedFor,
+      null => true,
+    };
+    return [
+      for (final sheet in _needed)
+        if (!_held.containsKey(sheet)) (sheet: sheet, archive: Archive.map),
+      for (final sheet in _needed)
+        if (sheet.zoom == sheetZooms.last &&
+            _held.containsKey(sheet) &&
+            !hasElevations(sheet))
+          (sheet: sheet, archive: Archive.elevation),
+    ].where(due).firstOrNull;
+  }
+
+  Future<void> _run() async {
+    for (var piece = _next(); piece != null; piece = _next()) {
+      final client = fetchClient();
+      _abandoned = false;
+      _current = (piece: piece, client: client);
+      try {
+        final coming = piece;
+        await fetch(
+          client,
+          piece,
+          p.join(dir, sheetPath(piece.sheet)),
+          onGain: () => _comes(coming),
+        );
+        await _hold(piece);
+        _comes(piece);
+      } on FetchFailure catch (why) {
+        if (!_abandoned) _failed(piece, why);
+      } finally {
+        client.close(force: true);
+        _current = null;
+      }
+      onChange();
+    }
+    _running = null;
+  }
+
+  /// Ends the trouble with [piece] and with the service, some of it having
+  /// come.
+  void _comes(Piece piece) {
+    if (_silence == null && !_refused.containsKey(piece)) return;
+    _silence = null;
+    _refused.remove(piece);
+    onChange();
+  }
+
+  void _failed(Piece piece, FetchFailure why) {
+    switch (why) {
+      case FetchFailure.interrupted:
+        _silence = null;
+      case FetchFailure.noAnswer:
+        final pause = switch (_silence) {
+          (:final pause, until: _) when pause * 2 < _silentForAtMost =>
+            pause * 2,
+          null => _silentFor,
+          _ => _silentForAtMost,
+        };
+        _silence = (pause: pause, until: clock().add(pause));
+      case FetchFailure.keyRefused ||
+          FetchFailure.notServed ||
+          FetchFailure.notUnderstood ||
+          FetchFailure.damaged ||
+          FetchFailure.notWritten:
+        _refused[piece] = (why: why, at: clock());
+        _silence = null;
+    }
+  }
+
+  /// Abandons what is on its way, and deletes [dir]. Nothing may be asked of
+  /// these sheets any more.
   Future<void> discard() async {
-    await Future.wait(_fetching.values);
+    _needed = const {};
+    _abandon();
+    await _running;
     await Directory(dir).delete(recursive: true);
-  }
-
-  Future<void> _fetch(Sheet sheet) async {
-    try {
-      await fetch(sheet, p.join(dir, sheetPath(sheet)));
-      await _hold(sheet);
-      _failures.remove(sheet);
-    } on FetchFailure catch (why) {
-      _failures[sheet] = (why: why, at: DateTime.now());
-    } finally {
-      unawaited(_fetching.remove(sheet));
-    }
-    onChange();
   }
 }

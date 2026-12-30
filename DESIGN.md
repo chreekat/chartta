@@ -63,6 +63,13 @@ phone's own compass or heading, which are not trusted.
 The EUFD strip across the top of the display says only what the display
 does not otherwise say.
 
+## Bad internet
+
+The app is lenient and graceful with bad internet, which is the usual kind
+where a chart is needed. A slow, broken or absent connection is an ordinary
+condition, not an error: the app keeps working with what it has, never
+throws away what already came, and carries on by itself when it can.
+
 ## Visual
 
 - UI chrome is monochrome: one foreground color on one background color.

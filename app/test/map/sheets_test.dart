@@ -66,24 +66,22 @@ void main() {
   });
 
   test('the advisory is for the sheets at the center, the finest first', () {
-    final near = _sight(_pallas, 10);
+    Advisory? advisory(double zoom, Map<Sheet, FetchFailure> troubles) =>
+        detailAdvisory(_sight(_pallas, zoom), (sheet) => troubles[sheet]);
     const beside = (zoom: 9, column: 291, row: 122);
-    expect(detailAdvisory(near, {beside: FetchFailure.notServed}), isNull);
+    expect(advisory(10, {beside: FetchFailure.notServed}), isNull);
     expect(
-      detailAdvisory(near, {
+      advisory(10, {
         _coarse: FetchFailure.noAnswer,
         _fine: FetchFailure.notServed,
       }),
       Advisory.noDetail,
     );
     expect(
-      detailAdvisory(near, {_fine: FetchFailure.noAnswer}),
+      advisory(10, {_fine: FetchFailure.noAnswer}),
       Advisory.detailNotReached,
     );
-    expect(
-      detailAdvisory(_sight(_pallas, 7), {_fine: FetchFailure.notServed}),
-      isNull,
-    );
+    expect(advisory(7, {_fine: FetchFailure.notServed}), isNull);
   });
 
   group('sheets on the phone', () {
@@ -101,68 +99,151 @@ void main() {
       expect(Directory(first).existsSync(), isFalse);
     });
 
-    test(
-      'discarding waits for a sheet on its way, and leaves nothing',
-      () async {
-        final kept = sheetsDir(dir.path);
-        final answer = Completer<void>();
-        final sheets = Sheets(
-          dir: kept,
-          fetch: (sheet, dir) async {
-            await answer.future;
-            Directory(dir).createSync(recursive: true);
-            File('test/map/osm.pmtiles')
-                .copySync(p.join(dir, archiveNames.map));
-          },
-          onChange: () {},
-        )..want({_fine}, DateTime.now());
-        final discarded = sheets.discard();
-        answer.complete();
-        await discarded;
-        expect(Directory(kept).existsSync(), isFalse);
+    const beside = (zoom: 9, column: 291, row: 122);
+    const map = (sheet: _fine, archive: Archive.map);
+    const elevation = (sheet: _fine, archive: Archive.elevation);
+    const besideMap = (sheet: beside, archive: Archive.map);
+
+    late List<Piece> asked;
+    late Completer<void> answer;
+    late void Function() gain;
+    late DateTime now;
+    late Completer<void> changed;
+
+    /// Sheets whose fetches each wait for a new [answer], or to be abandoned.
+    Sheets open() => Sheets(
+      dir: dir.path,
+      clock: () => now,
+      onChange: () => changed.complete(),
+      fetch: (client, piece, dir, {required onGain}) async {
+        asked.add(piece);
+        gain = onGain;
+        answer = Completer();
+        await answer.future;
+        Directory(dir).createSync(recursive: true);
+        File(p.join('test', 'map', 'osm.pmtiles'))
+            .copySync(p.join(dir, piece.archive.fileName));
       },
     );
-
-    test('a sheet is fetched once, asked for again only after a while when it '
-        'failed, and found again when the app next opens', () async {
-      final asked = <Sheet>[];
-      var answer = Completer<void>();
-      var changed = Completer<void>();
-      Sheets open() => Sheets(
-        dir: dir.path,
-        fetch: (sheet, dir) async {
-          asked.add(sheet);
-          await answer.future;
-          Directory(dir).createSync(recursive: true);
-          File('test/map/osm.pmtiles').copySync(p.join(dir, archiveNames.map));
-        },
-        onChange: () => changed.complete(),
-      );
-      final sheets = open();
-      final now = DateTime.now();
-      sheets
-        ..want({_fine}, now)
-        ..want({_fine}, now);
-      expect(asked, [_fine]);
-
-      answer.completeError(FetchFailure.noAnswer);
-      await changed.future;
-      expect(sheets.failures, {_fine: FetchFailure.noAnswer});
-      sheets.want({_fine}, now);
-      expect(asked, hasLength(1));
-
-      answer = Completer()..complete();
+    setUp(() {
+      asked = [];
+      now = DateTime(2026);
       changed = Completer();
-      sheets.want({_fine}, now.add(const Duration(minutes: 1)));
-      await changed.future;
-      expect(asked, hasLength(2));
-      expect(sheets.failures, isEmpty);
-      expect(sheets.held, {_fine: MapKind.vector});
+    });
 
+    /// Ends the fetch under way, and lets the next begin.
+    Future<void> end([FetchFailure? failure]) async {
+      changed = Completer();
+      if (failure == null) {
+        answer.complete();
+      } else {
+        answer.completeError(failure);
+      }
+      await changed.future;
+    }
+
+    test('one archive comes at a time, every map before any elevations, and '
+        'is there when the app next opens', () async {
+      final sheets = open()..want({_fine, beside});
+      expect(asked, [map]);
+      await end();
+      expect(asked, [map, besideMap]);
+      expect(sheets.held, {_fine: MapKind.vector});
+      await end();
+      expect(asked.last, elevation);
+      await end();
+      expect(sheets.hasElevations(_fine), isTrue);
       changed = Completer();
       final reopened = open();
       await reopened.open();
-      expect(reopened.held, sheets.held);
+      expect(reopened.held.keys, {_fine, beside});
+      expect(reopened.hasElevations(_fine), isTrue);
+      expect(reopened.hasElevations(beside), isFalse);
+    });
+
+    test('an interrupted fetch goes on at once, and is no trouble', () async {
+      final sheets = open()..want({_fine});
+      await end(FetchFailure.interrupted);
+      expect(asked, [map, map]);
+      expect(sheets.trouble(_fine), isNull);
+    });
+
+    test('trouble is over once more of a sheet comes', () async {
+      for (final failure in [FetchFailure.noAnswer, FetchFailure.notServed]) {
+        final sheets = open()..want({_fine});
+        await end(failure);
+        expect(sheets.trouble(_fine), failure);
+        now = now.add(const Duration(minutes: 1));
+        sheets.want({_fine});
+        changed = Completer();
+        gain();
+        expect(changed.isCompleted, isTrue);
+        expect(sheets.trouble(_fine), isNull);
+      }
+    });
+
+    test('no answer troubles every sheet not held, and nothing is asked for '
+        'until a while after, longer each time up to a minute', () async {
+      final sheets = open()..want({_fine});
+      for (final seconds in [10, 20, 40, 60, 60]) {
+        asked.clear();
+        await end(FetchFailure.noAnswer);
+        expect(sheets.trouble(beside), FetchFailure.noAnswer);
+        now = now.add(Duration(seconds: seconds - 1));
+        sheets.want({beside});
+        expect(asked, isEmpty);
+        now = now.add(const Duration(seconds: 1));
+        sheets.want({beside});
+        expect(asked, [besideMap]);
+      }
+    });
+
+    test(
+      'a sheet on its way is put off for one now needed more, and discarding '
+      'waits for nothing',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final requests = StreamIterator(server);
+        final sheets = Sheets(
+          dir: sheetsDir(dir.path),
+          onChange: () {},
+          fetch: (client, piece, dir, {required onGain}) => fetchArchive(
+            client,
+            Uri.parse(
+              'http://localhost:${server.port}/${sheetPath(piece.sheet)}',
+            ),
+            piece.archive,
+            key: 'key',
+            dir: dir,
+            onGain: onGain,
+          ),
+        )..want({_fine});
+        await requests.moveNext();
+        expect(requests.current.uri.path, '/9/290/122');
+        sheets.want({beside});
+        await requests.moveNext();
+        expect(requests.current.uri.path, '/9/291/122');
+        expect(sheets.trouble(_fine), isNull);
+        await sheets.discard();
+        expect(Directory(sheets.dir).existsSync(), isFalse);
+      },
+    );
+
+    test('a sheet refused troubles itself alone, and is asked for again after '
+        'a minute', () async {
+      final sheets = open()..want({_fine, beside});
+      await end(FetchFailure.notServed);
+      expect(asked, [map, besideMap]);
+      expect(sheets.trouble(_fine), FetchFailure.notServed);
+      expect(sheets.trouble(beside), isNull);
+      await end(FetchFailure.notServed);
+      asked.clear();
+      sheets.want({_fine});
+      expect(asked, isEmpty);
+      now = now.add(const Duration(minutes: 1));
+      sheets.want({_fine});
+      expect(asked, [map]);
     });
   });
 }

@@ -16,14 +16,24 @@ typedef ServedArchive = ({Uri url, String sha256, int size});
 /// The archives of a sheet: the map, and the elevations where it has them.
 typedef Archives = ({ServedArchive map, ServedArchive? elevation});
 
-/// The names of the files the app keeps a sheet's archives in.
-const archiveNames = (map: 'map.pmtiles', elevation: 'elevation.pmtiles');
+/// Which of a sheet's archives, and the name of the file the app keeps it in.
+enum Archive {
+  map('map.pmtiles'),
+  elevation('elevation.pmtiles');
 
-/// Why the archives did not come.
+  const Archive(this.fileName);
+
+  final String fileName;
+}
+
+/// Why an archive did not come.
 enum FetchFailure implements Exception {
   keyRefused,
   notServed,
   noAnswer,
+
+  /// Some more of it came before the connection was lost.
+  interrupted,
   notUnderstood,
   damaged,
   notWritten,
@@ -63,58 +73,70 @@ Archives archivesIn(String manifest, {required Uri from}) {
 /// How long the service may stay silent.
 const _patience = Duration(seconds: 30);
 
-/// Fetches the archives that the manifest at [manifest] names into [dir],
-/// showing [key]. The archives appear under their [archiveNames] only once
-/// all are whole. Throws a [FetchFailure]; fetching again then takes up where
-/// this left off.
-Future<void> fetchArchives(
-  Uri manifest, {
+/// A client for [fetchArchive]. Closing it by force abandons the fetch.
+HttpClient fetchClient() => HttpClient()..connectionTimeout = _patience;
+
+/// Fetches, over [client], the [wanted] archive that the manifest at
+/// [manifest] names into [dir], showing [key]. It appears under its file name
+/// only once whole, and [onGain] is told whenever more of it comes. Throws a
+/// [FetchFailure]; fetching again then takes up where this left off.
+Future<void> fetchArchive(
+  HttpClient client,
+  Uri manifest,
+  Archive wanted, {
   required String key,
   required String dir,
+  void Function()? onGain,
 }) async {
-  final client = HttpClient()..connectionTimeout = _patience;
+  var gained = false;
   try {
     final response = await _get(client, manifest, key: key);
     final archives = archivesIn(
       await utf8.decodeStream(response.timeout(_patience)),
       from: manifest,
     );
+    final archive = switch (wanted) {
+      Archive.map => archives.map,
+      Archive.elevation => archives.elevation,
+    };
+    if (archive == null) throw FetchFailure.notServed;
     Directory(dir).createSync(recursive: true);
-    // The map last: the app takes its presence to mean there is nothing to
-    // fetch.
-    final named = [
-      if (archives.elevation case final elevation?)
-        (elevation, archiveNames.elevation),
-      (archives.map, archiveNames.map),
-    ];
     // Named by hash, so that a part is only ever added to by its own archive.
-    File part(ServedArchive archive) =>
-        File(p.join(dir, '${archive.sha256}.part'));
-    for (final (archive, _) in named) {
-      await _fetch(client, archive, part(archive), key: key);
-    }
-    for (final (archive, name) in named) {
-      await part(archive).rename(p.join(dir, name));
-    }
+    final part = File(p.join(dir, '${archive.sha256}.part'));
+    await _fetch(
+      client,
+      archive,
+      part,
+      key: key,
+      onGain: () {
+        gained = true;
+        onGain?.call();
+      },
+    );
+    await part.rename(p.join(dir, wanted.fileName));
   } on FileSystemException {
     throw FetchFailure.notWritten;
   } on IOException {
-    throw FetchFailure.noAnswer;
+    throw gained ? FetchFailure.interrupted : FetchFailure.noAnswer;
   } on TimeoutException {
-    throw FetchFailure.noAnswer;
+    throw gained ? FetchFailure.interrupted : FetchFailure.noAnswer;
   } on FormatException {
     throw FetchFailure.notUnderstood;
-  } finally {
-    client.close(force: true);
+    // What a client closed by force throws when asked for more.
+    // ignore: avoid_catching_errors
+  } on StateError {
+    throw FetchFailure.noAnswer;
   }
 }
 
-/// Fetches what [part] lacks of [archive], and checks the whole.
+/// Fetches what [part] lacks of [archive], telling [onGain] as it comes, and
+/// checks the whole.
 Future<void> _fetch(
   HttpClient client,
   ServedArchive archive,
   File part, {
   required String key,
+  required void Function() onGain,
 }) async {
   var bytes = part.existsSync() ? part.lengthSync() : 0;
   if (bytes < archive.size) {
@@ -126,10 +148,13 @@ Future<void> _fetch(
     try {
       await for (final chunk in response.timeout(_patience)) {
         await file.writeFrom(chunk);
+        bytes += chunk.length;
+        onGain();
       }
     } finally {
       await file.close();
     }
+    if (bytes < archive.size) throw const HttpException('cut short');
   }
   final path = part.path;
   final hash = await Isolate.run(
@@ -155,6 +180,7 @@ Future<HttpClientResponse> _get(
   return switch (response.statusCode) {
     HttpStatus.ok || HttpStatus.partialContent => response,
     HttpStatus.unauthorized => throw FetchFailure.keyRefused,
-    _ => throw FetchFailure.notServed,
+    HttpStatus.notFound => throw FetchFailure.notServed,
+    _ => throw FetchFailure.noAnswer,
   };
 }

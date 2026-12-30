@@ -206,7 +206,7 @@ class _MapPageState extends State<MapPage> {
     detail: switch ((_sight, _files)) {
       (final sight?, final files?) => detailAdvisory(
         sight,
-        files.sheets.failures,
+        files.sheets.trouble,
       ),
       _ => null,
     },
@@ -423,10 +423,13 @@ class _MapPageState extends State<MapPage> {
 
   Sheets _sheetsIn(String dir) => Sheets(
     dir: dir,
-    fetch: (sheet, dir) => fetchArchives(
-      Uri.parse('$_chart/v1/sheets/${sheetPath(sheet)}.json'),
+    fetch: (client, piece, dir, {required onGain}) => fetchArchive(
+      client,
+      Uri.parse('$_chart/v1/sheets/${sheetPath(piece.sheet)}.json'),
+      piece.archive,
       key: _chartKey,
       dir: dir,
+      onGain: onGain,
     ),
     onChange: () {
       if (mounted) setState(() {});
@@ -452,25 +455,25 @@ class _MapPageState extends State<MapPage> {
   /// Fetches the sheets the map shows and the phone lacks.
   void _wantSheets() {
     if ((_sight, _files) case (final sight?, final files?)) {
-      files.sheets.want(sheetsNeeded(sight), DateTime.now());
+      files.sheets.want(sheetsNeeded(sight));
     }
   }
 
-  /// Reads the elevations of the waypoints' places on the sheets held and not
-  /// asked for yet.
+  /// Reads the elevations of the waypoints' places on the sheets whose
+  /// elevations are held, and not asked for yet.
   Future<void> _readElevations() async {
     final sheets = _files?.sheets;
     if (sheets == null) return;
     final bySheet = <Sheet, Set<Place>>{};
     for (final Waypoint(:position) in _waypoints) {
       final sheet = sheetAt(position, sheetZooms.last);
-      if (sheets.held.containsKey(sheet) && _elevationsAsked.add(position)) {
+      if (sheets.hasElevations(sheet) && _elevationsAsked.add(position)) {
         (bySheet[sheet] ??= {}).add(position);
       }
     }
     for (final MapEntry(key: sheet, value: places) in bySheet.entries) {
       final read = await elevationsAt(
-        sheets.archiveOf(sheet, archiveNames.elevation),
+        sheets.fileOf(sheet, Archive.elevation),
         places,
       );
       if (!mounted || _files?.sheets != sheets) return;
@@ -638,7 +641,7 @@ class _MapPageState extends State<MapPage> {
                     for (final MapEntry(key: sheet, value: kind)
                         in sheets.held.entries)
                       sheet: (
-                        path: sheets.archiveOf(sheet, archiveNames.map),
+                        path: sheets.fileOf(sheet, Archive.map),
                         kind: kind,
                       ),
                   },
