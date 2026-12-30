@@ -732,23 +732,7 @@ SoftKeyLayout _softKeys(
     :final grid,
   ) =>
     (
-      top: [
-        null,
-        null,
-        null,
-        // At the right end of the top row, as on the TSD.
-        switch (subPage) {
-          NoSubPage() || ShowSubPage() || UtilSubPage() => (
-            label: 'UTIL',
-            opens: Opens.subPage,
-            display: subPage is UtilSubPage
-                ? KeyDisplay.boxed
-                : KeyDisplay.plain,
-            action: Action.toggleUtil,
-          ),
-          _ => null,
-        },
-      ],
+      top: [null, null, null, null],
       left: switch ((menu, subPage)) {
         // The brightness and hue bars take the left column.
         (OpenMenu.brightness || OpenMenu.hue, _) => [],
@@ -1028,7 +1012,14 @@ SoftKeyLayout _softKeys(
             display: KeyDisplay.plain,
             action: Action.togglePointMenu,
           ),
-          NoSubPage() || ShowSubPage() || UtilSubPage() => null,
+          NoSubPage() || ShowSubPage() || UtilSubPage() => (
+            label: 'UTIL',
+            opens: Opens.subPage,
+            display: subPage is UtilSubPage
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleUtil,
+          ),
         },
       ],
     ),

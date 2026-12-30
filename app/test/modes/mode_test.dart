@@ -515,7 +515,7 @@ void main() {
         null,
         'POINT',
         'ROUTE',
-        null,
+        'UTIL',
       ]);
       expect(softKeys(rte).bottom[2], (
         label: 'ROUTE',
@@ -1619,7 +1619,6 @@ void routeMenuTests() {
         display: KeyDisplay.plain,
         action: Action.toggleRouteMenu,
       ));
-      expect(softKeys(const MapMode()).bottom[3], isNull);
       expect(step(rte, Action.toggleRouteMenu), (rtm, null));
     });
 
@@ -1865,26 +1864,21 @@ void routeMenuTests() {
 }
 
 void utilTests() {
-  test('UTIL at T4 opens its sub-page from the main page and the SHOW '
+  test('UTIL at B4 opens its sub-page from the main page and the SHOW '
       'sub-page, boxed while open, and closes it', () {
     const util = MapMode(subPage: UtilSubPage());
-    expect(softKeys(const MapMode()).top, [
-      null,
-      null,
-      null,
-      (
-        label: 'UTIL',
-        opens: Opens.subPage,
-        display: KeyDisplay.plain,
-        action: Action.toggleUtil,
-      ),
-    ]);
-    expect(softKeys(util).top[3]?.display, KeyDisplay.boxed);
+    expect(softKeys(const MapMode()).bottom[3], (
+      label: 'UTIL',
+      opens: Opens.subPage,
+      display: KeyDisplay.plain,
+      action: Action.toggleUtil,
+    ));
+    expect(softKeys(util).bottom[3]?.display, KeyDisplay.boxed);
     for (final from in [
       const MapMode(),
       const MapMode(subPage: ShowSubPage()),
     ]) {
-      expect(softKeys(from).top[3]?.action, Action.toggleUtil);
+      expect(softKeys(from).bottom[3]?.action, Action.toggleUtil);
       expect(step(from, Action.toggleUtil), (util, null));
     }
     expect(step(util, Action.toggleUtil), (const MapMode(), null));
@@ -2061,7 +2055,6 @@ void pointMenuTests() {
         ));
         expect(step(map, Action.togglePointMenu).$1, PointMenuMode(map: map));
       }
-      expect(softKeys(const MapMode()).bottom[3], isNull);
     });
 
     test('its keys: the page arrows at T1 and T2, POINT boxed at partial '
