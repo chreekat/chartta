@@ -209,18 +209,30 @@ final class ShowSubPage extends SubPage {
   String toString() => 'ShowSubPage';
 }
 
-/// The UTIL sub-page: the app's licenses, and tools for its development.
+/// What the UTIL sub-page's left keys have it doing.
+enum UtilFormat {
+  plain,
+
+  /// DELETE MAPS: asking whether to.
+  deleteMaps,
+}
+
+/// The UTIL sub-page: the app's licenses, the maps on the phone, and tools
+/// for its development.
 final class UtilSubPage extends SubPage {
-  const UtilSubPage();
+  const UtilSubPage({this.format = UtilFormat.plain});
+
+  final UtilFormat format;
 
   @override
-  bool operator ==(Object other) => other is UtilSubPage;
+  bool operator ==(Object other) =>
+      other is UtilSubPage && other.format == format;
 
   @override
-  int get hashCode => (UtilSubPage).hashCode;
+  int get hashCode => Object.hash(UtilSubPage, format);
 
   @override
-  String toString() => 'UtilSubPage';
+  String toString() => 'UtilSubPage($format)';
 }
 
 /// What the ROUTE sub-page's left keys have it doing.
@@ -528,6 +540,12 @@ enum Action {
   /// LICENSE on the UTIL sub-page.
   toggleLicense,
 
+  /// DELETE MAPS on the UTIL sub-page.
+  openDeleteMaps,
+
+  /// NO in DELETE MAPS, and YES once it has deleted them.
+  closeDeleteMaps,
+
   /// WAYPOINT DATA on the SHOW sub-page.
   toggleWaypointData,
 
@@ -825,7 +843,20 @@ SoftKeyLayout _softKeys(
               null,
               null,
             ],
-            UtilSubPage() => [],
+            UtilSubPage(:final format) => [
+              null,
+              null,
+              switch (format) {
+                UtilFormat.plain => (
+                  label: 'DELETE\nMAPS',
+                  opens: Opens.nothing,
+                  display: KeyDisplay.plain,
+                  action: Action.openDeleteMaps,
+                ),
+                UtilFormat.deleteMaps => null,
+              },
+              null,
+            ],
             ShowSubPage() => [
               (
                 label: 'BRIGHT',
@@ -1264,6 +1295,14 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     null,
   ),
   (LicenseMode(:final map), Action.toggleLicense) => (map, null),
+  (MapMode(subPage: UtilSubPage()) && final map, Action.openDeleteMaps) => (
+    map.copyWith(subPage: const UtilSubPage(format: UtilFormat.deleteMaps)),
+    null,
+  ),
+  (MapMode(subPage: UtilSubPage()) && final map, Action.closeDeleteMaps) => (
+    map.copyWith(subPage: const UtilSubPage()),
+    null,
+  ),
   (LicenseMode(:final map), Action.toggleUtil) => (
     map.copyWith(subPage: const NoSubPage()),
     null,

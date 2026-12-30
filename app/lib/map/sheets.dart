@@ -94,6 +94,31 @@ Duration retryAfter(FetchFailure failure) => switch (failure) {
   _ => const Duration(minutes: 1),
 };
 
+/// The directory under [root] to keep sheets in: the newest made by
+/// [newSheetsDir], what an unfinished [Sheets.discard] left of others being
+/// deleted.
+String sheetsDir(String root) {
+  final dir = Directory(root)..createSync(recursive: true);
+  final made = dir.listSync()..sort((a, b) => _madeAt(a).compareTo(_madeAt(b)));
+  if (made.isEmpty) return newSheetsDir(root);
+  final newest = made.removeLast();
+  for (final old in made) {
+    old.deleteSync(recursive: true);
+  }
+  return newest.path;
+}
+
+int _madeAt(FileSystemEntity dir) => int.parse(p.basename(dir.path));
+
+/// Makes a directory under [root] that holds no sheet, at a path never used
+/// before: MapLibre remembers what an archive at a path held.
+String newSheetsDir(String root) {
+  final dir = Directory(
+    p.join(root, '${DateTime.now().microsecondsSinceEpoch}'),
+  )..createSync(recursive: true);
+  return dir.path;
+}
+
 /// The sheets the phone holds under [dir], and those on their way.
 class Sheets {
   Sheets({required this.dir, required this.fetch, required this.onChange});
@@ -116,7 +141,7 @@ class Sheets {
   };
   final _failures = <Sheet, ({FetchFailure why, DateTime at})>{};
 
-  final _fetching = <Sheet>{};
+  final _fetching = <Sheet, Future<void>>{};
 
   String archiveOf(Sheet sheet, String name) =>
       p.join(dir, sheetPath(sheet), name);
@@ -153,17 +178,23 @@ class Sheets {
   /// that failed too short a time before [now].
   void want(Set<Sheet> needed, DateTime now) {
     for (final sheet in needed) {
-      if (_held.containsKey(sheet) || _fetching.contains(sheet)) continue;
+      if (_held.containsKey(sheet) || _fetching.containsKey(sheet)) continue;
       if (_failures[sheet] case (:final why, :final at)
           when now.difference(at) < retryAfter(why)) {
         continue;
       }
-      unawaited(_fetch(sheet));
+      _fetching[sheet] = _fetch(sheet);
     }
   }
 
+  /// Deletes [dir], once the sheets on their way have come. Nothing may be
+  /// asked of these sheets any more.
+  Future<void> discard() async {
+    await Future.wait(_fetching.values);
+    await Directory(dir).delete(recursive: true);
+  }
+
   Future<void> _fetch(Sheet sheet) async {
-    _fetching.add(sheet);
     try {
       await fetch(sheet, p.join(dir, sheetPath(sheet)));
       await _hold(sheet);
@@ -171,7 +202,7 @@ class Sheets {
     } on FetchFailure catch (why) {
       _failures[sheet] = (why: why, at: DateTime.now());
     } finally {
-      _fetching.remove(sheet);
+      unawaited(_fetching.remove(sheet));
     }
     onChange();
   }

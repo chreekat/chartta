@@ -264,6 +264,30 @@ void main() {
     expect(keys, [Action.abortDelete]);
   });
 
+  testWidgets('in DELETE MAPS, YES confirms deleting the maps, NO sends its '
+      'action', (tester) async {
+    final keys = <Action>[];
+    var confirmed = 0;
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(
+            subPage: UtilSubPage(format: UtilFormat.deleteMaps),
+          ),
+          map: const ColoredBox(color: Colors.green),
+          onKey: keys.add,
+          onConfirmMapsDelete: () => confirmed++,
+        ),
+      ),
+    );
+    await tester.tap(find.text('YES'));
+    expect(confirmed, 1);
+    expect(keys, isEmpty);
+    await tester.tap(find.text('NO'));
+    expect(confirmed, 1);
+    expect(keys, [Action.closeDeleteMaps]);
+  });
+
   testWidgets('the route window takes R2 to R5, sends a pressed row\'s '
       'route position, and scrolls a slot per slot swiped, down forward', (
     tester,

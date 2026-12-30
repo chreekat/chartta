@@ -388,27 +388,53 @@ class _MapPageState extends State<MapPage> {
   List<Advisory> get _shownAdvisories => shownAdvisories(_advisories, _cleared);
 
   /// What the map is drawn from, once in place.
-  ({String glyphsDir, Sheets sheets})? _files;
+  ({String glyphsDir, String sheetsRoot, Sheets sheets})? _files;
 
-  /// Puts the glyphs in the app's support directory, and finds the sheets already on the phone.
+  /// Puts the glyphs in the app's support directory, and finds the sheets
+  /// already on the phone.
   Future<void> _openMap() async {
     final support = (await getApplicationSupportDirectory()).path;
     final glyphsDir = p.join(support, 'glyphs');
     await installGlyphs(glyphsDir);
-    final sheets = Sheets(
-      dir: p.join(support, 'sheets'),
-      fetch: (sheet, dir) => fetchArchives(
-        Uri.parse('$_chart/v1/sheets/${sheetPath(sheet)}.json'),
-        key: _chartKey,
-        dir: dir,
-      ),
-      onChange: () {
-        if (mounted) setState(() {});
-      },
-    );
+    final sheetsRoot = p.join(support, 'maps');
+    final sheets = _sheetsIn(sheetsDir(sheetsRoot));
     await sheets.open();
     if (!mounted) return;
-    setState(() => _files = (glyphsDir: glyphsDir, sheets: sheets));
+    setState(
+      () => _files = (
+        glyphsDir: glyphsDir,
+        sheetsRoot: sheetsRoot,
+        sheets: sheets,
+      ),
+    );
+  }
+
+  Sheets _sheetsIn(String dir) => Sheets(
+    dir: dir,
+    fetch: (sheet, dir) => fetchArchives(
+      Uri.parse('$_chart/v1/sheets/${sheetPath(sheet)}.json'),
+      key: _chartKey,
+      dir: dir,
+    ),
+    onChange: () {
+      if (mounted) setState(() {});
+    },
+  );
+
+  /// Deletes every sheet on the phone, and the elevations read from them.
+  void _deleteMaps() {
+    final files = _files;
+    if (files == null) return;
+    setState(() {
+      _files = (
+        glyphsDir: files.glyphsDir,
+        sheetsRoot: files.sheetsRoot,
+        sheets: _sheetsIn(newSheetsDir(files.sheetsRoot)),
+      );
+      _elevations = const {};
+      _elevationsAsked.clear();
+    });
+    unawaited(files.sheets.discard());
   }
 
   /// Fetches the sheets the map shows and the phone lacks.
@@ -435,7 +461,8 @@ class _MapPageState extends State<MapPage> {
         sheets.archiveOf(sheet, archiveNames.elevation),
         places,
       );
-      if (mounted && read.isNotEmpty) {
+      if (!mounted || _files?.sheets != sheets) return;
+      if (read.isNotEmpty) {
         setState(() => _elevations = {..._elevations, ...read});
       }
     }
@@ -572,7 +599,7 @@ class _MapPageState extends State<MapPage> {
         builder: (context) {
           final files = _files;
           if (files == null) return const SizedBox.expand();
-          final (:glyphsDir, :sheets) = files;
+          final (:glyphsDir, sheetsRoot: _, :sheets) = files;
           // The chrome's ink at the chosen hue; see ui/hue.dart.
           final theme = Theme.of(context);
           return Theme(
@@ -723,6 +750,10 @@ class _MapPageState extends State<MapPage> {
                     _routes = routes;
                     _navigation = navigation;
                   });
+                },
+                onConfirmMapsDelete: () {
+                  _deleteMaps();
+                  _send(Action.closeDeleteMaps);
                 },
                 onConfirmRouteDelete: () {
                   final (mode, routes, navigation) = confirmRouteDelete(

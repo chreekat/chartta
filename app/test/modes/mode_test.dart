@@ -1884,6 +1884,22 @@ void utilTests() {
     expect(step(util, Action.toggleUtil), (const MapMode(), null));
   });
 
+  test('DELETE MAPS at L4 gives way to its YES and NO, and comes back once '
+      'they close', () {
+    const util = MapMode(subPage: UtilSubPage());
+    const asking = MapMode(subPage: UtilSubPage(format: UtilFormat.deleteMaps));
+    expect(softKeys(util).left[3], (
+      label: 'DELETE\nMAPS',
+      opens: Opens.nothing,
+      display: KeyDisplay.plain,
+      action: Action.openDeleteMaps,
+    ));
+    expect(step(util, Action.openDeleteMaps), (asking, null));
+    expect(softKeys(asking).left.nonNulls, isEmpty);
+    expect(step(asking, Action.closeDeleteMaps), (util, null));
+    expect(step(asking, Action.toggleUtil), (const MapMode(), null));
+  });
+
   test('LICENSE at B2 in place of POINT, no ROUTE, and FRAME at R6, on at '
       'first, boxed while shown, and toggling it', () {
     const util = MapMode(subPage: UtilSubPage());
@@ -1898,7 +1914,6 @@ void utilTests() {
       ),
       null,
     ]);
-    expect(keys.left.nonNulls, isEmpty);
     expect(keys.right[5], (
       label: 'FRAME',
       opens: Opens.nothing,

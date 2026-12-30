@@ -24,7 +24,7 @@ import 'soft_key.dart';
 /// bottom row, or above the keyboard while one is up; text entered at
 /// its prompt goes to [onText], and a choice tapped in it to [onChoice]. While the zoom menu is open, a drag
 /// in it zooms by [onZoom], and a tap in it closes it. In DEL format, YES
-/// calls [onConfirmDelete]. [routeWindow], if any, shows over R2 to R5, a
+/// calls [onConfirmDelete]; in UTIL's DELETE MAPS, [onConfirmMapsDelete]. [routeWindow], if any, shows over R2 to R5, a
 /// press on a row sending its route position to [onRouteSlot].
 class Shell extends StatelessWidget {
   const Shell({
@@ -40,6 +40,7 @@ class Shell extends StatelessWidget {
     this.hue = 0,
     this.onHue,
     this.onConfirmDelete,
+    this.onConfirmMapsDelete,
     this.waypoints = const [],
     this.routeWindow,
     this.routeMenu,
@@ -87,6 +88,7 @@ class Shell extends StatelessWidget {
   /// Takes a drag in the hue menu, as a fraction of the whole wheel.
   final void Function(double fraction)? onHue;
   final VoidCallback? onConfirmDelete;
+  final VoidCallback? onConfirmMapsDelete;
 
   /// The waypoints on the map, for the keys that show one's data.
   final List<Waypoint> waypoints;
@@ -739,7 +741,18 @@ class Shell extends StatelessWidget {
                 child: const _Credits(),
               ),
             // YES and NO in place of L3 and L4, as on the TSD.
-            if (mode case MapMode(subPage: PointDelete()))
+            if (switch (mode) {
+                  MapMode(subPage: PointDelete()) => (
+                    onConfirmDelete,
+                    Action.abortDelete,
+                  ),
+                  MapMode(
+                    subPage: UtilSubPage(format: UtilFormat.deleteMaps),
+                  ) =>
+                    (onConfirmMapsDelete, Action.closeDeleteMaps),
+                  _ => null,
+                }
+                case (final onYes, final no))
               _onSlots(
                 _Edge.left,
                 first: 2,
@@ -750,8 +763,8 @@ class Shell extends StatelessWidget {
                   child: Column(
                     children: [
                       for (final (label, onPressed) in [
-                        ('YES', onConfirmDelete ?? () {}),
-                        ('NO', () => onKey(Action.abortDelete)),
+                        ('YES', onYes ?? () {}),
+                        ('NO', () => onKey(no)),
                       ])
                         SizedBox(
                           height: SoftKey.minHeight,

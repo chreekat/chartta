@@ -81,8 +81,7 @@ class MapView extends StatefulWidget {
   /// _MapViewState._syncPreview.
   final ({List<Waypoint> points, EdgeInsets padding})? preview;
 
-  /// The map archive of each sheet to draw, and what it holds. Only ever
-  /// gains sheets.
+  /// The map archive of each sheet to draw, and what it holds.
   final Map<Sheet, ({String path, MapKind kind})> sheets;
   final String glyphsDir;
   final double brightness;
@@ -133,6 +132,25 @@ class _MapViewState extends State<MapView> {
   late final _style = MapStyle.json(emptyStyle(glyphsDir: widget.glyphsDir));
 
   StyleController? _loaded;
+
+  /// The archive each sheet on the map is drawn from.
+  final _drawn = <Sheet, String>{};
+
+  /// Draws the sheets [MapView.sheets] names on [style], and no others.
+  void _syncSheets(StyleController style) {
+    for (final MapEntry(key: sheet, value: path) in [..._drawn.entries]) {
+      if (widget.sheets[sheet]?.path == path) continue;
+      _removeSheet(style, sheet);
+      _drawn.remove(sheet);
+    }
+    for (final MapEntry(key: sheet, value: (:path, :kind))
+        in widget.sheets.entries) {
+      if (_drawn.containsKey(sheet)) continue;
+      _addSheet(style, sheet, path, kind, widget.brightness);
+      _drawn[sheet] = path;
+    }
+  }
+
   MapController? _controller;
 
   /// Where each finger on the map last was.
@@ -333,7 +351,7 @@ class _MapViewState extends State<MapView> {
     super.didUpdateWidget(old);
     _syncPreview(old);
     if (_loaded case final style?) {
-      _addSheets(style, widget.sheets, widget.brightness);
+      _syncSheets(style);
       if (widget.brightness != old.brightness) {
         _setBrightness(style, widget.sheets, widget.brightness);
       }
@@ -404,7 +422,8 @@ class _MapViewState extends State<MapView> {
               _reportScale(map.getCamera().center);
             }
             _loaded = style;
-            _addSheets(style, widget.sheets, widget.brightness);
+            _drawn.clear();
+            _syncSheets(style);
             _setBrightness(style, widget.sheets, widget.brightness);
             _reportSight();
           },
@@ -556,31 +575,43 @@ Future<void> centerOn(MapController map, Place place) =>
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
 
-/// Draws those of [sheets] that [style] lacks, at [brightness].
-void _addSheets(
+/// Draws [sheet], of [kind], from the archive at [path], at [brightness].
+void _addSheet(
   StyleController style,
-  Map<Sheet, ({String path, MapKind kind})> sheets,
+  Sheet sheet,
+  String path,
+  MapKind kind,
   double brightness,
 ) {
-  for (final MapEntry(key: sheet, value: (:path, :kind)) in sheets.entries) {
-    final source = sheetPath(sheet);
-    if (style.sources[source] != null) continue;
-    final url = archiveUrl(path);
-    style.sources.add(switch (kind) {
-      MapKind.raster => RasterSource.url(id: source, url: url, tileSize: 256),
-      MapKind.vector => VectorSource.url(id: source, url: url),
-    });
-    final layers = switch (kind) {
-      MapKind.raster => [rasterLayer(source, brightness: brightness)],
-      MapKind.vector => vectorLayers(source, brightness: brightness),
-    };
-    for (final layer in layers) {
-      style.layers.add(
-        StyleLayer.fromJson(layer),
-        belowLayerId: topOfSheets(sheet.zoom),
-      );
-    }
+  final source = sheetPath(sheet);
+  final url = archiveUrl(path);
+  style.sources.add(switch (kind) {
+    MapKind.raster => RasterSource.url(id: source, url: url, tileSize: 256),
+    MapKind.vector => VectorSource.url(id: source, url: url),
+  });
+  final layers = switch (kind) {
+    MapKind.raster => [rasterLayer(source, brightness: brightness)],
+    MapKind.vector => vectorLayers(source, brightness: brightness),
+  };
+  for (final layer in layers) {
+    style.layers.add(
+      StyleLayer.fromJson(layer),
+      belowLayerId: topOfSheets(sheet.zoom),
+    );
   }
+}
+
+/// Takes [sheet] off the map.
+void _removeSheet(StyleController style, Sheet sheet) {
+  final source = sheetPath(sheet);
+  final layers = [
+    for (final layer in style.layers)
+      if (layer is StyleLayerWithSource && layer.sourceId == source) layer.id,
+  ];
+  for (final id in layers) {
+    style.layers.remove(id);
+  }
+  style.sources.remove(source);
 }
 
 /// Draws the [sheets]' white at [brightness], dimming the

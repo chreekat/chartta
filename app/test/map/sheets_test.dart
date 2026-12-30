@@ -91,6 +91,38 @@ void main() {
     setUp(() => dir = Directory.systemTemp.createTempSync('sheets'));
     tearDown(() => dir.deleteSync(recursive: true));
 
+    test('sheets are kept in the newest directory made for them, the only one '
+        'left', () {
+      final first = sheetsDir(dir.path);
+      expect(sheetsDir(dir.path), first);
+      final second = newSheetsDir(dir.path);
+      expect(second, isNot(first));
+      expect(sheetsDir(dir.path), second);
+      expect(Directory(first).existsSync(), isFalse);
+    });
+
+    test(
+      'discarding waits for a sheet on its way, and leaves nothing',
+      () async {
+        final kept = sheetsDir(dir.path);
+        final answer = Completer<void>();
+        final sheets = Sheets(
+          dir: kept,
+          fetch: (sheet, dir) async {
+            await answer.future;
+            Directory(dir).createSync(recursive: true);
+            File('test/map/osm.pmtiles')
+                .copySync(p.join(dir, archiveNames.map));
+          },
+          onChange: () {},
+        )..want({_fine}, DateTime.now());
+        final discarded = sheets.discard();
+        answer.complete();
+        await discarded;
+        expect(Directory(kept).existsSync(), isFalse);
+      },
+    );
+
     test('a sheet is fetched once, asked for again only after a while when it '
         'failed, and found again when the app next opens', () async {
       final asked = <Sheet>[];
