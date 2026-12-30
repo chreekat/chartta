@@ -64,32 +64,70 @@ class SoftKey extends StatelessWidget {
   /// The width of the bar marking a disabled key.
   static const double _barWidth = 5;
 
-  /// The label as text, in [ink] on [paper], underlined unless [boxed]:
-  /// the box takes the underline's place.
-  Text _text(Color ink, Color paper, {required bool boxed}) => Text(
-    label.toUpperCase(),
-    // A label of several lines has them against the edge.
-    textAlign: switch (alignment.x) {
-      > 0 => TextAlign.right,
-      < 0 => TextAlign.left,
-      _ => TextAlign.center,
-    },
-    style: labelText(ink: ink, paper: paper).copyWith(
-      decoration: switch ((underline, boxed)) {
-        (Underline.underlined, false) => TextDecoration.underline,
-        _ => null,
+  /// [text] in [ink] on [paper], underlined unless [boxed]: the box takes
+  /// the underline's place.
+  Text _line(String text, Color ink, Color paper, {required bool boxed}) =>
+      Text(
+        text.toUpperCase(),
+        // A label of several lines has them against the edge.
+        textAlign: _textAlign,
+        style: labelText(ink: ink, paper: paper).copyWith(
+          decoration: switch ((underline, boxed)) {
+            (Underline.underlined, false) => TextDecoration.underline,
+            _ => null,
+          },
+          decorationColor: ink,
+          decorationThickness: 2,
+        ),
+      );
+
+  TextAlign get _textAlign => switch (alignment.x) {
+    > 0 => TextAlign.right,
+    < 0 => TextAlign.left,
+    _ => TextAlign.center,
+  };
+
+  /// The label as text. A data entry key's, a name ending in `>` over a
+  /// value, sets the value apart by its box's margin and line, boxed
+  /// while [KeyDisplay.entering], as on the TSD (DCS AH-64D manual,
+  /// p. 300): the box never overlaps the name, and never moves the text.
+  Widget _text(Color ink, Color paper, {required bool boxed}) {
+    final lines = label.split('\n');
+    if (lines.length < 2 || !lines.first.endsWith('>')) {
+      return _line(label, ink, paper, boxed: boxed);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: switch (alignment.x) {
+        > 0 => CrossAxisAlignment.end,
+        < 0 => CrossAxisAlignment.start,
+        _ => CrossAxisAlignment.center,
       },
-      decorationColor: ink,
-      decorationThickness: 2,
-    ),
-  );
+      children: [
+        _line(lines.first, ink, paper, boxed: boxed),
+        Container(
+          padding: const EdgeInsets.all(SoftKey.boxMargin),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: display == KeyDisplay.entering ? ink : Colors.transparent,
+              width: SoftKey.boxWidth,
+            ),
+          ),
+          child: _line(lines.skip(1).join('\n'), ink, paper, boxed: boxed),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final boxed = switch (display) {
       KeyDisplay.boxed || KeyDisplay.partial => true,
-      KeyDisplay.plain || KeyDisplay.inverse || KeyDisplay.disabled => false,
+      KeyDisplay.plain ||
+      KeyDisplay.inverse ||
+      KeyDisplay.disabled ||
+      KeyDisplay.entering => false,
     };
     final inverse = display == KeyDisplay.inverse;
     final (ink, paper) = switch ((inverse, display)) {
@@ -143,6 +181,7 @@ class SoftKey extends StatelessWidget {
       child: OverflowBox(
         fit: OverflowBoxFit.deferToChild,
         maxWidth: double.infinity,
+        maxHeight: double.infinity,
         alignment: alignment,
         // The text's edge on the line, its box's margin and line past it.
         child: Transform.translate(

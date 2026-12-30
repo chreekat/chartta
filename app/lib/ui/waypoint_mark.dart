@@ -224,7 +224,8 @@ class WaypointLabel extends StatelessWidget {
       KeyDisplay.plain ||
       KeyDisplay.boxed ||
       KeyDisplay.partial ||
-      KeyDisplay.disabled => (scheme.onSurface, scheme.surface),
+      KeyDisplay.disabled ||
+      KeyDisplay.entering => (scheme.onSurface, scheme.surface),
     };
     return Padding(
       padding: EdgeInsets.only(right: WaypointMark.symbolSizeOf(type) / 2 + 2),

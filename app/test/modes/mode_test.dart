@@ -130,7 +130,8 @@ void main() {
     ];
 
     test('POINT> at L1, the reviewed point under it, opens a prompt for a '
-        'point, boxed while it is open; SHOW is not on the sub-page', () {
+        'point, its value boxed while it is open, as on the TSD; SHOW is not on '
+        'the sub-page', () {
       expect(softKeys(point).left[0], (
         label: 'POINT>',
         opens: Opens.nothing,
@@ -148,7 +149,7 @@ void main() {
         'POINT>\nW03',
       );
       expect(step(point, Action.togglePointPrompt).$1, asking);
-      expect(softKeys(asking).left[0]?.display, KeyDisplay.boxed);
+      expect(softKeys(asking).left[0]?.display, KeyDisplay.entering);
       expect(step(asking, Action.togglePointPrompt).$1, point);
       expect(
         status(
@@ -830,7 +831,7 @@ void main() {
     });
 
     test('in ADD format, POINT> at L1, the chosen point under it, opens a '
-        'prompt for a point, boxed while it is open', () {
+        'prompt for a point, its value boxed while it is open', () {
       const asking = MapMode(
         subPage: RouteSubPage(
           format: RouteFormat.add,
@@ -852,7 +853,7 @@ void main() {
         'POINT>\nW03',
       );
       expect(step(add, Action.togglePointPrompt).$1, asking);
-      expect(softKeys(asking).left[0]?.display, KeyDisplay.boxed);
+      expect(softKeys(asking).left[0]?.display, KeyDisplay.entering);
       expect(step(asking, Action.togglePointPrompt).$1, add);
       expect(
         status(asking, waypoints, date: date),
@@ -1148,7 +1149,7 @@ void main() {
       );
       expect(
         softKeys(typing, waypoints: one).left[0]?.display,
-        KeyDisplay.boxed,
+        KeyDisplay.entering,
       );
       expect(mapTap(typing), isNull);
       expect(
