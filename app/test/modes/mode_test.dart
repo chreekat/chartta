@@ -1231,6 +1231,81 @@ void main() {
     });
   });
 
+  group('keying in a waypoint', () {
+    const here = Place(lon: 24.1, lat: 68.0);
+    const one = [Waypoint(index: 1, position: here)];
+    const add = MapMode(subPage: PointAdd());
+    const draft = (type: PointType.waypoint, label: '');
+    const typing = MapMode(subPage: PointAdd(keyed: draft));
+
+    test('TYPE> at L1 in ADD format starts it, its value boxed while it '
+        'runs, and stops it', () {
+      expect(softKeys(add).left[0]?.label, 'TYPE>');
+      expect(step(add, Action.toggleKeyPoint).$1, typing);
+      expect(softKeys(typing).left[0]?.label, 'TYPE>\nWAYPOINT');
+      expect(softKeys(typing).left[0]?.display, KeyDisplay.entering);
+      expect(step(typing, Action.toggleKeyPoint).$1, add);
+    });
+
+    test('asks for the type, then the label, then the place, starting from '
+        'the phone\'s, as on the TSD; the point is made only at the end, '
+        'under review', () {
+      expect(
+        status(typing, one, date: date),
+        ChoicePrompt(
+          prompt: 'W02 TYPE:',
+          choices: [for (final type in PointType.values) type.text],
+        ),
+      );
+      expect(mapTap(typing), isNull);
+      final (labeling, afterType) = choose(typing, one, PointType.rest.index);
+      expect(afterType, one);
+      expect(
+        status(labeling, one, date: date),
+        const TextPrompt(prompt: 'W02 LABEL:', limit: labelLimit),
+      );
+      final (placing, afterLabel) = enterText(labeling, one, 'lunch');
+      expect(afterLabel, one);
+      expect(
+        status(placing, one, here: here, date: date),
+        TextPrompt(
+          prompt: 'W02 LAT/LONG:',
+          limit: 21,
+          initial: latLonText(here),
+        ),
+      );
+      final (done, waypoints) = enterText(placing, one, 'N680600E0240600');
+      expect(done, const MapMode(subPage: PointSubPage(reviewing: 2)));
+      final made = waypoints.last;
+      expect(made.index, 2);
+      expect(made.type, PointType.rest);
+      expect(made.label, 'LUNCH');
+      expect(made.position.lat, closeTo(68.1, 1e-6));
+      expect(made.position.lon, closeTo(24.1, 1e-6));
+    });
+
+    test('the place can be another point\'s, by its number, or a tap on '
+        'the map', () {
+      const placing = MapMode(
+        subPage: PointAdd(keyed: draft, field: PointField.place),
+      );
+      expect(enterText(placing, one, 'W01').$2.last.position, here);
+      expect(mapTap(placing), MapTap.dropWaypoint);
+      const there = Place(lon: 25, lat: 69);
+      final (mode, waypoints) = drop(placing, one, there);
+      expect(mode, const MapMode(subPage: PointSubPage(reviewing: 2)));
+      expect(waypoints.last.position, there);
+    });
+
+    test('a place it cannot read keeps the prompt open and makes '
+        'nothing', () {
+      const placing = MapMode(
+        subPage: PointAdd(keyed: draft, field: PointField.place),
+      );
+      expect(enterText(placing, one, 'N99'), (placing, one));
+    });
+  });
+
   group('dropping a waypoint', () {
     const here = Place(lon: 24.1, lat: 68.0);
     const one = [Waypoint(index: 1, position: here)];

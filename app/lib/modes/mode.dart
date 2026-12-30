@@ -128,27 +128,37 @@ final class PointDelete extends SubPage {
 
 /// The POINT sub-page in ADD format: adding a waypoint.
 final class PointAdd extends SubPage {
-  const PointAdd({this.naming, this.field = PointField.type});
+  const PointAdd({this.naming, this.keyed, this.field = PointField.type});
 
   /// The index of the waypoint dropped and being described, if any.
   final int? naming;
 
-  /// What of [naming] is being prompted for.
+  /// What TYPE> has been told so far of a waypoint not yet made, if it is
+  /// being keyed in.
+  final PointDraft? keyed;
+
+  /// What of [naming] or [keyed] is being prompted for.
   final PointField field;
 
   @override
   bool operator ==(Object other) =>
-      other is PointAdd && other.naming == naming && other.field == field;
+      other is PointAdd &&
+      other.naming == naming &&
+      other.keyed == keyed &&
+      other.field == field;
 
   @override
-  int get hashCode => Object.hash(naming, field);
+  int get hashCode => Object.hash(naming, keyed, field);
 
   @override
-  String toString() => 'PointAdd(naming: $naming, $field)';
+  String toString() => 'PointAdd(naming: $naming, keyed: $keyed, $field)';
 }
 
+/// A waypoint's type and label, keyed in before its place.
+typedef PointDraft = ({PointType type, String label});
+
 /// What of a point a prompt asks for, in the order asked.
-enum PointField { type, label }
+enum PointField { type, label, place }
 
 /// The POINT sub-page in EDIT format: changing a waypoint's type and
 /// label. The TSD's edits the label, coordinates and altitude, never the
@@ -479,6 +489,9 @@ enum Action {
   /// POINT> on the POINT sub-page.
   togglePointPrompt,
 
+  /// TYPE> in ADD format: keying in a waypoint.
+  toggleKeyPoint,
+
   /// EDIT on the POINT sub-page.
   toggleEdit,
 
@@ -726,7 +739,17 @@ SoftKeyLayout _softKeys(
               display: field == null ? KeyDisplay.plain : KeyDisplay.entering,
               action: Action.editType,
             ),
-            PointAdd() || PointDelete() => null,
+            PointAdd(naming: int()) || PointDelete() => null,
+            PointAdd(:final keyed) => (
+              // The type keyed in so far under the key's name.
+              label: switch (keyed) {
+                (:final type, label: _) => 'TYPE>\n${type.text}',
+                null => 'TYPE>',
+              },
+              opens: Opens.nothing,
+              display: keyed == null ? KeyDisplay.plain : KeyDisplay.entering,
+              action: Action.toggleKeyPoint,
+            ),
             NoSubPage() || ShowSubPage() || RouteSubPage() => (
               label: 'SHOW',
               opens: Opens.subPage,
@@ -1449,6 +1472,18 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     map.copyWith(subPage: const PointAdd()),
     null,
   ),
+  (
+    MapMode(subPage: PointAdd(naming: null, :final keyed)) && final map,
+    Action.toggleKeyPoint,
+  ) =>
+    (
+      map.copyWith(
+        subPage: keyed == null
+            ? const PointAdd(keyed: (type: PointType.waypoint, label: ''))
+            : const PointAdd(),
+      ),
+      null,
+    ),
   (MapMode(subPage: PointAdd()) && final map, Action.toggleAdd) => (
     map.copyWith(subPage: const PointSubPage()),
     null,
@@ -1645,6 +1680,10 @@ Status? status(
         final waypoint? => _pointPrompt(waypoint, field),
         null => null,
       },
+    MapMode(
+      subPage: PointAdd(naming: null, keyed: final keyed?, :final field),
+    ) =>
+      _keyedPrompt(nextIndexText(waypoints), keyed, field, here),
     MapMode(subPage: PointAdd(naming: null)) ||
     MapMode(
       subPage: RouteSubPage(format: RouteFormat.draw),
@@ -1664,6 +1703,38 @@ Status _pointPrompt(Waypoint waypoint, PointField field) => switch (field) {
     limit: labelLimit,
     initial: waypoint.label ?? '',
   ),
+  PointField.place => _placePrompt(waypoint.indexText, waypoint.position),
+};
+
+/// The prompt for the place of the waypoint numbered [indexText], holding
+/// [place], if known.
+TextPrompt _placePrompt(String indexText, Place? place) => TextPrompt(
+  prompt: '$indexText LAT/LONG:',
+  limit: _placeLimit,
+  initial: place == null ? '' : latLonText(place),
+);
+
+/// Room for a place written as [latLonText] writes it, zero-padded.
+const _placeLimit = 21;
+
+/// The prompt for [keyed]'s [field], the waypoint to be numbered
+/// [indexText], starting from [here], the phone's position, if known.
+Status _keyedPrompt(
+  String indexText,
+  PointDraft keyed,
+  PointField field,
+  Place? here,
+) => switch (field) {
+  PointField.type => ChoicePrompt(
+    prompt: '$indexText TYPE:',
+    choices: [for (final type in PointType.values) type.text],
+  ),
+  PointField.label => TextPrompt(
+    prompt: '$indexText LABEL:',
+    limit: labelLimit,
+    initial: keyed.label,
+  ),
+  PointField.place => _placePrompt(indexText, here),
 };
 
 /// The waypoint POINT opens reviewing: the one [navigation] heads to
@@ -1797,7 +1868,11 @@ enum MapTap {
 
 /// What a tap on the map does in [mode], if anything.
 MapTap? mapTap(Mode mode) => switch (mode) {
-  MapMode(subPage: PointAdd(naming: null)) => MapTap.dropWaypoint,
+  MapMode(subPage: PointAdd(naming: null, keyed: null)) ||
+  MapMode(
+    subPage: PointAdd(naming: null, field: PointField.place),
+  ) => MapTap.dropWaypoint,
+  MapMode(subPage: PointAdd(keyed: PointDraft())) => null,
   MapMode(subPage: PointAdd(naming: int())) => null,
   MapMode(subPage: PointDelete(many: Set())) => null,
   MapMode(subPage: PointSubPage() || PointDelete() || PointEdit(field: null)) =>
@@ -1952,12 +2027,34 @@ int? reviewed(Mode mode) => switch (mode) {
   List<Waypoint> waypoints,
   Place position,
 ) => switch (mode) {
+  MapMode(subPage: PointAdd(keyed: final keyed?, field: PointField.place)) &&
+      final map =>
+    _keyedAt(map, waypoints, keyed, position),
   final MapMode map => (
     map.copyWith(subPage: PointAdd(naming: nextIndex(waypoints))),
     addWaypoint(waypoints, position),
   ),
   RouteMenuMode() || PointMenuMode() => (mode, waypoints),
 };
+
+/// [keyed] made a waypoint at [place], under review on the POINT
+/// sub-page, as on the TSD.
+(Mode, List<Waypoint>) _keyedAt(
+  MapMode map,
+  List<Waypoint> waypoints,
+  PointDraft keyed,
+  Place place,
+) {
+  final index = nextIndex(waypoints);
+  return (
+    map.copyWith(subPage: PointSubPage(reviewing: index)),
+    nameWaypoint(
+      retypeWaypoint(addWaypoint(waypoints, place), index, keyed.type),
+      index,
+      keyed.label,
+    ),
+  );
+}
 
 /// The [choice]th of [mode]'s choices taken: at ADD's or EDIT's TYPE,
 /// [waypoints] with the prompted-for waypoint of that type, prompting for
@@ -1985,6 +2082,22 @@ int? reviewed(Mode mode) => switch (mode) {
       ),
       retypeWaypoint(waypoints, index, PointType.values[choice]),
     ),
+  MapMode(
+        subPage: PointAdd(
+          keyed: (type: _, :final label),
+          field: PointField.type,
+        ),
+      ) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointAdd(
+          keyed: (type: PointType.values[choice], label: label),
+          field: PointField.label,
+        ),
+      ),
+      waypoints,
+    ),
   _ => (mode, waypoints),
 };
 
@@ -1999,6 +2112,29 @@ int? reviewed(Mode mode) => switch (mode) {
   String text, {
   List<int> route = const [],
 }) => switch (mode) {
+  MapMode(
+        subPage: PointAdd(
+          keyed: (:final type, label: _),
+          field: PointField.label,
+        ),
+      ) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointAdd(
+          keyed: (type: type, label: text),
+          field: PointField.place,
+        ),
+      ),
+      waypoints,
+    ),
+  MapMode(subPage: PointAdd(keyed: final keyed?, field: PointField.place)) &&
+      final map =>
+    switch (placeFromText(text) ??
+        waypointNumbered(waypoints, indexNamed(waypoints, text))?.position) {
+      final place? => _keyedAt(map, waypoints, keyed, place),
+      null => (mode, waypoints),
+    },
   MapMode(subPage: PointAdd(naming: final index?, field: PointField.label)) &&
       final map =>
     (
