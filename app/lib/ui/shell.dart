@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/gestures.dart' show kMinFlingVelocity;
 import 'package:flutter/physics.dart' show SpringSimulation;
 
+import '../credits/credits.dart';
 import '../tracking/tracking.dart';
 import '../geo/geo.dart';
 import 'grid.dart';
@@ -725,6 +726,15 @@ class Shell extends StatelessWidget {
                   ),
                 ],
               },
+            if (mode case MapMode(subPage: UtilSubPage()))
+              // In the side columns' place, which the sub-page leaves free.
+              const Positioned(
+                left: SoftKey.edgeMargin,
+                right: SoftKey.edgeMargin,
+                bottom: columnBottom,
+                height: columnSlots * SoftKey.minHeight,
+                child: _Credits(),
+              ),
             // YES and NO in place of L3 and L4, as on the TSD.
             if (mode case MapMode(subPage: PointDelete()))
               _onSlots(
@@ -1573,6 +1583,33 @@ class _PointRowText extends StatelessWidget {
             ),
           )
         : text;
+  }
+}
+
+/// The UTIL sub-page's window: every one of [credits], in a list a swipe
+/// scrolls.
+class _Credits extends StatelessWidget {
+  const _Credits();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
+    final body = style.copyWith(fontWeight: FontWeight.normal);
+    return Container(
+      decoration: _infoWindow(scheme),
+      padding: _windowPadding,
+      child: ListView(
+        children: [
+          Text('LICENSES', style: style, textAlign: TextAlign.center),
+          for (final (:use, :owner, :license, :url) in credits) ...[
+            const SizedBox(height: 12),
+            Text(use, style: style),
+            Text('$owner\n$license\n$url', style: body),
+          ],
+        ],
+      ),
+    );
   }
 }
 

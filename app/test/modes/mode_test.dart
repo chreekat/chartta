@@ -11,6 +11,7 @@ void main() {
   presentPositionTests();
   waypointStatusTests();
   showTests();
+  utilTests();
   routeMenuTests();
   pointMenuTests();
   multipleDeleteTests();
@@ -1863,6 +1864,33 @@ void routeMenuTests() {
   });
 }
 
+void utilTests() {
+  test('UTIL at T4 opens its sub-page from the main page and the SHOW '
+      'sub-page, boxed while open, and closes it', () {
+    const util = MapMode(subPage: UtilSubPage());
+    expect(softKeys(const MapMode()).top, [
+      null,
+      null,
+      null,
+      (
+        label: 'UTIL',
+        opens: Opens.subPage,
+        display: KeyDisplay.plain,
+        action: Action.toggleUtil,
+      ),
+    ]);
+    expect(softKeys(util).top[3]?.display, KeyDisplay.boxed);
+    for (final from in [
+      const MapMode(),
+      const MapMode(subPage: ShowSubPage()),
+    ]) {
+      expect(softKeys(from).top[3]?.action, Action.toggleUtil);
+      expect(step(from, Action.toggleUtil), (util, null));
+    }
+    expect(step(util, Action.toggleUtil), (const MapMode(), null));
+  });
+}
+
 void showTests() {
   group('the SHOW sub-page', () {
     const show = MapMode(subPage: ShowSubPage());
@@ -1873,7 +1901,6 @@ void showTests() {
         softKeys(const MapMode(subPage: RouteSubPage())).left[0]?.label,
         'SHOW',
       );
-      expect(softKeys(const MapMode()).top.nonNulls, isEmpty);
       expect(softKeys(const MapMode()).left[0], (
         label: 'SHOW',
         opens: Opens.subPage,

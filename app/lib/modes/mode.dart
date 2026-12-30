@@ -209,6 +209,20 @@ final class ShowSubPage extends SubPage {
   String toString() => 'ShowSubPage';
 }
 
+/// The UTIL sub-page: the licenses of what the app shows.
+final class UtilSubPage extends SubPage {
+  const UtilSubPage();
+
+  @override
+  bool operator ==(Object other) => other is UtilSubPage;
+
+  @override
+  int get hashCode => (UtilSubPage).hashCode;
+
+  @override
+  String toString() => 'UtilSubPage';
+}
+
 /// What the ROUTE sub-page's left keys have it doing.
 enum RouteFormat {
   /// Reviewing the route.
@@ -489,6 +503,9 @@ enum Action {
   /// SHOW.
   toggleShow,
 
+  /// UTIL.
+  toggleUtil,
+
   /// WAYPOINT DATA on the SHOW sub-page.
   toggleWaypointData,
 
@@ -715,7 +732,23 @@ SoftKeyLayout _softKeys(
     :final grid,
   ) =>
     (
-      top: [null, null, null, null],
+      top: [
+        null,
+        null,
+        null,
+        // At the right end of the top row, as on the TSD.
+        switch (subPage) {
+          NoSubPage() || ShowSubPage() || UtilSubPage() => (
+            label: 'UTIL',
+            opens: Opens.subPage,
+            display: subPage is UtilSubPage
+                ? KeyDisplay.boxed
+                : KeyDisplay.plain,
+            action: Action.toggleUtil,
+          ),
+          _ => null,
+        },
+      ],
       left: switch ((menu, subPage)) {
         // The brightness and hue bars take the left column.
         (OpenMenu.brightness || OpenMenu.hue, _) => [],
@@ -760,6 +793,7 @@ SoftKeyLayout _softKeys(
               display: keyed == null ? KeyDisplay.plain : KeyDisplay.entering,
               action: Action.toggleKeyPoint,
             ),
+            UtilSubPage() => null,
             NoSubPage() || ShowSubPage() || RouteSubPage() => (
               label: 'SHOW',
               opens: Opens.subPage,
@@ -785,6 +819,7 @@ SoftKeyLayout _softKeys(
               null,
               null,
             ],
+            UtilSubPage() => [],
             ShowSubPage() => [
               (
                 label: 'BRIGHT',
@@ -908,6 +943,8 @@ SoftKeyLayout _softKeys(
         ],
       },
       right: switch ((menu, subPage)) {
+        // The licenses take both columns.
+        (_, UtilSubPage()) => [],
         (OpenMenu.zoom, _) => [],
         // The route window takes R2 to R5; see routeWindow.
         (_, RouteSubPage()) => [
@@ -991,7 +1028,7 @@ SoftKeyLayout _softKeys(
             display: KeyDisplay.plain,
             action: Action.togglePointMenu,
           ),
-          NoSubPage() || ShowSubPage() => null,
+          NoSubPage() || ShowSubPage() || UtilSubPage() => null,
         },
       ],
     ),
@@ -1170,6 +1207,14 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       ),
       null,
     ),
+  (MapMode(subPage: UtilSubPage()) && final map, Action.toggleUtil) => (
+    map.copyWith(subPage: const NoSubPage()),
+    null,
+  ),
+  (final MapMode map, Action.toggleUtil) => (
+    map.copyWith(subPage: const UtilSubPage()),
+    null,
+  ),
   (MapMode(subPage: ShowSubPage()) && final map, Action.toggleShow) => (
     map.copyWith(subPage: const NoSubPage()),
     null,
@@ -1898,7 +1943,7 @@ MapTap? mapTap(Mode mode) => switch (mode) {
   MapMode(subPage: RouteSubPage(format: RouteFormat.direct)) => MapTap.directTo,
   MapMode(subPage: RouteSubPage(format: RouteFormat.draw)) => MapTap.drawPoint,
   MapMode(subPage: RouteSubPage()) => MapTap.pickOnRoute,
-  MapMode(subPage: NoSubPage() || ShowSubPage()) ||
+  MapMode(subPage: NoSubPage() || ShowSubPage() || UtilSubPage()) ||
   RouteMenuMode() ||
   PointMenuMode() => null,
 };

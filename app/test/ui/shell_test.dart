@@ -1,3 +1,4 @@
+import 'package:chartta/credits/credits.dart';
 import 'package:chartta/geo/geo.dart';
 import 'package:chartta/modes/mode.dart';
 import 'package:chartta/points/waypoint.dart';
@@ -479,6 +480,28 @@ void main() {
     expect(find.text('NO GPS FIX'), findsOneWidget);
     await tester.tap(find.widgetWithText(SoftKey, 'CLR'));
     expect(cleared, 1);
+  });
+
+  testWidgets('the UTIL sub-page lists every credit, a swipe reaching the '
+      'last, clear of the keys', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: UtilSubPage()),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+        ),
+      ),
+    );
+    final window = tester.getRect(find.byType(ListView));
+    for (final key in ['UTIL', 'POINT', 'ROUTE']) {
+      final label = tester.getRect(find.text(key));
+      expect(window.overlaps(label), isFalse, reason: key);
+    }
+    for (final credit in credits) {
+      await tester.scrollUntilVisible(find.text(credit.use), 100);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a tap on the command heading presses no key', (tester) async {

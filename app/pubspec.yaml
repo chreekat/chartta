@@ -65,6 +65,7 @@ flutter:
   # The labels' glyphs; see lib/map/glyphs.dart. OFL.txt is their license.
   assets:
     - assets/glyphs/NotoSansRegular/
+    - assets/glyphs/OFL.txt
 
   # The labels' typeface, built by flake.nix; tool/chartta_mono.py says
   # how. assets/glyphs/OFL.txt is its license too.
