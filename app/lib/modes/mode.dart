@@ -2105,7 +2105,9 @@ int? reviewed(Mode mode) => switch (mode) {
 /// [waypoints] with the prompted-for waypoint called [text], out of ADD
 /// format; at EDIT's, the same, staying in EDIT format; at POINT>'s, [mode]
 /// reviewing the waypoint [text] names, if any, or on the ROUTE sub-page
-/// choosing it to add, if it is off [route].
+/// choosing it to add, if it is off [route]; at TYPE>'s LAT/LONG, the
+/// keyed-in waypoint made at the place [text] gives. Text a prompt can't
+/// take leaves [mode] and [waypoints] as they were, the prompt open.
 (Mode, List<Waypoint>) enterText(
   Mode mode,
   List<Waypoint> waypoints,

@@ -77,7 +77,10 @@ void main() {
           status: const TextPrompt(prompt: 'W02 LABEL:', limit: labelLimit),
           map: const ColoredBox(color: Colors.green),
           onKey: (_) {},
-          onText: entered.add,
+          onText: (text) {
+            entered.add(text);
+            return Entry.accepted;
+          },
         ),
       ),
     );
@@ -85,6 +88,33 @@ void main() {
     await tester.enterText(find.byType(TextField), 'lunch');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     expect(entered, ['LUNCH']);
+  });
+
+  testWidgets('an entry refused keeps the prompt open, the keyboard up and '
+      'the text as typed, and shakes it, settling where it was', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        Shell(
+          mode: const MapMode(subPage: PointAdd(naming: 2)),
+          status: const TextPrompt(prompt: 'W02 LAT/LONG:', limit: 21),
+          map: const ColoredBox(color: Colors.green),
+          onKey: (_) {},
+          onText: (_) => Entry.refused,
+        ),
+      ),
+    );
+    final at = tester.getTopLeft(find.text('W02 LAT/LONG:'));
+    await tester.enterText(find.byType(TextField), 'n99');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(tester.getTopLeft(find.text('W02 LAT/LONG:')), isNot(at));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('W02 LAT/LONG:')), at);
+    expect(find.text('N99'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
   });
 
   testWidgets('the left column sits against the left edge, and the status '

@@ -79,4 +79,6 @@ does not otherwise say.
 - Nothing animates on its own: a key or a tap jumps the map or a list
   to where it sends it, and nothing fades or bounces. Only a swipe moves
   things smoothly: the map glides on after a flick, and a list slides
-  fast into its places.
+  fast into its places. The one other motion answers the user too: an
+  entry the display can't take shakes its prompt, with a buzz, where the
+  TSD's keyboard flashes.

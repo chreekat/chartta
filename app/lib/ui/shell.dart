@@ -67,7 +67,7 @@ class Shell extends StatelessWidget {
   final Status? status;
   final Widget map;
   final void Function(Action action) onKey;
-  final void Function(String text)? onText;
+  final Entry Function(String text)? onText;
   final void Function(int choice)? onChoice;
 
   /// Zoom levels to zoom in by; negative zooms out.
@@ -856,7 +856,7 @@ class Shell extends StatelessWidget {
                 ),
                 child: _StatusWindow(
                   status: status,
-                  onText: onText ?? (_) {},
+                  onText: onText ?? (_) => Entry.accepted,
                   onChoice: onChoice ?? (_) {},
                 ),
               ),
@@ -1669,10 +1669,13 @@ class _Scale extends StatelessWidget {
   }
 }
 
+/// What became of text entered at a prompt.
+enum Entry { accepted, refused }
+
 /// The TSD's status window: a boxed line of text on the background color,
 /// or a prompt with a field to type into. A point review's box fits its
 /// text, centered, with rounded corners.
-class _StatusWindow extends StatelessWidget {
+class _StatusWindow extends StatefulWidget {
   const _StatusWindow({
     required this.status,
     required this.onText,
@@ -1680,7 +1683,7 @@ class _StatusWindow extends StatelessWidget {
   });
 
   final Status status;
-  final void Function(String text) onText;
+  final Entry Function(String text) onText;
   final void Function(int choice) onChoice;
 
   /// The corner radius of a point review's box.
@@ -1691,7 +1694,40 @@ class _StatusWindow extends StatelessWidget {
       scheme.onSurface.withValues(alpha: 0.8);
 
   @override
+  State<_StatusWindow> createState() => _StatusWindowState();
+}
+
+class _StatusWindowState extends State<_StatusWindow>
+    with SingleTickerProviderStateMixin {
+  /// A refused entry's shake, run once from the start.
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  );
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  /// Sends [text] on; an entry refused shakes the prompt and buzzes,
+  /// keeping it open to be fixed.
+  void _submit(String text) {
+    if (widget.onText(text) == Entry.refused) {
+      HapticFeedback.heavyImpact();
+      _shake.forward(from: 0);
+    }
+  }
+
+  /// How far the prompt sits off its place [t] of the way through a
+  /// shake: three swings, dying away.
+  static double _swing(double t) => math.sin(t * 3 * 2 * math.pi) * 8 * (1 - t);
+
+  @override
   Widget build(BuildContext context) {
+    final status = widget.status;
+    final onChoice = widget.onChoice;
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
     final window = Container(
@@ -1700,7 +1736,10 @@ class _StatusWindow extends StatelessWidget {
         PointReview() => _infoWindow(scheme),
         ChoicePrompt() => BoxDecoration(
           color: scheme.surface,
-          border: Border.all(color: _dimmed(scheme), width: SoftKey.boxWidth),
+          border: Border.all(
+            color: _StatusWindow._dimmed(scheme),
+            width: SoftKey.boxWidth,
+          ),
           boxShadow: _windowShadow,
         ),
         TextPrompt() => BoxDecoration(
@@ -1713,7 +1752,7 @@ class _StatusWindow extends StatelessWidget {
         PointReview(:final text) => Text(text, style: style),
         ChoicePrompt(:final prompt) => Text(
           prompt,
-          style: style.copyWith(color: _dimmed(scheme)),
+          style: style.copyWith(color: _StatusWindow._dimmed(scheme)),
         ),
         TextPrompt(:final prompt, :final limit, :final initial, :final keys) =>
           Row(
@@ -1728,7 +1767,7 @@ class _StatusWindow extends StatelessWidget {
                   limit: limit,
                   keys: keys,
                   style: style,
-                  onSubmitted: onText,
+                  onSubmitted: _submit,
                 ),
               ),
             ],
@@ -1737,7 +1776,14 @@ class _StatusWindow extends StatelessWidget {
     );
     return switch (status) {
       PointReview() => Center(heightFactor: 1, child: window),
-      TextPrompt() => window,
+      TextPrompt() => AnimatedBuilder(
+        animation: _shake,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(_swing(_shake.value), 0),
+          child: child,
+        ),
+        child: window,
+      ),
       // Beside the prompt, sharing its border, rising from its line.
       ChoicePrompt(:final choices) => Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1875,6 +1921,8 @@ class _PromptFieldState extends State<_PromptField> {
     ],
     decoration: const InputDecoration.collapsed(hintText: null),
     onSubmitted: widget.onSubmitted,
+    // The keyboard stays up until the prompt closes.
+    onEditingComplete: () {},
   );
 }
 
