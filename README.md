@@ -52,7 +52,7 @@ app looks for them by hand, and run the app:
 ```sh
 adb push pipeline/out/pallas.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/map.pmtiles
 adb push pipeline/out/pallas-elevation.pmtiles /sdcard/Android/data/net.chreekat.chartta/files/elevation.pmtiles
-cd app && ./run-hot.sh     # flutter run, hot reloading on save
+cd app && flutter run
 ```
 
 The app says `NO MAP AT <path>` until the map's archive is there, and
@@ -67,8 +67,11 @@ Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 
 Pairing and wireless debugging need the phone and the laptop on the same
 Wi-Fi: adb finds the phone through its mDNS advertisement, which
-Tailscale does not carry. Away from it, `app/run-hot.sh` reaches the phone
-over Tailscale instead; see `app/README.md`.
+Tailscale does not carry. Away from it, adb reaches the phone over
+Tailscale: on the same Wi-Fi, `bin/phone tcpip` opens adb's port 5555
+until the phone reboots; then `adb connect <tailnet name or address>:5555`.
+Over mobile data, keep to hot reloads: a fresh launch installs the whole
+debug APK, about 180 MiB.
 
 The laptop's firewall must let in mDNS replies, UDP port 5353 (on
 NixOS: `networking.firewall.allowedUDPPorts = [ 5353 ];`). Don't install

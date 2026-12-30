@@ -34,7 +34,7 @@ away:
 
 ```sh
 adb reverse tcp:8787 tcp:8787
-./run-hot.sh --dart-define=CHART_MANIFEST=http://localhost:8787/v1/pallas/manifest.json --dart-define=CHART_KEY=secret
+flutter run --dart-define=CHART_MANIFEST=http://localhost:8787/v1/pallas/manifest.json --dart-define=CHART_KEY=secret
 ```
 
 `dart run tool/fetch.dart <manifest URL> <key> <directory>` in `app/`
