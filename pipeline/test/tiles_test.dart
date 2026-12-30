@@ -58,6 +58,41 @@ void main() {
     });
   });
 
+  test('a tile\'s bounds, drawn in, cover that tile alone', () {
+    const tile = (zoom: 9, column: 290, row: 120);
+    for (var z = 9; z <= 11; z++) {
+      final tiles = tilesCovering(inset(boundsOf(tile)), zoom: z);
+      expect(tiles, hasLength(1 << 2 * (z - 9)));
+      expect(
+        {for (final t in tiles) (t.column >> z - 9, t.row >> z - 9)},
+        {(290, 120)},
+      );
+    }
+  });
+
+  test('an area widened to whole sheets touches the same sheets, and has '
+      'every tile of each', () {
+    final area = parseBBox(testAreaBBox);
+    final whole = wholeSheets(area, sheetZoom: 9);
+    final sheets = tilesCovering(area, zoom: 9).toList();
+    expect(tilesCovering(whole, zoom: 9), sheets);
+    expect(tilesCovering(whole, zoom: 13), hasLength(sheets.length * 256));
+  });
+
+  test('a sheet goes as deep as the next grid, the last to the end', () {
+    expect(
+      {for (final zoom in sheetZooms) zoom: deepestIn(zoom)},
+      {6: 8, 9: null},
+    );
+    expect(
+      [for (var z = 4; z <= 13; z++) sheetZoomOf(z)],
+      [
+        ...[6, 6, 6, 6, 6],
+        ...[9, 9, 9, 9, 9],
+      ],
+    );
+  });
+
   group('tmsRow', () {
     test('flips the XYZ row within the zoom level', () {
       expect(tmsRow((zoom: 0, column: 0, row: 0)), 0);

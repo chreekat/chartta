@@ -14,6 +14,13 @@ extract`, into `<name>-elevation.pmtiles`. It needs no key.
 [Protomaps](https://protomaps.com)' daily builds of its OpenStreetMap
 vector tiles, zooms 0 to 15, into `<name>-osm.pmtiles`. It needs no key.
 
+Each covers every fine sheet its bounding box touches, whole; only the
+crawl covers the coarse sheets too. `bin/sheets.dart` cuts the archives
+into the sheets that `chart/` publishes.
+
+`bin/overview.dart` cuts the world's zooms 0 to 5 out of the same build of
+Protomaps', into the overview the app ships with. It needs no key.
+
 The API key is read from the file `--key-file` names and sent as the user
 name of HTTP basic auth; it is never written anywhere. A 429 or 5xx answer
 stops the crawl; `--resume` continues an interrupted one.

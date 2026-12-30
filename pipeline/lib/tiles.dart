@@ -51,3 +51,72 @@ List<int> parseZoomRange(String text) {
   if (from > to) throw FormatException('zoom range is reversed', text);
   return [for (var z = from; z <= to; z++) z];
 }
+
+/// The zooms of the grids sheets are cut on: a sheet is one tile of a grid,
+/// and the tiles below it down to the next grid. The app's `sheetZooms` are
+/// the same.
+const sheetZooms = [6, 9];
+
+/// The deepest zoom of the sheets of the grid at [sheetZoom]; null for as
+/// deep as there are tiles.
+int? deepestIn(int sheetZoom) => switch (sheetZooms.indexOf(sheetZoom) + 1) {
+  final next when next < sheetZooms.length => sheetZooms[next] - 1,
+  _ => null,
+};
+
+/// The zoom of the grid whose sheets hold the tiles of [zoom]; the first for
+/// a tile no sheet holds.
+int sheetZoomOf(int zoom) => sheetZooms.lastWhere(
+  (sheetZoom) => sheetZoom <= zoom,
+  orElse: () => sheetZooms.first,
+);
+
+/// The ground [tile] covers.
+BBox boundsOf(Tile tile) {
+  final n = 1 << tile.zoom;
+  double lon(int column) => column / n * 360 - 180;
+  double lat(int row) {
+    final y = math.pi * (1 - 2 * row / n);
+    return math.atan((math.exp(y) - math.exp(-y)) / 2) * 180 / math.pi;
+  }
+
+  return (
+    west: lon(tile.column),
+    south: lat(tile.row + 1),
+    east: lon(tile.column + 1),
+    north: lat(tile.row),
+  );
+}
+
+/// [bbox] drawn in by a hair, so that a tile it only touches is not in it.
+BBox inset(BBox bbox) => (
+  west: bbox.west + 1e-6,
+  south: bbox.south + 1e-6,
+  east: bbox.east - 1e-6,
+  north: bbox.north - 1e-6,
+);
+
+/// The ground of every sheet of the grid at [sheetZoom] that intersects
+/// [bbox].
+BBox wholeSheets(BBox bbox, {required int sheetZoom}) {
+  final sheets = tilesCovering(bbox, zoom: sheetZoom).toList();
+  final first = boundsOf(sheets.first);
+  final last = boundsOf(sheets.last);
+  return inset((
+    west: first.west,
+    south: last.south,
+    east: last.east,
+    north: first.north,
+  ));
+}
+
+/// Parses `west,south,east,north`, the inverse of [boundsMetadata].
+BBox parseBBox(String text) => switch (text.split(',')) {
+  [final west, final south, final east, final north] => (
+    west: double.parse(west),
+    south: double.parse(south),
+    east: double.parse(east),
+    north: double.parse(north),
+  ),
+  _ => throw FormatException('not west,south,east,north', text),
+};

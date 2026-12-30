@@ -12,7 +12,11 @@ Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption('out', help: 'Output directory', mandatory: true)
     ..addOption('name', help: 'Base name of the file', defaultsTo: 'pallas')
-    ..addOption('bbox', help: 'west,south,east,north', defaultsTo: testAreaBBox)
+    ..addOption(
+      'bbox',
+      help: 'west,south,east,north, widened to whole sheets',
+      defaultsTo: testAreaBBox,
+    )
     ..addFlag('help', abbr: 'h', negatable: false);
   final args = parser.parse(arguments);
   if (args.flag('help')) {
@@ -30,7 +34,7 @@ Future<void> main(List<String> arguments) async {
     'extract',
     planet,
     path,
-    '--bbox=${args.option('bbox')}',
+    '--bbox=${boundsMetadata(wholeSheets(parseBBox(args.option('bbox')!), sheetZoom: sheetZooms.last))}',
   ], mode: ProcessStartMode.inheritStdio);
   exitCode = await extract.exitCode;
 }

@@ -17,7 +17,11 @@ Future<void> main(List<String> arguments) async {
       mandatory: true,
     )
     ..addOption('name', help: 'Base name of the files', defaultsTo: 'pallas')
-    ..addOption('bbox', help: 'west,south,east,north', defaultsTo: testAreaBBox)
+    ..addOption(
+      'bbox',
+      help: 'west,south,east,north, widened to whole sheets',
+      defaultsTo: testAreaBBox,
+    )
     ..addOption('zoom', help: 'Inclusive range', defaultsTo: '0-15')
     ..addOption('concurrency', defaultsTo: '4')
     ..addFlag(
@@ -40,13 +44,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   final outDir = Directory(args.option('out')!)..createSync(recursive: true);
-  final bboxValues = args.option('bbox')!.split(',').map(double.parse).toList();
-  final BBox bbox = (
-    west: bboxValues[0],
-    south: bboxValues[1],
-    east: bboxValues[2],
-    north: bboxValues[3],
-  );
+  final bbox = parseBBox(args.option('bbox')!);
   final concurrency = int.parse(args.option('concurrency')!);
   final zooms = parseZoomRange(args.option('zoom')!);
 
@@ -60,7 +58,7 @@ Future<void> main(List<String> arguments) async {
     'type': 'baselayer',
     'version': '1',
     'description':
-        'Maanmittauslaitos maastokartta, crawled for ${args.option('bbox')}',
+        'Maanmittauslaitos maastokartta, crawled for the sheets of ${boundsMetadata(bbox)}',
     'attribution': '© Maanmittauslaitos',
     'bounds': boundsMetadata(bbox),
     'center':
@@ -71,7 +69,10 @@ Future<void> main(List<String> arguments) async {
 
   final total = Stopwatch()..start();
   for (final zoom in zooms) {
-    final tiles = tilesCovering(bbox, zoom: zoom).toList();
+    final tiles = tilesCovering(
+      wholeSheets(bbox, sheetZoom: sheetZoomOf(zoom)),
+      zoom: zoom,
+    ).toList();
     final todo = resume ? tiles.where((t) => !hasTile(db, t)).toList() : tiles;
     stdout.write('z$zoom: ${tiles.length} tiles, ${todo.length} to fetch ');
     final watch = Stopwatch()..start();
