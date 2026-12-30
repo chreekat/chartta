@@ -86,7 +86,11 @@ enum PointPrompt { none, point }
 /// The POINT sub-page in DEL format: deleting a waypoint, or with
 /// MULTIPLE on, many.
 final class PointDelete extends SubPage {
-  const PointDelete({this.reviewing, this.many});
+  const PointDelete({
+    this.reviewing,
+    this.many,
+    this.prompt = PointPrompt.none,
+  });
 
   /// The index of the waypoint under review, the one YES deletes, if any.
   final int? reviewing;
@@ -95,10 +99,14 @@ final class PointDelete extends SubPage {
   /// while MULTIPLE, which the TSD lacks, is on; null while it is off.
   final Set<int>? many;
 
+  /// Whether POINT>'s prompt for the point to delete is open.
+  final PointPrompt prompt;
+
   @override
   bool operator ==(Object other) =>
       other is PointDelete &&
       other.reviewing == reviewing &&
+      other.prompt == prompt &&
       switch ((other.many, many)) {
         (null, null) => true,
         (final a?, final b?) => a.length == b.length && a.containsAll(b),
@@ -110,10 +118,12 @@ final class PointDelete extends SubPage {
     PointDelete,
     reviewing,
     many == null ? null : Object.hashAllUnordered(many!),
+    prompt,
   );
 
   @override
-  String toString() => 'PointDelete(reviewing: $reviewing, many: $many)';
+  String toString() =>
+      'PointDelete(reviewing: $reviewing, many: $many, $prompt)';
 }
 
 /// The POINT sub-page in ADD format: adding a waypoint.
@@ -652,6 +662,21 @@ SoftKeyLayout _offLimits(SoftKeyLayout layout, Set<Action> offLimits) {
   );
 }
 
+/// POINT>, the reviewed or chosen point under the key's name, as on the
+/// TSD; its value boxed while [prompt] is open.
+SoftKeySpec _pointKey(int? reviewing, PointPrompt prompt) => (
+  label: switch (reviewing) {
+    final index? => 'POINT>\n${indexTextOf(index)}',
+    null => 'POINT>',
+  },
+  opens: Opens.nothing,
+  display: switch (prompt) {
+    PointPrompt.none => KeyDisplay.plain,
+    PointPrompt.point => KeyDisplay.entering,
+  },
+  action: Action.togglePointPrompt,
+);
+
 SoftKeyLayout _softKeys(
   Mode mode, {
   List<Waypoint> waypoints = const [],
@@ -671,8 +696,8 @@ SoftKeyLayout _softKeys(
       left: switch ((menu, subPage)) {
         // The brightness and hue bars take the left column.
         (OpenMenu.brightness || OpenMenu.hue, _) => [],
-        (_, PointDelete(:final many)) => [
-          null,
+        (_, PointDelete(:final many, :final prompt, :final reviewing)) => [
+          many == null ? _pointKey(reviewing, prompt) : null,
           null,
           null,
           null,
@@ -690,20 +715,7 @@ SoftKeyLayout _softKeys(
               format: RouteFormat.add,
               :final prompt,
               :final reviewing,
-            ) => (
-              // The reviewed or chosen point under the key's name, as on
-              // the TSD.
-              label: switch (reviewing) {
-                final index? => 'POINT>\n${indexTextOf(index)}',
-                null => 'POINT>',
-              },
-              opens: Opens.nothing,
-              display: switch (prompt) {
-                PointPrompt.none => KeyDisplay.plain,
-                PointPrompt.point => KeyDisplay.entering,
-              },
-              action: Action.togglePointPrompt,
-            ),
+            ) => _pointKey(reviewing, prompt),
             PointEdit(:final reviewing, :final field) => (
               // The reviewed point's type under the key's name.
               label: switch (waypointNumbered(waypoints, reviewing)) {
@@ -1370,6 +1382,25 @@ Mode _menuClosed(Mode mode) => switch (mode) {
     ),
   (
     MapMode(
+          subPage: PointDelete(:final reviewing, many: null, :final prompt),
+        ) &&
+        final map,
+    Action.togglePointPrompt,
+  ) =>
+    (
+      map.copyWith(
+        subPage: PointDelete(
+          reviewing: reviewing,
+          prompt: switch (prompt) {
+            PointPrompt.none => PointPrompt.point,
+            PointPrompt.point => PointPrompt.none,
+          },
+        ),
+      ),
+      null,
+    ),
+  (
+    MapMode(
           subPage: final RouteSubPage page &&
               RouteSubPage(format: RouteFormat.add),
         ) &&
@@ -1563,6 +1594,7 @@ Status? status(
 }) {
   if (mode case MapMode(
     subPage: PointSubPage(prompt: PointPrompt.point) ||
+        PointDelete(prompt: PointPrompt.point) ||
         RouteSubPage(prompt: PointPrompt.point),
   )) {
     // Holding the W every waypoint's number starts with, the rest digits.
@@ -1815,8 +1847,11 @@ Mode keepReviewing(Mode mode, int? toReview) => switch (mode) {
     map.copyWith(
       subPage: PointSubPage(reviewing: toReview, prompt: prompt),
     ),
-  MapMode(subPage: PointDelete(reviewing: null, many: null)) && final map =>
-    map.copyWith(subPage: PointDelete(reviewing: toReview)),
+  MapMode(subPage: PointDelete(reviewing: null, many: null, :final prompt)) &&
+      final map =>
+    map.copyWith(
+      subPage: PointDelete(reviewing: toReview, prompt: prompt),
+    ),
   MapMode(subPage: PointEdit(reviewing: null, :final field)) && final map =>
     map.copyWith(
       subPage: PointEdit(reviewing: toReview, field: field),
@@ -1983,6 +2018,16 @@ int? reviewed(Mode mode) => switch (mode) {
     (
       map.copyWith(
         subPage: PointSubPage(
+          reviewing: indexNamed(waypoints, text) ?? reviewing,
+        ),
+      ),
+      waypoints,
+    ),
+  MapMode(subPage: PointDelete(prompt: PointPrompt.point, :final reviewing)) &&
+      final map =>
+    (
+      map.copyWith(
+        subPage: PointDelete(
           reviewing: indexNamed(waypoints, text) ?? reviewing,
         ),
       ),

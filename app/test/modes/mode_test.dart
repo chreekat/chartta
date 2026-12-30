@@ -350,11 +350,43 @@ void main() {
     });
 
     test('its YES and NO menu takes L3 and L4; no other left key shows but '
-        'MULTIPLE', () {
+        'POINT> and MULTIPLE', () {
       expect(
         softKeys(const MapMode(subPage: PointDelete())).left.nonNulls
             .map((key) => key.label),
-        ['MULTIPLE'],
+        ['POINT>', 'MULTIPLE'],
+      );
+    });
+
+    test('POINT> at L1, the reviewed point under it, opens a prompt for '
+        'the point to delete, its value boxed while open, as on the TSD; '
+        'not with MULTIPLE on', () {
+      const deleting = MapMode(subPage: PointDelete(reviewing: 3));
+      final three = [
+        for (final i in [1, 2, 3])
+          Waypoint(
+            index: i,
+            position: Place(lon: 24, lat: 68 + i / 100),
+          ),
+      ];
+      expect(softKeys(deleting).left[0]?.label, 'POINT>\nW03');
+      final asking = step(deleting, Action.togglePointPrompt).$1;
+      expect(
+        asking,
+        const MapMode(
+          subPage: PointDelete(reviewing: 3, prompt: PointPrompt.point),
+        ),
+      );
+      expect(softKeys(asking).left[0]?.display, KeyDisplay.entering);
+      expect(status(asking, three, date: date), isA<TextPrompt>());
+      expect(
+        enterText(asking, three, 'W01').$1,
+        const MapMode(subPage: PointDelete(reviewing: 1)),
+      );
+      expect(step(asking, Action.togglePointPrompt).$1, deleting);
+      expect(
+        softKeys(const MapMode(subPage: PointDelete(many: {}))).left[0],
+        isNull,
       );
     });
 
@@ -2089,8 +2121,7 @@ void multipleDeleteTests() {
 
     test('MULTIPLE sits at L5 in DEL format, boxed while on; pressing it '
         'turns it on, the review ended, and off again', () {
-      expect(softKeys(del).left, [
-        null,
+      expect(softKeys(del).left.skip(1), [
         null,
         null,
         null,
