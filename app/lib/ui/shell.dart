@@ -1598,7 +1598,12 @@ class _Credits extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = labelText(ink: scheme.onSurface, paper: scheme.surface);
-    final body = style.copyWith(fontWeight: FontWeight.normal);
+    // No backdrop: each line's would cover the descenders of the line
+    // above, which reach past the font's descent.
+    final body = style.copyWith(
+      fontWeight: FontWeight.normal,
+      backgroundColor: const Color(0x00000000),
+    );
     return Container(
       decoration: _infoWindow(scheme),
       padding: _windowPadding,
