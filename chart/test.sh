@@ -9,6 +9,7 @@ port=${PORT:-8799}
 manifest=http://localhost:$port/v1/sheets/6/36/15.json
 map=$PWD/../app/test/map/osm.pmtiles
 elevation=$PWD/../app/test/elevation/taivaskero.pmtiles
+contours=$PWD/../app/test/map/contours.pmtiles
 tmp=$(mktemp -d)
 trap 'kill "${server:-}" 2>/dev/null || true; wait; rm -rf "$tmp"' EXIT
 
@@ -30,6 +31,7 @@ await() {
 
 mkdir -p "$tmp/sheets/6/36/15"
 cp "$map" "$tmp/sheets/6/36/15/map.pmtiles"
+cp "$contours" "$tmp/sheets/6/36/15/contours.pmtiles"
 cp "$elevation" "$tmp/sheets/6/36/15/elevation.pmtiles"
 node publish.js "$tmp/sheets" --local --persist-to "$tmp/state"
 
@@ -62,7 +64,8 @@ mkdir "$tmp/phone"
 head -c 5000 "$map" >"$tmp/phone/${object##*/}.part"
 (cd ../app && dart run tool/fetch.dart "$manifest" secret "$tmp/phone")
 cmp "$tmp/phone/map.pmtiles" "$map" || fail 'the app has the map'
+cmp "$tmp/phone/contours.pmtiles" "$contours" || fail 'the app has the contours'
 cmp "$tmp/phone/elevation.pmtiles" "$elevation" || fail 'the app has the elevation'
-[ "$(ls "$tmp/phone" | wc -l)" = 2 ] || fail 'the app leaves no parts behind'
+[ "$(ls "$tmp/phone" | wc -l)" = 3 ] || fail 'the app leaves no parts behind'
 grep -q '"status":206' "$tmp/log" || fail 'the app resumes'
 echo PASS

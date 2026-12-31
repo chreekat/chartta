@@ -169,6 +169,10 @@ class Sheets {
   bool hasElevations(Sheet sheet) => _elevations.contains(sheet);
   final _elevations = <Sheet>{};
 
+  /// The deepest zoom of the contours of each sheet the phone holds them of.
+  Map<Sheet, int> get contours => Map.unmodifiable(_contours);
+  final _contours = <Sheet, int>{};
+
   /// Why each piece the service answered for did not come, and when.
   final _refused = <Piece, ({FetchFailure why, DateTime at})>{};
 
@@ -243,7 +247,7 @@ class Sheets {
   }
 
   /// Holds [piece], its file being there. Throws
-  /// [FetchFailure.notUnderstood] for a map the app cannot draw.
+  /// [FetchFailure.notUnderstood] for one the app cannot draw.
   Future<void> _hold(Piece piece) async {
     final (:sheet, :archive) = piece;
     switch (archive) {
@@ -251,6 +255,10 @@ class Sheets {
         final kind = await mapKindOf(fileOf(sheet, archive));
         if (kind == null) throw FetchFailure.notUnderstood;
         _held[sheet] = kind;
+      case Archive.contours:
+        final deepest = await contoursDepth(fileOf(sheet, archive));
+        if (deepest == null) throw FetchFailure.notUnderstood;
+        _contours[sheet] = deepest;
       case Archive.elevation:
         _elevations.add(sheet);
     }
@@ -277,8 +285,8 @@ class Sheets {
     }
   }
 
-  /// The next piece to ask for now, if any: every map before any
-  /// elevations, those only for the maps held.
+  /// The next piece to ask for now, if any: every map before any contours, and
+  /// those before any elevations, both only for the maps held.
   Piece? _next() {
     final now = clock();
     if (_silence case (pause: _, :final until) when now.isBefore(until)) {
@@ -291,11 +299,15 @@ class Sheets {
     return [
       for (final sheet in _needed)
         if (!_held.containsKey(sheet)) (sheet: sheet, archive: Archive.map),
-      for (final sheet in _needed)
-        if (sheet.zoom == sheetZooms.last &&
-            _held.containsKey(sheet) &&
-            !hasElevations(sheet))
-          (sheet: sheet, archive: Archive.elevation),
+      for (final (archive, has) in [
+        (Archive.contours, _contours.containsKey),
+        (Archive.elevation, hasElevations),
+      ])
+        for (final sheet in _needed)
+          if (sheet.zoom == sheetZooms.last &&
+              _held.containsKey(sheet) &&
+              !has(sheet))
+            (sheet: sheet, archive: archive),
     ].where(due).firstOrNull;
   }
 

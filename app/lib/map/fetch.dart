@@ -13,12 +13,19 @@ import 'package:path/path.dart' as p;
 /// bytes in hex, and how many they are.
 typedef ServedArchive = ({Uri url, String sha256, int size});
 
-/// The archives of a sheet: the map, and the elevations where it has them.
-typedef Archives = ({ServedArchive map, ServedArchive? elevation});
+/// The archives of a sheet: the map, and the contours and the elevations where
+/// it has them.
+typedef Archives = ({
+  ServedArchive map,
+  ServedArchive? contours,
+  ServedArchive? elevation,
+});
 
-/// Which of a sheet's archives, and the name of the file the app keeps it in.
+/// Which of a sheet's archives, the most needed first, and the name of the file
+/// the app keeps it in.
 enum Archive {
   map('map.pmtiles'),
+  contours('contours.pmtiles'),
   elevation('elevation.pmtiles');
 
   const Archive(this.fileName);
@@ -52,6 +59,7 @@ Archives archivesIn(String manifest, {required Uri from}) {
       (url: from.resolve(path), sha256: sha256, size: size),
     _ => throw FetchFailure.notUnderstood,
   };
+  ServedArchive? optional(Object? json) => json == null ? null : archive(json);
   final Object? json;
   try {
     json = jsonDecode(manifest);
@@ -61,10 +69,8 @@ Archives archivesIn(String manifest, {required Uri from}) {
   return switch (json) {
     {'map': final map} => (
       map: archive(map),
-      elevation: switch (json['elevation']) {
-        null => null,
-        final elevation => archive(elevation),
-      },
+      contours: optional(json['contours']),
+      elevation: optional(json['elevation']),
     ),
     _ => throw FetchFailure.notUnderstood,
   };
@@ -98,6 +104,7 @@ Future<void> fetchArchive(
     );
     final archive = switch (wanted) {
       Archive.map => archives.map,
+      Archive.contours => archives.contours,
       Archive.elevation => archives.elevation,
     };
     if (archive == null) throw FetchFailure.notServed;

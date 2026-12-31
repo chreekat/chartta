@@ -16,6 +16,18 @@ Advisory creditFor(MapKind kind) => switch (kind) {
   MapKind.vector => Advisory.openStreetMapCredit,
 };
 
+/// The deepest zoom of the contour archive at [path]; null when there is no
+/// such file, or it is not of vector tiles.
+Future<int?> contoursDepth(String path) async {
+  if (await mapKindOf(path) != MapKind.vector) return null;
+  final archive = await PmTilesArchive.from(path);
+  try {
+    return archive.header.maxZoom.toInt();
+  } finally {
+    await archive.close();
+  }
+}
+
 /// The kind of the map archive at [path]; null when there is no such file,
 /// or its tiles are of neither kind.
 Future<MapKind?> mapKindOf(String path) async {

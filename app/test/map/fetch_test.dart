@@ -9,12 +9,13 @@ import 'package:test/test.dart';
 final _from = Uri.parse('https://chart.example/v1/sheets/9/290/122.json');
 
 void main() {
-  test('a manifest names both archives, by paths on its own host; what the '
+  test('a manifest names the archives, by paths on its own host; what the '
       'app does not know is ignored', () {
     final archives = archivesIn('''
       {
         "released": "2027-01-01",
         "map": {"path": "/v1/o/aa", "sha256": "aa", "size": 3, "zoom": 13},
+        "contours": {"path": "/v1/o/cc", "sha256": "cc", "size": 4},
         "elevation": {"path": "/v1/o/bb", "sha256": "bb", "size": 5}
       }''', from: _from);
     expect(archives, (
@@ -22,6 +23,11 @@ void main() {
         url: Uri.parse('https://chart.example/v1/o/aa'),
         sha256: 'aa',
         size: 3,
+      ),
+      contours: (
+        url: Uri.parse('https://chart.example/v1/o/cc'),
+        sha256: 'cc',
+        size: 4,
       ),
       elevation: (
         url: Uri.parse('https://chart.example/v1/o/bb'),
@@ -31,11 +37,12 @@ void main() {
     ));
   });
 
-  test('a sheet may have no elevations', () {
+  test('a sheet may have no contours and no elevations', () {
     final archives = archivesIn(
       '{"map": {"path": "/a", "sha256": "a", "size": 1}}',
       from: _from,
     );
+    expect(archives.contours, isNull);
     expect(archives.elevation, isNull);
   });
 

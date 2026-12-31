@@ -1,7 +1,7 @@
 // Uploads sheets' archives under their hashes, then the manifests that name
 // them: `node publish.js <directory> [wrangler options]`, the directory as
 // pipeline/ writes it, `<zoom>/<column>/<row>/`, each with a
-// map.pmtiles and maybe an elevation.pmtiles.
+// map.pmtiles and maybe a contours.pmtiles and an elevation.pmtiles.
 // The options say which bucket: `--remote` for the one served, `--local` for
 // the one `wrangler dev` serves.
 import { execFileSync } from "node:child_process";
@@ -38,9 +38,11 @@ const tmp = mkdtempSync(join(tmpdir(), "chart-"));
 try {
   for (const map of globSync("*/*/*/map.pmtiles", { cwd: root }).sort()) {
     const sheet = dirname(map);
-    const elevation = join(root, sheet, "elevation.pmtiles");
     const manifest = { map: await publishArchive(join(root, map)) };
-    if (existsSync(elevation)) manifest.elevation = await publishArchive(elevation);
+    for (const kind of ["contours", "elevation"]) {
+      const archive = join(root, sheet, `${kind}.pmtiles`);
+      if (existsSync(archive)) manifest[kind] = await publishArchive(archive);
+    }
     const file = join(tmp, "manifest.json");
     writeFileSync(file, JSON.stringify(manifest));
     put(`v1/sheets/${sheet}.json`, file, "application/json");

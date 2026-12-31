@@ -17,11 +17,13 @@ holds what the app uses of it, and nothing more:
 ```json
 {
   "map":       { "path": "/v1/o/0f22…", "sha256": "0f22…", "size": 145507 },
+  "contours":  { "path": "/v1/o/8a11…", "sha256": "8a11…", "size": 6038294 },
   "elevation": { "path": "/v1/o/5e4f…", "sha256": "5e4f…", "size": 79939 }
 }
 ```
 
-Only a sheet of the finest grid has an `elevation`. The app asks for `path`, resumes and shows progress by `size`, and checks
+Only a sheet of the finest grid has `contours` or an `elevation`, and maybe
+neither. The app asks for `path`, resumes and shows progress by `size`, and checks
 what it got against `sha256`.
 
 ## On this machine, and a phone on its adb

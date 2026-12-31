@@ -102,6 +102,7 @@ void main() {
     const beside = (zoom: 9, column: 291, row: 122);
     const map = (sheet: _fine, archive: Archive.map);
     const elevation = (sheet: _fine, archive: Archive.elevation);
+    const contours = (sheet: _fine, archive: Archive.contours);
     const besideMap = (sheet: beside, archive: Archive.map);
 
     late List<Piece> asked;
@@ -142,24 +143,32 @@ void main() {
       await changed.future;
     }
 
-    test('one archive comes at a time, every map before any elevations, and '
-        'is there when the app next opens', () async {
-      final sheets = open()..want({_fine, beside});
-      expect(asked, [map]);
-      await end();
-      expect(asked, [map, besideMap]);
-      expect(sheets.held, {_fine: MapKind.vector});
-      await end();
-      expect(asked.last, elevation);
-      await end();
-      expect(sheets.hasElevations(_fine), isTrue);
-      changed = Completer();
-      final reopened = open();
-      await reopened.open();
-      expect(reopened.held.keys, {_fine, beside});
-      expect(reopened.hasElevations(_fine), isTrue);
-      expect(reopened.hasElevations(beside), isFalse);
-    });
+    test(
+      'one archive comes at a time, every map before any contours, those '
+      'before any elevations, and is there when the app next opens',
+      () async {
+        final sheets = open()..want({_fine, beside});
+        expect(asked, [map]);
+        await end();
+        expect(asked, [map, besideMap]);
+        expect(sheets.held, {_fine: MapKind.vector});
+        await end();
+        expect(asked.last, contours);
+        await end();
+        expect(sheets.contours, {_fine: 1});
+        await end();
+        expect(asked.last, elevation);
+        await end();
+        expect(sheets.hasElevations(_fine), isTrue);
+        changed = Completer();
+        final reopened = open();
+        await reopened.open();
+        expect(reopened.held.keys, {_fine, beside});
+        expect(reopened.contours[_fine], 1);
+        expect(reopened.hasElevations(_fine), isTrue);
+        expect(reopened.hasElevations(beside), isFalse);
+      },
+    );
 
     test('an interrupted fetch goes on at once, and is no trouble', () async {
       final sheets = open()..want({_fine});
