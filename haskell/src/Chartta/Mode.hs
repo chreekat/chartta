@@ -53,6 +53,7 @@ import Chartta.PointPage
     , reviewed
     )
 import Chartta.Points (Points, Waypoint (..), indexText, typeName)
+import Chartta.RouteMenu (Picking (..), RoutesAction (..), pressRoutes)
 import Chartta.RoutePage (RouteAction (..), RoutePage (..), pressRoute, routePage)
 import Chartta.RoutePage qualified as RoutePage
 import Chartta.Routes (Plan (..), withPoints)
@@ -64,6 +65,8 @@ data Mode
     | -- | The list of all points, likewise, with the number of the one whose row
       -- is expanded.
       PointMenuMode MapPage (Maybe Int)
+    | -- | The list of all routes, likewise.
+      RouteMenuMode MapPage Picking
     deriving (Eq, Show)
 
 data MapPage = MapPage
@@ -124,7 +127,10 @@ data Action
     | TogglePointMenu
     | ToggleRoute
     | OnRoute RouteAction
-    | -- | The arrows of the point menu, and of the route's window: on is to its END.
+    | ToggleRouteMenu
+    | OnRoutes RoutesAction
+    | -- | The arrows of the point menu, the route menu and the route's window: on
+      -- is to its END.
       NextPage
     | PageBefore
     | -- | The key at the row of the point of this number.
@@ -212,6 +218,7 @@ mapOf = \case
     MapMode page -> page
     LicenseMode page -> page
     PointMenuMode page _ -> page
+    RouteMenuMode page _ -> page
 
 -- | Whether the window that says where the phone is has its place.
 showsPosition :: Mode -> Bool
@@ -219,6 +226,7 @@ showsPosition = \case
     MapMode page -> page.position == Shown && page.subPage `elem` [NoSubPage, ShowSubPage]
     LicenseMode _ -> False
     PointMenuMode _ _ -> False
+    RouteMenuMode _ _ -> False
 
 -- | Whether UTIL is open.
 inUtil :: MapPage -> Bool
@@ -287,6 +295,26 @@ softKeys offLimits points mode =
                         , Just (SoftKey "PT MENU" SubPage Boxed TogglePointMenu)
                         ]
                     }
+            RouteMenuMode _ picking ->
+                SoftKeys
+                    { left = replicate 3 Nothing <> (Just <$> choices picking)
+                    , right =
+                        replicate 4 Nothing <> [Just (SoftKey "REVERSE\nROUTE" Nowhere Plain (OnRoutes ReverseRoute))]
+                    , top = []
+                    , bottom =
+                        [ Just (SoftKey backMark Nowhere Plain PageBefore)
+                        , Just (SoftKey onMark Nowhere Plain NextPage)
+                        , Just (SoftKey "ROUTE" SubPage Partial ToggleRoute)
+                        , Just (SoftKey "RT MENU" SubPage Boxed ToggleRouteMenu)
+                        ]
+                    }
+        choices = \case
+            Emptying (Just _) ->
+                [SoftKey "YES" Nowhere Plain (OnRoutes EmptyRoute), SoftKey "NO" Nowhere Plain (OnRoutes KeepRoute)]
+            picking ->
+                [ SoftKey "NEW" Nowhere (if picking == Following then Boxed else Plain) (OnRoutes PickToFollow)
+                , SoftKey "DELETE" Nowhere (if picking == Following then Plain else Boxed) (OnRoutes PickToEmpty)
+                ]
         known = fmap (\key -> if key.action `Set.member` offLimits then key{display = Disabled} else key)
 
 mapKeys :: Points -> MapPage -> SoftKeys
@@ -344,13 +372,10 @@ mapKeys points page =
                     then SoftKey "LICENSE" SubPage Plain ToggleLicense
                     else SoftKey "POINT" SubPage (boxedIf inPoint) TogglePoint
             , if inUtil page then Nothing else Just (SoftKey "ROUTE" SubPage (boxedIf inRoute) ToggleRoute)
-            , if inRoute
-                then Nothing
-                else
-                    Just $
-                        if inPoint
-                            then SoftKey "PT MENU" SubPage Plain TogglePointMenu
-                            else SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil
+            , Just $ case page.subPage of
+                RouteSubPage _ -> SoftKey "RT MENU" SubPage Plain ToggleRouteMenu
+                PointSubPage _ -> SoftKey "PT MENU" SubPage Plain TogglePointMenu
+                _ -> SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil
             ]
         }
     where
@@ -424,6 +449,7 @@ press action (plan, mode) = case (mode, action) of
          in (withPoints points plan, MapMode page{subPage = PointSubPage it'})
     (MapMode page@MapPage{subPage = RouteSubPage it}, OnRoute act) ->
         (\it' -> MapMode page{subPage = RouteSubPage it'}) <$> pressRoute act (plan, it)
+    (RouteMenuMode page picking, OnRoutes act) -> RouteMenuMode page <$> pressRoutes act (plan, picking)
     _ -> (plan, pressed action mode)
 
 -- | What a key that leaves the plan alone does.
@@ -450,6 +476,7 @@ pressed action mode = case (mode, action) of
                 , menu = Nothing
                 }
     (MapMode page, TogglePointMenu) -> PointMenuMode page{menu = Nothing} Nothing
+    (MapMode page, ToggleRouteMenu) -> RouteMenuMode page{menu = Nothing} Following
     (MapMode page, AskToDeleteMaps) -> MapMode page{subPage = DeletingMaps}
     (MapMode page, DeleteMaps) -> MapMode page{subPage = UtilSubPage}
     (MapMode page, KeepMaps) -> MapMode page{subPage = UtilSubPage}
@@ -466,15 +493,19 @@ pressed action mode = case (mode, action) of
         PointMenuMode page (if expanded == Just index then Nothing else Just index)
     (PointMenuMode page _, Acquire index) ->
         MapMode page{subPage = PointSubPage (review index pointPage), centering = Loose}
+    (RouteMenuMode page _, ToggleRouteMenu) -> MapMode page{subPage = RouteSubPage routePage}
+    (RouteMenuMode page _, ToggleRoute) -> MapMode page{subPage = NoSubPage}
     -- Not on these pages.
     (MapMode _, OnPoints _) -> mode
     (MapMode _, OnRoute _) -> mode
+    (MapMode _, OnRoutes _) -> mode
     (MapMode _, NextPage) -> mode
     (MapMode _, PageBefore) -> mode
     (MapMode _, Expand _) -> mode
     (MapMode _, Acquire _) -> mode
     (LicenseMode _, _) -> mode
     (PointMenuMode _ _, _) -> mode
+    (RouteMenuMode _ _, _) -> mode
     where
         toggled subPage page = page{subPage = if page.subPage == subPage then NoSubPage else subPage, menu = Nothing}
         other = \case Shown -> Hidden; Hidden -> Shown

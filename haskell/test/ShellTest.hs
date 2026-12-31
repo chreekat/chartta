@@ -17,6 +17,8 @@ import Chartta.Mode
 import Chartta.PointMenu (listing)
 import Chartta.PointPage (Asking (..), Format (..), PointPage (..), promptOf)
 import Chartta.Points (PointType (NightStop), Points, Waypoint (..))
+import Chartta.RouteMenu (Picking (..))
+import Chartta.RouteMenu qualified as RouteMenu
 import Chartta.RoutePage (RouteAction (..), RoutePage (RoutePage, picked), prompted, window)
 import Chartta.RoutePage qualified as RoutePage
 import Chartta.Routes (Plan (..), Routes (..), noRoutes, setOut)
@@ -41,6 +43,9 @@ shownWith lines' mode =
         , advisories = []
         , listing = case mode of
             PointMenuMode _ open -> Just (listing (\_ _ -> ["A", "B", "C"]) open 0 reviewable)
+            _ -> Nothing
+        , band = case mode of
+            RouteMenuMode _ picking -> Just (RouteMenu.band 0 picking planned)
             _ -> Nothing
         , route = window 0 planned <$> routePageIn mode
         , scrolled = 0
@@ -70,6 +75,7 @@ modes =
         <> [ PointMenuMode mapPage{subPage = PointSubPage PointPage{reviewing = Just 3, format = Reviewing Quiet}} open
            | open <- [Nothing, Just 3]
            ]
+        <> [RouteMenuMode mapPage picking | picking <- [Following, Emptying Nothing, Emptying (Just "B")]]
 
 -- | Every one.
 subPages :: [SubPage]
@@ -123,9 +129,11 @@ tests =
         [ testCase "each of a mode's keys is shown, and a touch in the middle of its label presses it" $
             for_ modes $ \mode -> do
                 let keys = softKeys Set.empty reviewable mode
-                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label `notElem` [centerMark, upMark, downMark]] $ \key -> do
-                    label <- place (shown mode) key.label
-                    targetAt (shown mode) (middleOf label) @?= Just (if key.display == Disabled then Dead else Press key.action)
+                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label `notElem` [centerMark, backMark, onMark, upMark, downMark]] $ \key -> do
+                    -- REVERSE ROUTE has the word ROUTE too.
+                    let line = take 1 (Text.lines key.label)
+                        found = [targetAt (shown mode) (middleOf rect) | (text, rect) <- written (drawing (shown mode)), text `elem` line]
+                    assertBool (show (mode, key.label, found)) (Just (if key.display == Disabled then Dead else Press key.action) `elem` found)
         , testCase "the crosshairs are a key without a word, below N-UP" $ do
             let screen = shown (MapMode mapPage)
             nUp <- middleOf <$> place screen "N-UP"

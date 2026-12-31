@@ -3,7 +3,19 @@
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
 module Chartta.State
-    (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts, pointMarks, routeCourse)
+    ( State (..)
+    , Hand (..)
+    , Event (..)
+    , Effect (..)
+    , started
+    , step
+    , screen
+    , moving
+    , sight
+    , whereabouts
+    , pointMarks
+    , routeCourse
+    )
 where
 
 import Data.Aeson (Value)
@@ -58,6 +70,7 @@ import Chartta.Downloads
     , trouble
     , want
     )
+import Chartta.Drawing (Rect (..))
 import Chartta.Elevation (tileAt)
 import Chartta.Fetch (Failure)
 import Chartta.Hand
@@ -76,7 +89,7 @@ import Chartta.Hand
     , wheel
     )
 import Chartta.Look (adjustBrightness, adjustHue, chromeInk, gridSquare, gridStatus, initialBrightness, initialHue)
-import Chartta.Marks (Mark, marks, pick)
+import Chartta.Marks (Mark (..), marks, pick, reachOf)
 import Chartta.Mode
     ( Action (..)
     , Centering (..)
@@ -112,14 +125,26 @@ import Chartta.PointPage
     , tapFor
     )
 import Chartta.Points (Points, Waypoint (..), nextIndex)
+import Chartta.Preview (fitted)
 import Chartta.Review (nextLines, reviewLines, routeLines)
+import Chartta.RouteMenu (band)
+import Chartta.RouteMenu qualified as RouteMenu
 import Chartta.RoutePage (RouteAction (..), RoutePage (..))
 import Chartta.RoutePage qualified as RoutePage
 import Chartta.Routes (Plan (..), Routes (..), destination, setOut, theRoute, unplanned, via, withPoints)
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
 import Chartta.Sheets (Held (..), Sheet (..), grids)
-import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
+import Chartta.Shell
+    ( Screen (Screen)
+    , Target (..)
+    , columnSlots
+    , keyHeight
+    , previewWindow
+    , rowPitch
+    , scrollEnd
+    , targetAt
+    )
 import Chartta.Shell qualified as Shell
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tiles (Tile (..))
@@ -485,7 +510,7 @@ having now sheets state =
 
 -- | The sheets that the display needs.
 needs :: State -> Needed
-needs state = neededBy state.size state.camera
+needs state = neededBy state.size (sight state)
 
 heardAt :: Report -> Double
 heardAt = \case
@@ -698,6 +723,7 @@ pressed action state =
                 ToggleLicense -> 0
                 TogglePointMenu -> 0
                 ToggleRoute -> 0
+                ToggleRouteMenu -> 0
                 NextPage
                     | Just rows <- rolling state ->
                         toRow rows (nextPage rows.each rows.end (firstRow rows state))
@@ -771,6 +797,14 @@ rolling state = case (state.mode, routePageIn state.mode) of
                 , each = PointMenu.rowsShown
                 , end = PointMenu.lastStart (Map.size state.plan.points)
                 , toEnd = Point{x = 0, y = -1}
+                }
+    (RouteMenuMode _ _, _) ->
+        Just
+            Rolling
+                { pitch = rowPitch state.size.width
+                , each = RouteMenu.columnsShown
+                , end = RouteMenu.lastStart
+                , toEnd = Point{x = -1, y = 0}
                 }
     -- It runs up its window.
     (_, Just _) ->
@@ -851,6 +885,9 @@ screen state =
         , Shell.listing = case state.mode of
             PointMenuMode _ expanded -> Just (listing said expanded (state.scrolled / keyHeight) state.plan.points)
             _ -> Nothing
+        , Shell.band = case state.mode of
+            RouteMenuMode _ picking -> Just (band (state.scrolled / rowPitch state.size.width) picking state.plan)
+            _ -> Nothing
         , Shell.prompt = maybe (RoutePage.prompted =<< route) (promptOf here state.plan.points) page'
         , Shell.covered = state.covered
         , Shell.box = case state.hand of
@@ -862,6 +899,24 @@ screen state =
         route = routePageIn state.mode
         here = (.place) <$> state.tracking.fix
         said index point = reviewLines state.clock here (Map.lookup point.place state.elevations) index point
+
+-- | Where the map is looked at from now: RT MENU has it show the current route,
+-- if there is one, in its window.
+sight :: State -> Camera
+sight state = case state.mode of
+    RouteMenuMode _ _
+        | Just camera <-
+            fitted (mapSize state.size) window [(mark.place, reachOf mark) | mark <- marks ink Set.empty onRoute] ->
+            camera
+    _ -> state.camera
+    where
+        ink = chromeInk state.hue
+        onRoute = state.plan.points `Map.restrictKeys` Set.fromList (theRoute state.plan.routes)
+        window =
+            let Rect{left, top, right, bottom} = previewWindow state.size
+             in Rect{left = left + clear, top = top + clear, right = right - clear, bottom = bottom - clear}
+        -- Between the marks and the window's frame.
+        clear = 12
 
 -- | The user's points as the map shows them.
 pointMarks :: State -> [Mark]

@@ -64,7 +64,9 @@ library
         Chartta.PointMenu
         Chartta.PointPage
         Chartta.Points
+        Chartta.Preview
         Chartta.Review
+        Chartta.RouteMenu
         Chartta.RoutePage
         Chartta.Routes
         Chartta.Settings
@@ -117,6 +119,7 @@ test-suite tests
         PointMenuTest
         PointPageTest
         PointsTest
+        RouteMenuTest
         RoutePageTest
         RoutesTest
         SheetsTest

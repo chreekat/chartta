@@ -9,6 +9,8 @@ module Chartta.Shell
     , fieldIn
     , scrollEnd
     , keyHeight
+    , rowPitch
+    , previewWindow
     , columnSlots
     , wrapped
     )
@@ -47,6 +49,7 @@ import Chartta.Mode
 import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (PointAction (..), Prompt (..), TextPrompt (..))
 import Chartta.Points (Points, typeName)
+import Chartta.RouteMenu (Band (..), Column (..), Picking (..), RoutesAction (..), columnsShown)
 import Chartta.RoutePage (RouteAction (..), Window (..), rowsShown)
 import Chartta.RoutePage qualified as RoutePage
 import Chartta.Tracking (Freshness (..))
@@ -75,6 +78,7 @@ data Screen = Screen
       -- ^ Two opposite corners of what a finger is drawing.
     , listing :: Maybe Listing
     , route :: Maybe Window
+    , band :: Maybe Band
     , scrolled :: Double
       -- ^ How far the open list is, in dp.
     }
@@ -174,13 +178,19 @@ pieces screen
             , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); _ -> Nothing
             ]
             <> [menuPiece menu | MapMode MapPage{menu = Just menu} <- [screen.mode]]
-            <> [ question size ink "DEL"
+            <> [ question size ink 2 ["YES", "NO"] "DEL"
                | MapMode MapPage{subPage = DeletingMaps, menu} <- [screen.mode]
                , menu `notElem` [Just BrightnessMenu, Just HueMenu]
                ]
-            <> [ question size ink "DEL"
+            <> [ question size ink 2 ["YES", "NO"] "DEL"
                | Just (Just yes) <- [lookup 2 (zip [0 :: Int ..] keys.left)]
                , yes.action == OnPoints DeletePoints
+               ]
+            <> maybe [] (routeBand size ink screen.scrolled) screen.band
+            <> [ case picking of
+                    Emptying (Just _) -> question size ink 3 ["YES", "NO"] "DEL"
+                    _ -> question size ink 3 ["NEW", "DELETE"] "RTE"
+               | RouteMenuMode _ picking <- [screen.mode]
                ]
             <> maybe [] (pointList size ink screen.scrolled) screen.listing
             <> maybe [] (routeWindow size ink screen.scrolled) screen.route
@@ -400,7 +410,8 @@ sideKeyAt size ink side top key = Piece (bar <> face) [(cell, pressing key)]
 
 -- | A key of the bottom row. The middle two have their labels beside their
 -- lines, on the outer side, clear of the command heading between them: the
--- TSD's exception. The last starts at its line too, clear of the third.
+-- TSD's exception. The last starts at its line too, clear of the third. Arrows
+-- are centered.
 rowKey :: Size -> Color -> Int -> SoftKey -> Piece
 rowKey size ink slot key = Piece face [(cell, pressing key)]
     where
@@ -411,6 +422,7 @@ rowKey size ink slot key = Piece face [(cell, pressing key)]
         face = keyFace ink key 0 $ \box ->
             Point
                 { x = case slot of
+                    _ | key.label `elem` arrows -> line - box.width / 2
                     1 -> line + textInset - box.width
                     _ | slot >= 2 -> line - textInset
                     _ -> line - box.width / 2
@@ -434,23 +446,12 @@ topKey size ink slot key = Piece face [(cell, pressing key)]
 pointList :: Size -> Color -> Double -> Listing -> [Piece]
 pointList size ink scrolled it =
     [ Piece
-        ( Box whole 0 (Just black) Nothing
-            : [ Words
-                    Point{x = rowsInset * pitch + pitch / 2 - letterWidth small * fromIntegral (Text.length text) / 2, y}
-                    small
-                    ink
-                    (Just black)
-                    text
-              | (text, y) <- zip ["PAGE", number it.page <> "/" <> number it.pages] (iterate (+ lineHeight small) pageTop)
-              ]
-        )
+        (Box whole 0 (Just black) Nothing : pageOf ink (rowsInset * pitch + pitch / 2) pageTop it.page it.pages)
         [(whole, Dead), (view, InRows Nothing)]
     ]
         <> (clipped <$> (concatMap row plain <> concatMap row expanded))
     where
-        small = 11.5
         pitch = rowPitch size.width
-        number = Text.pack . show
         whole = Rect{left = 0, top = 0, right = size.width, bottom = size.height}
         view = Rect{left = 0, top = columnTop size, right = size.width, bottom = size.height - columnBottom}
         pageTop = columnTop size - keyHeight + edgeMargin + arrowHeight + boxMargin
@@ -491,6 +492,109 @@ pointList size ink scrolled it =
                                     }
                                 its.lines
                     | otherwise = [label ink Point{x = edgeMargin, y = middle - rowHeight / 2} line | line <- its.lines]
+
+-- | Where RT MENU has the map: over the top row, across the display.
+previewWindow :: Size -> Rect
+previewWindow size =
+    Rect
+        { left = edgeMargin
+        , top = edgeMargin
+        , right = size.width - edgeMargin
+        , bottom = columnTop size - keyHeight - edgeMargin
+        }
+
+-- | RT MENU's page, over the whole display but for the map's window, if the
+-- current route has points: a column for each route, its name where the top
+-- row's keys are, and which page of them this is.
+routeBand :: Size -> Color -> Double -> Band -> [Piece]
+routeBand size ink scrolled it =
+    [ Piece
+        ( cover
+            <> [Box window corner Nothing (Just (Stroke ink boxWidth))]
+            <> pageOf ink (rowsInset * pitch + pitch / 2) (size.height - edgeMargin - 2 * lineHeight smallSize) it.page it.pages
+        )
+        [(whole, Dead), (view, InRows Nothing)]
+    ]
+        <> (column <$> it.columns)
+    where
+        whole = Rect{left = 0, top = 0, right = size.width, bottom = size.height}
+        window = previewWindow size
+        corner = 8
+        pitch = rowPitch size.width
+        top = columnTop size - keyHeight
+        -- A name, with CURRENT under it, over a box for six lines.
+        currentTop = top + edgeMargin + 2 * textInset + rowHeight
+        boxTop = currentTop + rowHeight
+        view =
+            Rect
+                { left = (rowsInset - 0.5) * pitch
+                , top
+                , right = (rowsInset - 0.5 + fromIntegral columnsShown) * pitch
+                , bottom = boxTop + 6 * 18 + 2 * (edgeMargin + boxWidth)
+                }
+        shut rect = Box rect 0 (Just black) Nothing
+        cover
+            | not it.open = [shut whole]
+            | otherwise =
+                -- They lie over each other a little, for no seam to show.
+                [ shut Rect{left = 0, top = 0, right = size.width, bottom = window.top}
+                , shut Rect{left = 0, top = window.bottom, right = size.width, bottom = size.height}
+                , shut Rect{left = 0, top = window.top - 1, right = window.left, bottom = window.bottom + 1}
+                , shut Rect{left = window.right, top = window.top - 1, right = size.width, bottom = window.bottom + 1}
+                ]
+                    -- What a round corner leaves of a square one.
+                    <> [ Area
+                            ( Point{x = x + side, y = y + up}
+                                : [ Point{x = x - side * corner * (1 - cos turn), y = y - up * corner * (1 - sin turn)}
+                                  | n <- [0 .. 6 :: Int]
+                                  , let turn = pi / 2 * fromIntegral n / 6
+                                  ]
+                            )
+                            black
+                       | (x, side) <- [(window.left, -1), (window.right, 1)]
+                       , (y, up) <- [(window.top, -1), (window.bottom, 1)]
+                       ]
+        column its =
+            Piece
+                [ Inside view $
+                    keyFace
+                        ink
+                        (SoftKey its.name Nowhere (if its.boxed then Boxed else Plain) (OnRoutes (PressColumn its.name)))
+                        0
+                        (\around -> Point{x = middle - around.width / 2, y = top + edgeMargin})
+                        <> [label ink Point{x = middle - textWidth current / 2, y = currentTop} current | its.current]
+                        <> [Box box corner Nothing (Just (Stroke ink boxWidth))]
+                        <> [ label ink Point{x = box.left + boxWidth + edgeMargin, y = box.top + boxWidth + edgeMargin + n * rowHeight} line
+                           | (n, line) <- zip [0 ..] its.lines
+                           ]
+                ]
+                [(cell, InRows (Just (OnRoutes (PressColumn its.name)))) | cell.left < cell.right]
+            where
+                left = view.left + fromIntegral its.order * pitch - scrolled
+                middle = left + pitch / 2
+                current = "CURRENT"
+                box =
+                    Rect{left = left + boxMargin, top = boxTop, right = left + pitch - boxMargin, bottom = view.bottom}
+                cell = Rect{left = max view.left left, top, right = min view.right (left + pitch), bottom = view.bottom}
+
+-- | Which page of a list this is, in two lines about this middle, from this far
+-- down.
+pageOf :: Color -> Double -> Double -> Int -> Int -> [Shape]
+pageOf ink middle top page pages =
+    [ Words
+        Point{x = middle - letterWidth smallSize * fromIntegral (Text.length text) / 2, y}
+        smallSize
+        ink
+        (Just black)
+        text
+    | (text, y) <- zip ["PAGE", number page <> "/" <> number pages] (iterate (+ lineHeight smallSize) top)
+    ]
+    where
+        number = Text.pack . show
+
+-- | Of the letters that are smaller than the keys'.
+smallSize :: Double
+smallSize = 11.5
 
 -- | The current route from R5 up to R2, its name down the window's border.
 routeWindow :: Size -> Color -> Double -> Window -> [Piece]
@@ -549,12 +653,13 @@ dragMenu size ink menu side name high now low = Piece shapes [(rect, InMenu menu
                 <> [centered middle ((top + bottom - rowHeight) / 2) value | Just value <- [now]]
                 <> [centered middle (bottom - edgeMargin - rowHeight) low | not (Text.null low)]
 
--- | What goes behind YES and NO at L3 and L4: a box like a menu's.
-question :: Size -> Color -> Text -> Piece
-question size ink name = Piece (sideBox ink LeftSide rect name) [(rect, Dead)]
+-- | What goes behind two keys with these labels at the left, the upper one in
+-- this slot: a box like a menu's.
+question :: Size -> Color -> Int -> [Text] -> Text -> Piece
+question size ink slot labels name = Piece (sideBox ink LeftSide rect name) [(rect, Dead)]
     where
-        top = size.height - columnBottom - columnHeight + 2 * keyHeight
-        wide = textWidth "YES" + 2 * (textInset + edgeMargin)
+        top = columnTop size + fromIntegral slot * keyHeight
+        wide = maximum (textWidth <$> labels) + 2 * (textInset + edgeMargin)
         rect = Rect{left = 0, top, right = wide, bottom = top + 2 * keyHeight}
 
 -- | A box at a side of the display and open to it, with a name written down

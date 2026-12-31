@@ -531,6 +531,28 @@ tests =
 
             gone <- press' "YES" =<< press' "DEL" open
             theRoute gone.plan.routes @?= [1, 2, 4, 5]
+        , testCase "RT MENU rolls sideways by columns, and has the map show the route that is current" $ do
+            let points = Map.fromList [(n, object ["lat" .= (60 + fromIntegral n :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 3 :: Int]]
+                stored = Map.fromList [("A", object ["points" .= [1, 2 :: Int]]), ("F", object ["points" .= [3 :: Int]])]
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points stored)
+                press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
+                frames = [Framed (1.5 + n / 60) | n <- [1 .. 200]]
+                swiped by now at = fst (after ([touch 1 (Landed 0) at] <> [touch (1 + n / 100) Moved at{x = at.x + by * n / 10} | n <- [1 .. 10]] <> [touch 1.5 (Lifted 0) at{x = at.x + by}] <> frames) now)
+                pitch = 411.4 / 5.8
+            menu <- press' "RT MENU" =<< press' "ROUTE" state
+            assertBool "between them" (abs ((sight menu).center.lon - 24) < 1 && (sight menu).zoom < 10)
+            menu.camera @?= state.camera
+            first <- labelOf menu "C"
+            let rolled = swiped (-160) menu first
+            (rolled.hand, round (rolled.scrolled / pitch * 1000)) @?= (Idle, 2000 :: Int)
+            current <- press' "F" rolled
+            current.plan.routes.current @?= "F"
+            (sight current).zoom @?= 16
+            (swiped 300 rolled first).scrolled @?= 0
+            back <- press' "RT MENU" current
+            (sight back, back.scrolled) @?= (state.camera, 0)
+            empty' <- press' "B" menu
+            sight empty' @?= state.camera
         , testCase "a route that was saved is there again, with where navigation was" $ do
             let points = Map.fromList [(n, object ["lat" .= (68 + fromIntegral n / 10 :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 3 :: Int]]
                 settings = Map.fromList [("currentRoute", toJSON ("C" :: Text)), ("navigation", object ["leg" .= (1 :: Int)])]
