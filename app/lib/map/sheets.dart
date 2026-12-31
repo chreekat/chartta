@@ -162,8 +162,8 @@ class Sheets {
   final DateTime Function() clock;
 
   /// What the map of each sheet on the phone holds.
-  Map<Sheet, MapKind> get held => Map.unmodifiable(_held);
-  final _held = <Sheet, MapKind>{};
+  Map<Sheet, MapTiles> get held => Map.unmodifiable(_held);
+  final _held = <Sheet, MapTiles>{};
 
   /// Whether the phone holds [sheet]'s elevations.
   bool hasElevations(Sheet sheet) => _elevations.contains(sheet);
@@ -248,9 +248,9 @@ class Sheets {
     final (:sheet, :archive) = piece;
     switch (archive) {
       case Archive.map:
-        final kind = await mapKindOf(fileOf(sheet, archive));
-        if (kind == null) throw FetchFailure.notUnderstood;
-        _held[sheet] = kind;
+        final tiles = await mapTilesIn(fileOf(sheet, archive));
+        if (tiles == null) throw FetchFailure.notUnderstood;
+        _held[sheet] = tiles;
       case Archive.elevation:
         _elevations.add(sheet);
     }
