@@ -1,0 +1,122 @@
+module ShellTest (tests, middleOf, shownIn) where
+
+import Data.Foldable (for_)
+import Data.List (find)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as Text
+import Test.Tasty (TestTree, testGroup)
+import Test.Tasty.HUnit (assertBool, testCase, (@?=))
+import Test.Tasty.QuickCheck (Positive (..), conjoin, counterexample, testProperty, (===))
+
+import Chartta.Camera (Point (..), Size (..))
+import Chartta.Credits
+import Chartta.Drawing
+import Chartta.Mode
+import Chartta.Shell
+
+shown :: Mode -> Screen
+shown mode =
+    Screen
+        { size = Size{width = 411.4, height = 866.3}
+        , mode
+        , offLimits = Set.empty
+        , hue = 120
+        , brightness = 0.7
+        , gridStatus = "3.7KM"
+        , advisories = []
+        , scrolled = 0
+        }
+
+-- | Every page and sub-page, with each menu that can be open there.
+modes :: [Mode]
+modes =
+    [MapMode mapPage{subPage, menu} | subPage <- [minBound ..], menu <- Nothing : (Just <$> [minBound ..])]
+        <> [LicenseMode mapPage{subPage = UtilSubPage}]
+
+-- | Each line of text and where it is.
+written :: [Shape] -> [(Text, Rect)]
+written = concatMap $ \case
+    Words at size _ _ text ->
+        [ ( text
+          , Rect
+                { left = at.x
+                , top = at.y
+                , right = at.x + letterWidth size * fromIntegral (Text.length text)
+                , bottom = at.y + lineHeight size
+                }
+          )
+        ]
+    Inside _ inside -> written inside
+    _ -> []
+
+shownIn :: Screen -> Text -> Maybe Rect
+shownIn screen text = snd <$> find ((== text) . fst) (written (drawing screen))
+
+middleOf :: Rect -> Point
+middleOf rect = Point{x = (rect.left + rect.right) / 2, y = (rect.top + rect.bottom) / 2}
+
+place :: Screen -> Text -> IO Rect
+place screen text = maybe (fail (show text <> " is not shown")) pure (shownIn screen text)
+
+overlap :: Rect -> Rect -> Bool
+overlap a b = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+tests :: TestTree
+tests =
+    testGroup
+        "Shell"
+        [ testCase "each of a mode's keys is shown, and a touch in the middle of its label presses it" $
+            for_ modes $ \mode -> do
+                let keys = softKeys Set.empty mode
+                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom] $ \key -> do
+                    label <- place (shown mode) key.label
+                    targetAt (shown mode) (middleOf label) @?= Just (Press key.action)
+        , testCase "no label lies over another or past the display's edge" $
+            for_ modes $ \mode -> do
+                let labels = [found | found@(text, _) <- written (drawing (shown mode){advisories = ["MAP © MAANMITTAUSLAITOS"]}), Text.length text > 1]
+                for_ (zip [0 :: Int ..] labels) $ \(n, (text, rect)) -> do
+                    assertBool (show (text, rect)) (rect.left >= 0 && rect.right <= 411.4)
+                    for_ (drop (n + 1) labels) $ \(other, rect') ->
+                        assertBool (show (mode, text, other)) (not (overlap rect rect') || mode == LicenseMode mapPage{subPage = UtilSubPage})
+        , testCase "a key off limits can't be pressed, nor the map through it" $ do
+            let screen = (shown (MapMode mapPage)){offLimits = Set.singleton ToggleNorthUp}
+            label <- place screen "N-UP"
+            targetAt screen (middleOf label) @?= Just Dead
+        , testCase "a side key takes touches a margin past its label and its full height, and leaves the map beside it" $ do
+            let screen = shown (MapMode mapPage)
+            label <- place screen "SHOW"
+            let middle = middleOf label
+            targetAt screen middle{x = label.right + 8} @?= Just (Press ToggleShow)
+            targetAt screen middle{y = middle.y - keyHeight / 2 + 2} @?= Just (Press ToggleShow)
+            targetAt screen middle{x = label.right + 20} @?= Nothing
+        , testCase "a menu shows its value, and takes touches in place of the column" $ do
+            for_ [(BrightnessMenu, "70%"), (HueMenu, "120°"), (ZoomMenu, "OUT")] $ \(menu, text) -> do
+                let screen = shown (MapMode mapPage{subPage = ShowSubPage, menu = Just menu})
+                label <- place screen text
+                targetAt screen (middleOf label) @?= Just (InMenu menu)
+        , testCase "advisories show in a strip across the top, with CLR to clear them" $ do
+            let screen = (shown (MapMode mapPage)){advisories = ["LOCATION OFF", "NO GPS FIX"]}
+            off <- place screen "LOCATION OFF"
+            fix <- place screen "NO GPS FIX"
+            assertBool "in order at the top" (off.top < fix.top && fix.bottom < keyHeight)
+            clear <- place screen "CLR"
+            targetAt screen (middleOf clear) @?= Just ClearAdvisories
+            targetAt screen (middleOf off) @?= Just Dead
+        , testCase "the LICENSE page can be scrolled to the last credit, clear of the keys" $ do
+            let page = shown (LicenseMode mapPage)
+                end = page{scrolled = scrollEnd page.size}
+                lines' credit = concatMap (wrapped 46) [credit.use, credit.owner, credit.license, credit.url]
+            key <- place page "UTIL"
+            assertBool "there is more than fits" (scrollEnd page.size > 0)
+            for_ (lines' (last credits)) $ \line -> do
+                rect <- place end line
+                assertBool (show line) (rect.bottom < key.top - 8)
+            targetAt page Point{x = 200, y = 500} @?= Just Scroll
+            targetAt page Point{x = 200, y = 100} @?= Just Dead
+        , testProperty "a wrapped text has the same words in lines that fit" $ \(Positive most) parts ->
+            let text = Text.unwords (Text.pack . map (const 'x') . (() :) <$> (parts :: [[()]]))
+                lines' = wrapped most text
+             in counterexample (show lines') $
+                    conjoin [Text.concat (Text.words text) === Text.concat (concatMap Text.words lines'), all ((<= most) . Text.length) lines' === True]
+        ]

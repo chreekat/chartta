@@ -1,0 +1,76 @@
+cabal-version: 3.16
+name: chartta
+version: 0.1
+synopsis: Trip planning for multi-day hiking
+license: AGPL-3.0-only
+license-file: LICENSE
+author: Bryan Richter
+maintainer: b@chreekat.net
+build-type: Simple
+
+common shared
+    default-language: GHC2024
+    default-extensions:
+        DuplicateRecordFields
+        NoFieldSelectors
+        OverloadedRecordDot
+        OverloadedStrings
+    ghc-options: -Wall
+    build-depends:
+        , aeson
+        , base
+        , bytestring
+        , containers
+        , direct-sqlite
+        , directory
+        , filepath
+        , text
+
+-- All but what needs Android.
+library
+    import: shared
+    hs-source-dirs: src
+    exposed-modules:
+        Chartta.Archive
+        Chartta.Camera
+        Chartta.Credits
+        Chartta.Drawing
+        Chartta.Hand
+        Chartta.Look
+        Chartta.Mode
+        Chartta.Settings
+        Chartta.Sheets
+        Chartta.Shell
+        Chartta.State
+        Chartta.Store
+        Chartta.Style
+
+-- What flake.nix builds for the phone, with katdroid. It is here for tilia,
+-- which formats only what a component has.
+library phone
+    import: shared
+    buildable: False
+    hs-source-dirs: src
+    other-modules:
+        App
+        Phone.Map
+        Phone.Overlay
+
+test-suite tests
+    import: shared
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Main.hs
+    other-modules:
+        CameraTest
+        HandTest
+        ModeTest
+        SheetsTest
+        ShellTest
+        StateTest
+        StoreTest
+    build-depends:
+        , chartta
+        , tasty
+        , tasty-hunit
+        , tasty-quickcheck

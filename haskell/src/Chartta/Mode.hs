@@ -1,0 +1,203 @@
+-- | The TSD page model as data: the page the display is on, the soft keys
+-- it shows, and what a key press does (ARCHITECTURE.md, decision 5).
+--
+-- Keys are here once they work; each has its slot from the start.
+module Chartta.Mode
+    ( Mode (..)
+    , MapPage (..)
+    , Orientation (..)
+    , SubPage (..)
+    , Menu (..)
+    , Visibility (..)
+    , Action (..)
+    , SoftKey (..)
+    , Opens (..)
+    , KeyDisplay (..)
+    , SoftKeys (..)
+    , mapPage
+    , mapOf
+    , softKeys
+    , press
+    )
+where
+
+import Data.Set (Set)
+import Data.Set qualified as Set
+import Data.Text (Text)
+
+data Mode
+    = MapMode MapPage
+    | -- | The licenses, a page of its own over the map that it returns to.
+      LicenseMode MapPage
+    deriving (Eq, Show)
+
+data MapPage = MapPage
+    { orientation :: Orientation
+    , subPage :: SubPage
+    , menu :: Maybe Menu
+    , frame :: Visibility
+      -- ^ The bezel's button lines and the control area's frame.
+    , grid :: Visibility
+    , contours :: Visibility
+    }
+    deriving (Eq, Show)
+
+data Orientation
+    = -- | North at the top; the map never turns.
+      NorthUp
+    | -- | Turned by the user's fingers.
+      Free
+    deriving (Eq, Show, Enum, Bounded)
+
+data SubPage = NoSubPage | ShowSubPage | UtilSubPage
+    deriving (Eq, Show, Enum, Bounded)
+
+-- | A menu over a side column, for dragging in.
+data Menu = ZoomMenu | BrightnessMenu | HueMenu
+    deriving (Eq, Show, Enum, Bounded)
+
+data Visibility = Shown | Hidden
+    deriving (Eq, Show, Enum, Bounded)
+
+data Action
+    = ToggleNorthUp
+    | ToggleShow
+    | ToggleUtil
+    | ToggleLicense
+    | ToggleFrame
+    | ToggleGrid
+    | ToggleContours
+    | Open Menu
+    | CloseMenu
+    deriving (Eq, Ord, Show)
+
+deriving instance Ord Menu
+
+data SoftKey = SoftKey
+    { label :: Text
+    , opens :: Opens
+    , display :: KeyDisplay
+    , action :: Action
+    }
+    deriving (Eq, Show)
+
+data Opens
+    = -- | It commands an action or sets an option.
+      Nowhere
+    | SubPage
+    deriving (Eq, Show)
+
+data KeyDisplay
+    = Plain
+    | -- | The option is on.
+      Boxed
+    | -- | Boxed at partial intensity: the page it opens has a page of its own
+      -- open over it.
+      Partial
+    | -- | Barred beside its label: it can't be pressed now.
+      Disabled
+    deriving (Eq, Show, Enum, Bounded)
+
+-- | The side columns' slots top down, and the bottom row's four left to
+-- right. A column can end early.
+data SoftKeys = SoftKeys
+    { left, right, bottom :: [Maybe SoftKey]
+    }
+    deriving (Eq, Show)
+
+-- | The map alone, as it is at first.
+mapPage :: MapPage
+mapPage =
+    MapPage{orientation = NorthUp, subPage = NoSubPage, menu = Nothing, frame = Shown, grid = Shown, contours = Shown}
+
+-- | The map that a mode shows or returns to.
+mapOf :: Mode -> MapPage
+mapOf = \case
+    MapMode page -> page
+    LicenseMode page -> page
+
+-- | A mode's keys, disabled where their action is one of these.
+softKeys :: Set Action -> Mode -> SoftKeys
+softKeys offLimits mode =
+    SoftKeys{left = known <$> keys.left, right = known <$> keys.right, bottom = known <$> keys.bottom}
+    where
+        keys = case mode of
+            MapMode page -> mapKeys page
+            LicenseMode _ ->
+                SoftKeys
+                    { left = []
+                    , right = []
+                    , bottom =
+                        [ Nothing
+                        , Just (SoftKey "LICENSE" SubPage Boxed ToggleLicense)
+                        , Nothing
+                        , Just (SoftKey "UTIL" SubPage Partial ToggleUtil)
+                        ]
+                    }
+        known = fmap (\key -> if key.action `Set.member` offLimits then key{display = Disabled} else key)
+
+mapKeys :: MapPage -> SoftKeys
+mapKeys page =
+    SoftKeys
+        { left = case (page.menu, page.subPage) of
+            (Just BrightnessMenu, _) -> []
+            (Just HueMenu, _) -> []
+            (_, NoSubPage) -> [Just showKey]
+            (_, ShowSubPage) ->
+                [ Just showKey
+                , Just (SoftKey "BRIGHT" Nowhere Plain (Open BrightnessMenu))
+                  -- The TSD has it at T5 of its MAP sub-page.
+                , Just (SoftKey "GRID" Nowhere (boxedIf (page.grid == Shown)) ToggleGrid)
+                , Nothing
+                , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
+                ]
+            (_, UtilSubPage) ->
+                [Nothing, Nothing, Just (SoftKey "CONTOURS" Nowhere (boxedIf (page.contours == Shown)) ToggleContours)]
+        , right =
+            if page.menu == Just ZoomMenu
+                then []
+                else
+                    [ Just (SoftKey "N-UP" Nowhere (boxedIf (page.orientation == NorthUp)) ToggleNorthUp)
+                    , Nothing
+                    , Just (SoftKey "ZOOM" Nowhere Plain (Open ZoomMenu))
+                    ]
+                        <> [ key
+                           | page.subPage == UtilSubPage
+                             -- Beside UTIL.
+                           , key <-
+                                [ Nothing
+                                , Nothing
+                                , Just (SoftKey "FRAME" Nowhere (boxedIf (page.frame == Shown)) ToggleFrame)
+                                ]
+                           ]
+        , bottom =
+            [ Nothing
+            , if page.subPage == UtilSubPage then Just (SoftKey "LICENSE" SubPage Plain ToggleLicense) else Nothing
+            , Nothing
+            , Just (SoftKey "UTIL" SubPage (boxedIf (page.subPage == UtilSubPage)) ToggleUtil)
+            ]
+        }
+    where
+        showKey = SoftKey "SHOW" SubPage (boxedIf (page.subPage == ShowSubPage)) ToggleShow
+        boxedIf on = if on then Boxed else Plain
+
+-- | The mode after a key press. Another page or sub-page closes an open menu.
+press :: Action -> Mode -> Mode
+press action mode = case (mode, action) of
+    (MapMode page, ToggleNorthUp) ->
+        MapMode page{orientation = case page.orientation of NorthUp -> Free; Free -> NorthUp}
+    (MapMode page, ToggleShow) -> MapMode (toggled ShowSubPage page)
+    (MapMode page, ToggleUtil) -> MapMode (toggled UtilSubPage page)
+    (MapMode page, ToggleLicense) -> LicenseMode page{menu = Nothing}
+    (MapMode page, ToggleFrame) -> MapMode page{frame = other page.frame}
+    (MapMode page, ToggleGrid) -> MapMode page{grid = other page.grid}
+    (MapMode page, ToggleContours) -> MapMode page{contours = other page.contours}
+    (MapMode page, Open menu) -> MapMode page{menu = Just menu}
+    (MapMode page, CloseMenu) -> MapMode page{menu = Nothing}
+    (LicenseMode page, ToggleLicense) -> MapMode page
+    (LicenseMode page, ToggleUtil) -> MapMode page{subPage = NoSubPage}
+    -- Not on this page.
+    (LicenseMode _, _) -> mode
+    where
+        toggled subPage page = page{subPage = if page.subPage == subPage then NoSubPage else subPage, menu = Nothing}
+        other = \case Shown -> Hidden; Hidden -> Shown

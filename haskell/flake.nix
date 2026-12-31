@@ -1,0 +1,162 @@
+{
+  description = "chartta: the app in Haskell";
+
+  # Without katdroid's cache, GHC is built anew.
+  nixConfig = {
+    extra-substituters = [ "https://katdroid.cachix.org" ];
+    extra-trusted-public-keys = [ "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w=" ];
+  };
+
+  inputs.katdroid.url = "github:chreekat/katdroid";
+  # For all but what runs on the phone, which katdroid builds from its own.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+
+  outputs =
+    { nixpkgs, katdroid, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs { inherit system; };
+      inherit (katdroid.lib.${system}) haskellApp maplibre;
+
+      # As the Flutter app has it.
+      charttaMono =
+        pkgs.runCommand "chartta-mono"
+          { nativeBuildInputs = [ (pkgs.python3.withPackages (packages: [ packages.fonttools ])) ]; }
+          ''
+            mkdir $out
+            python3 ${../app/tool/chartta_mono.py} ${pkgs.noto-fonts}/share/fonts/noto/NotoSansMono.ttf \
+              $out/CharttaMono-Bold.ttf
+          '';
+
+      # The core's packages, of either machine's.
+      packages = packages: [
+        packages.aeson
+        packages.direct-sqlite
+        packages.directory
+        packages.filepath
+      ];
+
+      app = haskellApp {
+        name = "chartta";
+        manifest = ./AndroidManifest.xml;
+        java = ./java;
+        haskell = ./src;
+        inherit packages;
+        # As chartta.cabal has them.
+        ghcFlags = [
+          "-XGHC2024"
+          "-XDuplicateRecordFields"
+          "-XNoFieldSelectors"
+          "-XOverloadedRecordDot"
+          "-XOverloadedStrings"
+        ];
+        appResources = ./resources;
+        appAssets = pkgs.runCommand "assets" { } ''
+          mkdir -p $out/glyphs $out/licenses
+          cp ${charttaMono}/CharttaMono-Bold.ttf $out
+          cp -r --no-preserve=mode ${../app/assets/glyphs/NotoSansRegular} $out/glyphs/NotoSansRegular
+          # MapLibre draws nothing of a tile that needs a range without a file.
+          for i in $(seq 0 255); do
+            range=$out/glyphs/NotoSansRegular/$((i * 256))-$((i * 256 + 255)).pbf
+            [ -e "$range" ] || touch "$range"
+          done
+          cp -r ${maplibre.licenses} $out/licenses/maplibre
+          # Of both typefaces.
+          cp ${../app/assets/glyphs/OFL.txt} $out/licenses/Noto-OFL.txt
+          cp ${../LICENSE} $out/licenses/chartta.txt
+        '';
+        androidLibraries = maplibre.libraries;
+      };
+
+      tilia = pkgs.callPackage ./nix/tilia.nix { };
+
+      # This machine's GHC, with what the core and its tests need.
+      ghc = pkgs.haskellPackages.ghcWithPackages (
+        these:
+        packages these
+        ++ [
+          these.tasty
+          these.tasty-hunit
+          these.tasty-quickcheck
+        ]
+      );
+
+      # The files of this directory that cabal knows of.
+      sources = pkgs.lib.fileset.toSource {
+        root = ./..;
+        fileset = pkgs.lib.fileset.unions [
+          ../LICENSE
+          ../app/test/store/corpus
+          ./LICENSE
+          ./chartta.cabal
+          ./tilia.toml
+          ./src
+          ./test
+        ];
+      };
+    in
+    {
+      packages.${system} = {
+        inherit (app)
+          release
+          development
+          ghcid
+          quick
+          sign
+          ;
+        default = app.release;
+      };
+
+      checks.${system} = {
+        tests = pkgs.runCommand "tests" { nativeBuildInputs = [ ghc pkgs.cabal-install ]; } ''
+          cp -r --no-preserve=mode ${sources} sources
+          cd sources/haskell
+          # Empty, for a cabal that asks no package index.
+          export HOME=$TMPDIR CABAL_CONFIG=$TMPDIR/config
+          touch $CABAL_CONFIG
+          export LANG=C.UTF-8
+          cabal test --offline --ghc-options=-Werror --test-show-details=direct
+          touch $out
+        '';
+
+        format = pkgs.runCommand "format" { nativeBuildInputs = [ ghc tilia ]; } ''
+          cp -r --no-preserve=mode ${sources} sources
+          cd sources/haskell
+          export LANG=C.UTF-8
+          tilia check --no-cache --no-downloads --must-not-decline
+          touch $out
+        '';
+
+        # Chartta.Drawing has the typeface's measures.
+        typeface =
+          pkgs.runCommand "typeface"
+            { nativeBuildInputs = [ (pkgs.python3.withPackages (packages: [ packages.fonttools ])) ]; }
+            ''
+              python3 - <<'END'
+              import re
+              from fontTools.ttLib import TTFont
+
+              font = TTFont("${charttaMono}/CharttaMono-Bold.ttf")
+              em, lines = font["head"].unitsPerEm, font["hhea"]
+              drawing = open("${./src/Chartta/Drawing.hs}").read()
+              for name, units in {
+                  "letterWidth": font["hmtx"]["A"][0],
+                  "lineHeight": lines.ascent - lines.descent,
+                  "lineAscent": lines.ascent,
+              }.items():
+                  said = float(re.search(rf"^{name} = \(\* ([0-9.]+)\)", drawing, re.M).group(1))
+                  assert said == units / em, f"{name} is {units / em}"
+              END
+              touch $out
+            '';
+      };
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          ghc
+          pkgs.cabal-install
+          tilia
+        ];
+      };
+    };
+}

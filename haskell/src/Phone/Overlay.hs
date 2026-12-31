@@ -1,0 +1,54 @@
+-- | The view that lies over the map, shows what Haskell drew and hears the
+-- fingers: Overlay.java.
+module Phone.Overlay (Overlay (..), Heard (..), heard, create, draw, nextFrame) where
+
+import Application (note)
+import Data.Int (Int32)
+import JNI (Env, Object, Value (..))
+import JNI qualified
+
+import Chartta.Camera (Size (..))
+import Chartta.Drawing (Shape, encode)
+import Chartta.Hand (Touch, touchFrom)
+
+newtype Overlay = Overlay Object
+
+data Heard
+    = Sized Size
+    | Touches Touch
+    | Frame Double
+
+-- | What Overlay.java told, by its number, if that is one of its own.
+heard :: Env -> Int32 -> Object -> IO (Maybe Heard)
+heard env number told = case number of
+    0 ->
+        JNI.fromDoubles env told >>= \case
+            [width, height] -> pure (Just (Sized Size{width, height}))
+            _ -> unknown
+    1 -> JNI.fromDoubles env told >>= maybe unknown (pure . Just . Touches) . touchFrom
+    2 ->
+        JNI.fromDoubles env told >>= \case
+            [time] -> pure (Just (Frame time))
+            _ -> unknown
+    _ -> pure Nothing
+    where
+        unknown = Nothing <$ note env "Overlay.java told something that Haskell doesn't know"
+
+-- | For an activity.
+create :: Env -> Object -> IO Overlay
+create env activity =
+    Overlay
+        <$> ( JNI.keep env
+                =<< JNI.new env "net/chreekat/chartta/haskell/Overlay" "(Landroid/content/Context;)V" [L activity]
+            )
+
+draw :: Env -> Overlay -> [Shape] -> IO ()
+draw env (Overlay view) shapes = do
+    let (numbers, texts) = encode shapes
+    numbers' <- JNI.doubles env numbers
+    texts' <- JNI.array env "java/lang/String" =<< traverse (JNI.string env) texts
+    JNI.run env view "draw" "([D[Ljava/lang/String;)V" [L numbers', L texts']
+
+-- | Has it tell when the display is next drawn.
+nextFrame :: Env -> Overlay -> IO ()
+nextFrame env (Overlay view) = JNI.run env view "nextFrame" "()V" []

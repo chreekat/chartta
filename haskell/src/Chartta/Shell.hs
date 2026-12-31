@@ -1,0 +1,460 @@
+-- | The TSD shell: the soft keys, menus and windows over the map, where each
+-- is, and what a touch there is for (DESIGN.md, Screen layout).
+module Chartta.Shell
+    ( Screen (..)
+    , Target (..)
+    , drawing
+    , targetAt
+    , targets
+    , scrollEnd
+    , keyHeight
+    , columnSlots
+    , wrapped
+    )
+where
+
+import Data.List (find)
+import Data.Maybe (catMaybes)
+import Data.Set (Set)
+import Data.Text (Text)
+import Data.Text qualified as Text
+
+import Chartta.Camera (Point (..), Size (..))
+import Chartta.Credits (Credit (..), credits)
+import Chartta.Drawing (Rect (..), Shape (..), Stroke (..), letterSize, letterWidth, lineAscent, lineHeight)
+import Chartta.Look (Color (..), black, chromeInk, faded, gridSquare, white)
+import Chartta.Mode
+    ( Action
+    , KeyDisplay (..)
+    , MapPage (..)
+    , Menu (..)
+    , Mode (..)
+    , Opens (..)
+    , SoftKey (..)
+    , SoftKeys (..)
+    , Visibility (..)
+    , mapOf
+    , softKeys
+    )
+
+-- | All that the drawing depends on.
+data Screen = Screen
+    { size :: Size
+    , mode :: Mode
+    , offLimits :: Set Action
+    , hue :: Double
+    , brightness :: Double
+    , gridStatus :: Text
+    , advisories :: [Text]
+    , scrolled :: Double
+      -- ^ How far the licenses are scrolled, in dp.
+    }
+    deriving (Eq, Show)
+
+-- | What a finger landing somewhere is for, if not for the map.
+data Target
+    = Press Action
+    | -- | A drag up or down in a menu; a tap closes it.
+      InMenu Menu
+    | -- | The list of licenses.
+      Scroll
+    | ClearAdvisories
+    | -- | It does nothing, nor does the map have it.
+      Dead
+    deriving (Eq, Show)
+
+-- | Something on the display: how it looks, and what touches it takes.
+data Piece = Piece [Shape] [(Rect, Target)]
+
+drawing :: Screen -> [Shape]
+drawing screen = concat [shapes | Piece shapes _ <- pieces screen]
+
+-- | What the touches of each place are for, the topmost first.
+targets :: Screen -> [(Rect, Target)]
+targets screen = reverse (concat [places | Piece _ places <- pieces screen])
+
+targetAt :: Screen -> Point -> Maybe Target
+targetAt screen at = snd <$> find (inside . fst) (targets screen)
+    where
+        inside rect = at.x >= rect.left && at.x < rect.right && at.y >= rect.top && at.y < rect.bottom
+
+-- The measures of the keys and their places.
+
+-- | The least a gloved thumb can hit without looking, and the pitch of the
+-- side columns.
+keyHeight :: Double
+keyHeight = 56
+
+columnSlots :: Int
+columnSlots = 6
+
+-- | Between a key's box and the display's edge.
+edgeMargin :: Double
+edgeMargin = 8
+
+-- | Of a key's box, and of a window's.
+boxWidth :: Double
+boxWidth = 2.5
+
+-- | Between a label and its box.
+boxMargin :: Double
+boxMargin = 1
+
+-- | How high the arrow over the label of a sub-page's key is.
+arrowHeight :: Double
+arrowHeight = 8
+
+-- | The bottom of the side columns above the display's: room for the bottom
+-- row and a window over it.
+columnBottom :: Double
+columnBottom = 1.8 * keyHeight
+
+-- | The bottom of the top row above the display's.
+topRowBottom :: Double
+topRowBottom = columnBottom + columnHeight
+
+columnHeight :: Double
+columnHeight = fromIntegral columnSlots * keyHeight
+
+-- | The lines of the rows' four keys, as many of their pitches in from each
+-- side as on the MPD.
+rowsInset :: Double
+rowsInset = 1.4
+
+-- | The pitch of a row's keys on a display this wide.
+rowPitch :: Double -> Double
+rowPitch width = width / (2 * rowsInset + 3)
+
+data Side = LeftSide | RightSide
+    deriving (Eq)
+
+-- | Everything over the map, from the bottom up.
+pieces :: Screen -> [Piece]
+pieces screen
+    | screen.size.width <= 0 || screen.size.height <= 0 = []
+    | otherwise =
+        catMaybes
+            [ if page.grid == Shown then Just (gridLines size) else Nothing
+            , if page.grid == Shown then Just (statusWindow size ink screen.gridStatus) else Nothing
+            , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); MapMode _ -> Nothing
+            ]
+            <> [menuPiece menu | MapMode MapPage{menu = Just menu} <- [screen.mode]]
+            <> column LeftSide keys.left
+            <> column RightSide keys.right
+            <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
+            <> [strip size ink screen.advisories | not (null screen.advisories)]
+            <> [bezel size | page.frame == Shown]
+    where
+        size = screen.size
+        page = mapOf screen.mode
+        ink = chromeInk screen.hue
+        keys = softKeys screen.offLimits screen.mode
+        column side slots = [sideKey size ink side slot key | (slot, Just key) <- zip [0 ..] slots]
+        menuPiece menu = case menu of
+            ZoomMenu -> scale menu RightSide "ZOOM" "OUT" Nothing "IN"
+            BrightnessMenu -> scale menu LeftSide "BRIGHT" "HI" (Just (percent screen.brightness)) "LO"
+            HueMenu -> scale menu LeftSide "HUE" "" (Just (number screen.hue <> "°")) ""
+        scale = dragMenu size ink
+        percent part = number (100 * part) <> "%"
+        number value = Text.pack (show (round value :: Int))
+
+-- | A line of text at a point, on its own backdrop.
+label :: Color -> Point -> Text -> Shape
+label ink at = Words at letterSize ink (Just black)
+
+textWidth :: Text -> Double
+textWidth text = letterWidth letterSize * fromIntegral (Text.length text)
+
+rowHeight :: Double
+rowHeight = lineHeight letterSize
+
+-- | A key's box and what is in it, given where the box is by its size, and
+-- which side of the box its lines are against: -1, 0 or 1.
+keyFace :: Color -> SoftKey -> Double -> (Size -> Point) -> [Shape]
+keyFace fullInk key against place =
+    [Box box 0 Nothing (Just (Stroke ink boxWidth)) | key.display `elem` [Boxed, Partial]]
+        <> [pageArrow ink Point{x = inner, y = at.y + boxWidth + boxMargin} wide | key.opens == SubPage]
+        <> [ label ink Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + n * rowHeight} line
+           | (n, line) <- zip [0 ..] texts
+           ]
+    where
+        texts = Text.lines key.label
+        wide = maximum (0 : (textWidth <$> texts))
+        ink = if key.display == Partial then faded 0.6 fullInk else fullInk
+        over = if key.opens == SubPage then arrowHeight + boxMargin else 0
+        boxSize =
+            Size
+                { width = wide + 2 * textInset
+                , height = fromIntegral (length texts) * rowHeight + over + 2 * textInset
+                }
+        at = place boxSize
+        box = Rect{left = at.x, top = at.y, right = at.x + boxSize.width, bottom = at.y + boxSize.height}
+        inner = at.x + textInset
+        first = at.y + textInset + over
+
+-- | From a box's outside to the text in it.
+textInset :: Double
+textInset = boxWidth + boxMargin
+
+-- | What a touch of a key is for.
+pressing :: SoftKey -> Target
+pressing key = if key.display == Disabled then Dead else Press key.action
+
+-- | The arrow over a sub-page key's label, as wide as that.
+pageArrow :: Color -> Point -> Double -> Shape
+pageArrow ink at wide =
+    Lines
+        [ Point{x = at.x + 1, y = middle}
+        , tip
+        , Point{x = tip.x - head', y = middle - head'}
+        , tip
+        , Point{x = tip.x - head', y = middle + head'}
+        ]
+        (Stroke ink 1.5)
+    where
+        middle = at.y + arrowHeight / 2
+        tip = Point{x = at.x + wide - 1, y = middle}
+        head' = arrowHeight / 2 - 1
+
+-- | A key of a side column. Its cell is as wide as its label and margins, so
+-- that the map beside a short one takes the touch.
+sideKey :: Size -> Color -> Side -> Int -> SoftKey -> Piece
+sideKey size ink side slot key = Piece (bar <> face) [(cell, pressing key)]
+    where
+        top = size.height - columnBottom - columnHeight + fromIntegral slot * keyHeight
+        face = keyFace ink key (if side == LeftSide then -1 else 1) $ \box ->
+            Point
+                { x = if side == LeftSide then edgeMargin else size.width - edgeMargin - box.width
+                , y = top + (keyHeight - box.height) / 2
+                }
+        wide = maximum (0 : (textWidth <$> Text.lines key.label)) + 2 * (textInset + edgeMargin)
+        cell = case side of
+            LeftSide -> Rect{left = 0, top, right = wide, bottom = top + keyHeight}
+            RightSide -> Rect{left = size.width - wide, top, right = size.width, bottom = top + keyHeight}
+        -- As high as the label's box, flush with the display's edge.
+        high = fromIntegral (length (Text.lines key.label)) * rowHeight + 2 * textInset
+        middle = top + keyHeight / 2
+        bar =
+            [ Box edge 0 (Just ink) Nothing
+            | key.display == Disabled
+            , let edge = case side of
+                    LeftSide -> Rect{left = 0, top = middle - high / 2, right = 5, bottom = middle + high / 2}
+                    RightSide ->
+                        Rect
+                            { left = size.width - 5
+                            , top = middle - high / 2
+                            , right = size.width
+                            , bottom = middle + high / 2
+                            }
+            ]
+
+-- | A key of the bottom row. The middle two have their labels beside their
+-- lines, on the outer side, clear of the command heading between them: the
+-- TSD's exception. The last starts at its line too, clear of the third.
+rowKey :: Size -> Color -> Int -> SoftKey -> Piece
+rowKey size ink slot key = Piece face [(cell, pressing key)]
+    where
+        pitch = rowPitch size.width
+        line = (rowsInset + fromIntegral slot) * pitch
+        cell =
+            Rect{left = line - pitch / 2, top = size.height - keyHeight, right = line + pitch / 2, bottom = size.height}
+        face = keyFace ink key 0 $ \box ->
+            Point
+                { x = case slot of
+                    1 -> line + textInset - box.width
+                    _ | slot >= 2 -> line - textInset
+                    _ -> line - box.width / 2
+                , y = size.height - edgeMargin - box.height
+                }
+
+-- | A menu over a whole side column, open to the display's edge, its title
+-- written down its inner border: what a drag up gives, the value now, and
+-- what a drag down gives.
+dragMenu :: Size -> Color -> Menu -> Side -> Text -> Text -> Maybe Text -> Text -> Piece
+dragMenu size ink menu side name high now low = Piece shapes [(rect, InMenu menu)]
+    where
+        -- For values of four characters.
+        wide = (4 + 2 * 0.9) * letterWidth letterSize + 2 * edgeMargin
+        top = size.height - columnBottom - columnHeight
+        bottom = size.height - columnBottom
+        rect = case side of
+            LeftSide -> Rect{left = 0, top, right = wide, bottom}
+            RightSide -> Rect{left = size.width - wide, top, right = size.width, bottom}
+        inner = case side of
+            LeftSide -> rect.right - boxWidth / 2
+            RightSide -> rect.left + boxWidth / 2
+        outer = case side of
+            LeftSide -> rect.left
+            RightSide -> rect.right
+        middle = (rect.left + rect.right) / 2
+        centered at y text = label ink Point{x = at - textWidth text / 2, y} text
+        letters = Text.chunksOf 1 name
+        firstLetter = (top + bottom - rowHeight * fromIntegral (length letters)) / 2
+        shapes =
+            [ Box rect 0 (Just black) Nothing
+            , Lines
+                [ Point{x = outer, y = top + boxWidth / 2}
+                , Point{x = inner, y = top + boxWidth / 2}
+                , Point{x = inner, y = bottom - boxWidth / 2}
+                , Point{x = outer, y = bottom - boxWidth / 2}
+                ]
+                (Stroke ink boxWidth)
+            ]
+                <> [centered inner (firstLetter + n * rowHeight) letter | (n, letter) <- zip [0 ..] letters]
+                <> [centered middle (top + edgeMargin) high | not (Text.null high)]
+                <> [centered middle ((top + bottom - rowHeight) / 2) value | Just value <- [now]]
+                <> [centered middle (bottom - edgeMargin - rowHeight) low | not (Text.null low)]
+
+-- | The display's grid, one crossing at the center, thin and dark over the
+-- map.
+gridLines :: Size -> Piece
+gridLines size = Piece (across <> down) []
+    where
+        square = gridSquare size
+        along length' = takeWhile (< length') (iterate (+ square) (remainder (length' / 2)))
+        remainder half = half - square * fromIntegral (floor (half / square) :: Int)
+        thin = Stroke (Color 0x4d000000) 1
+        down = [Lines [Point{x, y = 0}, Point{x, y = size.height}] thin | x <- along size.width]
+        across = [Lines [Point{x = 0, y}, Point{x = size.width, y}] thin | y <- along size.height]
+
+-- | How large the grid's squares are, at the top row's right end, its line
+-- resting on where that row's labels do.
+statusWindow :: Size -> Color -> Text -> Piece
+statusWindow size ink text =
+    Piece [Box rect (high / 2) (Just black) (Just (Stroke ink boxWidth)), Words at small ink (Just black) text] []
+    where
+        small = 11.5
+        high = lineHeight small + 2 * (1 + boxWidth)
+        wide = letterWidth small * fromIntegral (Text.length text) + 2 * (6 + boxWidth)
+        right = size.width - edgeMargin
+        labelBaseline = edgeMargin + arrowHeight + boxMargin + textInset + lineAscent letterSize
+        bottom = size.height - topRowBottom - keyHeight + labelBaseline
+        rect = Rect{left = right - wide, top = bottom - high, right, bottom}
+        at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
+
+-- | The bezel, after the MPD's: a tick where each button's line meets the
+-- display's edge, and the control area framed.
+bezel :: Size -> Piece
+bezel size = Piece (ticks <> [Box area 0 Nothing (Just (Stroke (Color 0xdd00ffff) 2))]) []
+    where
+        top = size.height - topRowBottom - keyHeight
+        area = Rect{left = 0, top, right = size.width, bottom = size.height}
+        ticks =
+            concat
+                [ [tick x top x (top + long), tick x size.height x (size.height - long)]
+                | slot <- [0 .. 3]
+                , let x = (rowsInset + slot) * rowPitch size.width
+                ]
+                <> concat
+                    [ [tick 0 y long y, tick size.width y (size.width - long) y]
+                    | slot <- [0 .. columnSlots - 1]
+                    , let y = size.height - columnBottom - (fromIntegral (columnSlots - slot) - 0.5) * keyHeight
+                    ]
+        long = 14
+        tick x y x' y' = Lines [Point{x, y}, Point{x = x', y = y'}] (Stroke white 3)
+
+-- | The EUFD's strip across the top, with CLR at its right end.
+strip :: Size -> Color -> [Text] -> Piece
+strip size ink advisories =
+    Piece
+        ( [Box rect 0 (Just black) Nothing]
+            <> [label ink Point{x = edgeMargin, y = first + n * rowHeight} line | (n, line) <- zip [0 ..] advisories]
+            <> [ label ink Point{x = clearAt, y = (high - rowHeight) / 2} clear
+                 -- It isn't at a button, so a chevron says that it can be pressed.
+               , Lines
+                    [ Point{x = clearAt - boxMargin, y = high / 2 - 7}
+                    , Point{x = clearAt - boxMargin - 6, y = high / 2}
+                    , Point{x = clearAt - boxMargin, y = high / 2 + 7}
+                    ]
+                    (Stroke ink 1.5)
+               ]
+        )
+        [(rect, Dead), (Rect{left = size.width - 88, top = 0, right = size.width, bottom = high}, ClearAdvisories)]
+    where
+        lines' = fromIntegral (length advisories) * rowHeight
+        high = max keyHeight (lines' + 2 * edgeMargin)
+        first = (high - lines') / 2
+        rect = Rect{left = 0, top = 0, right = size.width, bottom = high}
+        clear = "CLR"
+        clearAt = size.width - edgeMargin - textInset - textWidth clear
+
+-- | The LICENSE page, over the whole display but for the bottom row.
+licenses :: Size -> Color -> Double -> Piece
+licenses size ink scrolled =
+    Piece
+        [ Box whole 0 (Just black) Nothing
+        , Box window 8 (Just black) (Just (Stroke ink boxWidth))
+        , Inside
+            view
+            [ Words Point{x, y} letterSize ink Nothing line
+            | (y', line) <- creditLines view
+            , let y = view.top + y' - scrolled
+                  x = view.left + if line == title then (view.right - view.left - textWidth line) / 2 else 0
+            , y + rowHeight > view.top
+            , y < view.bottom
+            ]
+        ]
+        [(whole, Dead), (window, Scroll)]
+    where
+        whole = Rect{left = 0, top = 0, right = size.width, bottom = size.height}
+        window = licenseWindow size
+        view = licenseView size
+
+title :: Text
+title = "LICENSES"
+
+-- | From the top row to the bottom row.
+licenseWindow :: Size -> Rect
+licenseWindow size =
+    Rect
+        { left = edgeMargin
+        , top = max 0 (size.height - topRowBottom - keyHeight)
+        , right = size.width - edgeMargin
+        , bottom = size.height - keyHeight
+        }
+
+-- | Where in the window its text shows.
+licenseView :: Size -> Rect
+licenseView size =
+    Rect
+        { left = window.left + boxWidth + 3
+        , top = window.top + boxWidth + pad
+        , right = window.right - boxWidth - 3
+        , bottom = window.bottom - boxWidth - pad
+        }
+    where
+        window = licenseWindow size
+        -- The room that a line has under its baseline.
+        pad = lineHeight letterSize - lineAscent letterSize
+
+-- | The lines of the LICENSE page, each with how far down it is.
+creditLines :: Rect -> [(Double, Text)]
+creditLines view = (0, title) : go rowHeight credits
+    where
+        go _ [] = []
+        go from (credit : rest) =
+            zip (iterate (+ rowHeight) top) texts <> go (top + rowHeight * fromIntegral (length texts)) rest
+            where
+                top = from + 12
+                texts =
+                    concatMap
+                        (wrapped (floor ((view.right - view.left) / letterWidth letterSize)))
+                        [credit.use, credit.owner, credit.license, credit.url]
+
+-- | How far the licenses can be scrolled on a display of this size.
+scrollEnd :: Size -> Double
+scrollEnd size = max 0 (maximum (fst <$> creditLines view) + rowHeight - (view.bottom - view.top))
+    where
+        view = licenseView size
+
+-- | A text in lines of at most so many characters, broken at spaces, or in a
+-- word that is longer than a line.
+wrapped :: Int -> Text -> [Text]
+wrapped most text
+    | most <= 0 = [text]
+    | otherwise = go [] (concatMap (Text.chunksOf most) (Text.words text))
+    where
+        go line [] = [Text.unwords (reverse line) | not (null line)]
+        go line (word : rest)
+            | null line || Text.length (Text.unwords (reverse (word : line))) <= most = go (word : line) rest
+            | otherwise = Text.unwords (reverse line) : go [word] rest
