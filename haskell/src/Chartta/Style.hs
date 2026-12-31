@@ -100,7 +100,7 @@ openStreetMap =
            , line "minor_road" (ofKind "roads" ["minor_road", "other"]) [wide 1.5] "#9a9a9a"
            , line "major_road" (ofKind "roads" ["major_road", "highway"]) [wide 2.5] "#d08a30"
            , line "rail" (ofKind "roads" ["rail"]) [wide 1.5] "#555555"
-           , line "track" (paths ["track"]) [wide 1.5, dashes 4 2] "#8a6a3a"
+           , line "track" (paths ["track"]) [wide 1.5, dashes 4 2] "#2f2f2f"
            , line "footpath" (paths ["path", "footway", "bridleway", "steps", "cycleway"]) [wide 1.5, dashes 2 1.5] "#b03a2e"
            , label "peak" (ofKind "pois" ["peak"] <> ["minzoom" .= (12 :: Int)]) (toJSON (12 :: Int)) "#5a4632"
            , label
@@ -157,8 +157,8 @@ openStreetMap =
 -- the zoom, a heavier one on every fifth, and those ones' heights.
 contourLines :: [(Text, [Pair])]
 contourLines =
-    [ line "contour" (every 1) ["line-width" .= (0.7 :: Double)] "#b38659"
-    , line "index_contour" (every 5) ["line-width" .= (1.4 :: Double)] "#915828"
+    [ line "contour" (every 1) ["line-width" .= (0.7 :: Double)] "#c09a78"
+    , line "index_contour" (every 5) ["line-width" .= (1.1 :: Double)] "#a87450"
     , drawn
         "symbol"
         "contour_height"
@@ -169,23 +169,33 @@ contourLines =
                 , "text-field" .= expression "to-string" [get "ele"]
                 , "text-font" .= ["NotoSansRegular" :: Text]
                 , "text-size" .= (11 :: Int)
+                  -- The digits' halos overlap, hiding the line between any two.
+                , "text-letter-spacing" .= (-0.05 :: Double)
                 ]
-        , "paint" .= object ["text-color" .= ("#915828" :: Text), "text-halo-color" .= ("#f4f1e8" :: Text), "text-halo-width" .= (2 :: Int)]
+        , "paint"
+            .= object
+                [ "text-color" .= ("#8f5a35" :: Text)
+                , "text-halo-color" .= ("#f4f1e8" :: Text)
+                  -- As wide as MapLibre draws one, a quarter of the size.
+                , "text-halo-width" .= (2.75 :: Double)
+                ]
         ]
     ]
     where
         every nth =
             [from "contour", "filter" .= expression "==" [expression "%" [get "ele", step nth], toJSON (0 :: Int)]]
-        -- How far apart they are, in meters, below zoom 12 and from each zoom on:
+        -- How far apart they are, in meters, below zoom 4 and from each zoom on:
         -- as in the pipeline's contourSteps.
         step :: Int -> Value
         step nth =
             expression
                 "step"
                 ( expression "zoom" []
-                    : toJSON (50 * nth)
+                    : toJSON (1000 * nth)
                     : concat
-                        [[toJSON zoom, toJSON (meters * nth)] | (zoom, meters) <- [(12 :: Int, 20), (13, 10), (14, 5)]]
+                        [ [toJSON zoom, toJSON (meters * nth)]
+                        | (zoom, meters) <- [(4 :: Int, 500), (6, 200), (8, 100), (10, 50), (12, 20), (13, 10), (14, 5)]
+                        ]
                 )
 
 line :: Text -> [Pair] -> [Pair] -> Text -> (Text, [Pair])
