@@ -1,0 +1,210 @@
+# Plan: chartta in Haskell
+
+Build chartta again in Haskell on katdroid, one visible piece at a time,
+beside the Flutter app until it can take its place. The first milestone is a
+trial on the Pixel, because the main unknown is whether the map draws fast
+enough.
+
+The project ends with one app. If everything works, the Flutter app is
+dropped. If the Haskell app is too slow, it is dropped instead.
+
+## Context
+
+chartta is a Flutter app: 10,893 lines of Dart and 5,567 lines of tests. Of
+the app, 6,061 lines import neither Flutter, MapLibre nor a phone plugin.
+They are functions over data, and carry over to Haskell almost as they are.
+
+katdroid can now build what chartta needs: SQLite, GPS in a foreground
+service, a MapLibre map, and saved edits running on the phone in about a
+second.
+
+What isn't known is the map's speed. On a tiny map, MapLibre's Android
+library took 12 to 16 ms per frame at the median, and the Pixel allows 16.7
+ms.
+
+## Goals
+
+- chartta does what the Flutter app does, following DESIGN.md, with all its
+  logic in Haskell.
+- It opens the store that the Flutter app wrote, and loses nothing in it.
+- The map moves at least as smoothly as it does today.
+- A saved edit shows on the phone within about two seconds.
+
+## Non-goals
+
+- Making katdroid usable by others, Haskellers or not, with a clean line
+  between its base and the Haskell layer on it. That is a project of its
+  own, if the Haskell app is kept.
+- New features or a new design along the way.
+- Rewriting `pipeline/` (Dart) or `chart/` (JavaScript). The app shares only
+  file formats and an HTTP interface with them.
+- Vector tiles made from MML's data, iOS, and publishing on Google Play.
+
+## Design
+
+**A pure core with a thin Android edge.** The core is `step :: State ->
+Event -> (State, [Effect])`, with a second function from the state to what
+is on the screen. State that `main.dart` keeps in its widget today moves
+into the core. The edge turns Android's calls into events and performs
+effects.
+
+**The core is tested on the desktop.** It has a cabal file and a tasty
+suite, and ghcid runs both without a phone. The Dart tests are ported with
+each piece, as its specification. The stores in `app/test/store/corpus/` are
+read as they are.
+
+**Soft keys and windows are a drawing that Haskell computes.** It is a list
+of texts, lines and shapes with positions. One small Java view plays it back
+and passes touches to Haskell, which finds the key or lets the map have the
+touch. The labels are in a fixed-width font, so Haskell can lay them out and
+test them without Android. Only the text prompt needs a real Android text
+field, for its keyboard.
+
+**Everything tied to a place on Earth is a layer of the map.** That covers
+waypoints, their labels, route lines, chevrons and the phone's position. In
+katdroid's trial, Android views came off the map in one of two fast swipes.
+chartta's symbols and inverse-video labels go in as images made from the
+same shapes as the keys.
+
+**Downloads use Haskell's own HTTP client.** The same code can then be run
+on the desktop against the local chart service, as `app/tool/fetch.dart`
+does now. Whether it finds Android's TLS certificates is untried. The
+fallback is Android's client.
+
+**Code goes in `haskell/`, beside `app/`.** It takes the name `app/` when
+the Flutter app is deleted.
+
+## Milestones
+
+Each ends in something to see on the phone. Phone checks are gathered into
+one run per milestone.
+
+### 1. The map is fast enough
+
+A throwaway trial, made from katdroid's map app.
+
+1. It draws the Pallas area over the world overview, once from OpenStreetMap
+   vector sheets and once from MML's raster, in chartta's style. A route of
+   twenty waypoints is on it with chartta's own symbols, and the position
+   changes every second.
+2. The trial and today's app make the same moves on the Pixel: a slow drag,
+   fast swipes, and a pinch through the zoom levels. Frame times are
+   compared.
+
+**Passes if** both maps are at least as smooth as today's app. The target is
+95% of frames within 16.7 ms.
+
+**If it fails,** tune the style and the way MapLibre draws first. After that
+comes MapLibre's C API, which today's app is built on. That is another
+choice of map library, for the author to make.
+
+### 2. chartta opens
+
+1. katdroid lets an app set its signing key and version.
+2. `haskell/` has the core, its tests and the ghcid loop, and builds an APK
+   that installs beside the Flutter app.
+3. The map draws the sheets already on the phone, takes only chartta's
+   gestures, and reopens where it was left.
+4. The soft keys work for the map itself: N-UP, ZOOM, and SHOW with GRID,
+   BRIGHT and HUE. They stay clear of Android's bars.
+5. The map credit shows in the advisory strip, and UTIL opens the LICENSE
+   page.
+
+Demo: open it, move the map, turn the hue, then change a label in the code
+and see it change on the phone.
+
+### 3. It knows where you are
+
+1. The phone's position is on the map, with its accuracy and age, and the
+   crosshairs keep the map on it.
+2. Tracking goes on with the screen off.
+3. The position window and the location advisories show, with location off,
+   refused or lost.
+
+It takes one source of positions at a time. katdroid's GPS app listens to
+all of them, and a rough network position between GPS ones could count as
+reaching a waypoint.
+
+Demo: a walk with the phone in a pocket.
+
+### 4. The map comes by itself
+
+1. Sheets are fetched as the map is zoomed in, resumed after a lost
+   connection, and checked against their hash.
+2. Progress, the download advisories and DELETE MAPS work.
+
+The phone check uses the chart service on the workstation, as
+chart.chartta.fi isn't deployed.
+
+Demo: delete the maps, zoom in on Pallas, and turn airplane mode on and off
+halfway.
+
+### 5. Points
+
+1. Waypoints show on the map, and a tap reviews one.
+2. ADD, EDIT and DEL work, with the text prompts and the box that selects
+   many.
+3. PT MENU lists them, with elevations from the elevation sheets.
+
+Demo: plan a day's stops by hand.
+
+### 6. Routes
+
+1. ADD, DRAW, DEL, DIR and REVERSE edit the current route, drawn with its
+   chevrons.
+2. RT MENU shows the routes, with the preview map.
+3. Navigation works along the route: next waypoint, magnetic heading,
+   closing speed and time left.
+
+Demo: draw a route and walk its first legs.
+
+### 7. It replaces the Flutter app
+
+1. The Haskell app installs as an update over the Flutter one, and the
+   points, routes and settings are still there.
+2. The author uses it for real for a while, and what turns up is fixed.
+3. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
+   the Haskell one.
+
+Demo: the update, on the author's phone.
+
+## Cross-cutting
+
+- **The Flutter app meanwhile.** It gets new features until milestone 1
+  passes, and only fixes after that, so that no feature is built twice.
+- **Signing.** Android accepts the update only if it is signed with the
+  installed app's key. The Flutter app's build file uses the debug key of
+  the machine that built it. `apksigner` can hand over from that key to one
+  of chartta's own, which is untried. The author makes and keeps that key.
+- **Saved state.** ARCHITECTURE.md's rule stays: any build reads any other
+  build's store and never damages what it doesn't understand. Until
+  milestone 7 the two apps have separate stores, and the Flutter app's can
+  be copied across for testing.
+- **Map credit.** The two minutes that the credit shows today are more than
+  the five seconds that [OpenStreetMap's
+  guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
+  ask for, as long as the license stays easy to find. The LICENSE page also
+  needs ESA WorldCover (CC BY 4.0), the source of the OpenStreetMap map's
+  land cover. Today's app lacks it too.
+- **Reloading code.** Threads must end before new code from ghcid takes
+  over. A download then resumes from its partial file.
+- **Speed while developing.** Interpreted Haskell was about 9 times slower
+  than compiled in one test. If redrawing the keys lags, that part moves to
+  a compiled package.
+- **Screen readers.** Keys drawn in one view are invisible to TalkBack
+  unless described to it. Flutter does some of this by itself, and this plan
+  doesn't.
+
+## Alternatives
+
+- **Port the whole core first, then the screens.** The core would be quick
+  to test, but nothing would be on the phone for a long time, and the map's
+  speed would be learned last.
+- **Android's own buttons and text views for the keys.** They bring screen
+  reader support, but every one is several calls from Haskell to Java, and
+  the layout can only be checked on a phone.
+- **Kotlin and Compose for the screens.** Well trodden, but the logic of the
+  display would be split between two languages, and Compose code is outside
+  the fast loop.
+- **Keep Flutter's screens over a Haskell core.** The least work, but it
+  keeps both toolchains and two kinds of reload.
