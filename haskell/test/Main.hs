@@ -2,8 +2,10 @@ module Main (main) where
 
 import Test.Tasty (defaultMain, testGroup)
 
+import ArrivalTest qualified
 import CameraTest qualified
 import CertificatesTest qualified
+import ClosingTest qualified
 import DocumentsTest qualified
 import DownloadsTest qualified
 import ElevationTest qualified
@@ -28,8 +30,10 @@ main =
     defaultMain $
         testGroup
             "chartta"
-            [ CameraTest.tests
+            [ ArrivalTest.tests
+            , CameraTest.tests
             , CertificatesTest.tests
+            , ClosingTest.tests
             , DocumentsTest.tests
             , DownloadsTest.tests
             , ElevationTest.tests

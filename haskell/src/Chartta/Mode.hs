@@ -29,6 +29,7 @@ module Chartta.Mode
     , routePageIn
     , onRoutePage
     , showsPosition
+    , showsAhead
     , softKeys
     , press
     )
@@ -76,6 +77,8 @@ data MapPage = MapPage
     , menu :: Maybe Menu
     , position :: Visibility
       -- ^ The window that says where the phone is.
+    , ahead :: Visibility
+      -- ^ The window that says how far navigation's destination is.
     , frame :: Visibility
       -- ^ The bezel's button lines and the control area's frame.
     , grid :: Visibility
@@ -120,6 +123,7 @@ data Action
     | -- | The crosshairs.
       ToggleCenter
     | TogglePosition
+    | ToggleAhead
     | ToggleShow
     | ToggleUtil
     | TogglePoint
@@ -208,6 +212,7 @@ mapPage =
         , subPage = NoSubPage
         , menu = Nothing
         , position = Hidden
+        , ahead = Hidden
         , frame = Shown
         , grid = Shown
         }
@@ -222,8 +227,15 @@ mapOf = \case
 
 -- | Whether the window that says where the phone is has its place.
 showsPosition :: Mode -> Bool
-showsPosition = \case
-    MapMode page -> page.position == Shown && page.subPage `elem` [NoSubPage, ShowSubPage]
+showsPosition = showing (.position)
+
+-- | Whether the window that says how far navigation's destination is does.
+showsAhead :: Mode -> Bool
+showsAhead = showing (.ahead)
+
+showing :: (MapPage -> Visibility) -> Mode -> Bool
+showing which = \case
+    MapMode page -> which page == Shown && page.subPage `elem` [NoSubPage, ShowSubPage]
     LicenseMode _ -> False
     PointMenuMode _ _ -> False
     RouteMenuMode _ _ -> False
@@ -330,7 +342,7 @@ mapKeys points page =
                 , Just (SoftKey "BRIGHT" Nowhere Plain (Open BrightnessMenu))
                   -- The TSD has it at T5 of its MAP sub-page.
                 , Just (SoftKey "GRID" Nowhere (boxedIf (page.grid == Shown)) ToggleGrid)
-                , Nothing
+                , Just (SoftKey "WAYPOINT DATA" Nowhere (boxedIf (page.ahead == Shown)) ToggleAhead)
                 , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
                 ]
             (_, UtilSubPage) -> [Nothing, Nothing, Nothing, Just (SoftKey "DELETE\nMAPS" Nowhere Plain AskToDeleteMaps)]
@@ -460,6 +472,7 @@ pressed action mode = case (mode, action) of
     (MapMode page, ToggleCenter) ->
         MapMode page{centering = case page.centering of Loose -> OnPosition; OnPosition -> Loose}
     (MapMode page, TogglePosition) -> MapMode page{position = other page.position}
+    (MapMode page, ToggleAhead) -> MapMode page{ahead = other page.ahead}
     (MapMode page, ToggleShow) -> MapMode (toggled ShowSubPage page)
     (MapMode page, ToggleUtil) ->
         MapMode page{subPage = if inUtil page then NoSubPage else UtilSubPage, menu = Nothing}

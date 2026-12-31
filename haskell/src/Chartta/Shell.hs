@@ -21,8 +21,10 @@ import Data.Maybe (catMaybes)
 import Data.Set (Set)
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Numeric (showFFloat)
 
 import Chartta.Camera (Point (..), Size (..))
+import Chartta.Closing (Ahead (..))
 import Chartta.Credits (Credit (..), credits)
 import Chartta.Drawing (Rect (..), Shape (..), Stroke (..), letterSize, letterWidth, lineAscent, lineHeight)
 import Chartta.Look (Color (..), black, chromeInk, faded, gridSquare, white)
@@ -49,6 +51,7 @@ import Chartta.Mode
 import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (PointAction (..), Prompt (..), TextPrompt (..))
 import Chartta.Points (Points, typeName)
+import Chartta.Review (eteText)
 import Chartta.RouteMenu (Band (..), Column (..), Picking (..), RoutesAction (..), columnsShown)
 import Chartta.RoutePage (RouteAction (..), Window (..), rowsShown)
 import Chartta.RoutePage qualified as RoutePage
@@ -68,6 +71,9 @@ data Screen = Screen
     , position :: Maybe [Text]
       -- ^ The lines of the window that says where the phone is.
     , positionFreshness :: Freshness
+    , heading :: Maybe Text
+      -- ^ What a compass reads toward navigation's destination.
+    , ahead :: Maybe Ahead
     , points :: Points
     , review :: Maybe [Text]
       -- ^ What is said of the point under review.
@@ -198,7 +204,9 @@ pieces screen
             <> column RightSide keys.right
             <> [topKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.top]
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
-            <> [ infoWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
+            <> [headingBox size fresh text | Just text <- [screen.heading]]
+            <> [aheadWindow size fresh it | Just it <- [screen.ahead]]
+            <> [ infoWindow size fresh lines'
                | Just lines' <- [screen.position]
                ]
             <> [infoWindow size ink lines' | Just lines' <- [screen.review], screen.prompt == Nothing]
@@ -215,6 +223,8 @@ pieces screen
         size = screen.size
         page = mapOf screen.mode
         ink = chromeInk screen.hue
+        -- Of what depends on where the phone is.
+        fresh = if screen.positionFreshness == Stale then faded 0.5 ink else ink
         keys = softKeys screen.offLimits screen.points screen.mode
         column side slots = [sideKey size ink side slot key | (slot, Just key) <- zip [0 ..] slots]
         menuPiece menu = case menu of
@@ -712,6 +722,63 @@ statusWindow size ink place text =
         bottom = size.height - topRowBottom - keyHeight + labelBaseline - place * (high + 2)
         rect = Rect{left = right - wide, top = bottom - high, right, bottom}
         at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
+
+-- | Between the bottom row's middle keys, on the line that their labels stand on.
+headingBox :: Size -> Color -> Text -> Piece
+headingBox size ink text =
+    Piece
+        [Box rect (high / 2) (Just black) (Just (Stroke ink boxWidth)), Words at large ink (Just black) text]
+        [(rect, Dead)]
+    where
+        -- Than the keys'.
+        large = 16
+        high = lineHeight large + 2 * (1 + boxWidth)
+        wide = letterWidth large * fromIntegral (Text.length text) + 2 * (6 + boxWidth)
+        bottom = size.height - edgeMargin - textInset - lineRoom
+        rect = Rect{left = (size.width - wide) / 2, top = bottom - high, right = (size.width + wide) / 2, bottom}
+        at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
+
+-- | Navigation's destination and how far that is, over the speed toward it and
+-- the time left, in fixed columns: the numbers are the larger.
+aheadWindow :: Size -> Color -> Ahead -> Piece
+aheadWindow size ink it =
+    Piece
+        ( Box rect 8 (Just black) (Just (Stroke ink boxWidth))
+            : [ small nameAt it.name
+              , big (numbersEnd - bigWidth distance) firstLine distance
+              , small numbersEnd (" " <> unit)
+              , big nameAt secondLine (Text.justifyRight 3 ' ' (whole (maybe 0 id it.speed)))
+              ]
+                <> [big (numbersEnd - bigWidth text) secondLine text | Just text <- [eteText <$> it.time]]
+        )
+        [(rect, Dead)]
+    where
+        (distance, unit) = case it.distance of
+            Nothing -> ("", "")
+            Just km
+                -- As whole meters.
+                | km < 0.2 -> (whole (km * 1000), "M")
+                | otherwise -> (Text.pack (showFFloat (Just 1) km ""), "KM")
+        whole value = Text.pack (show (round value :: Int))
+        large = 19
+        bigWidth text = letterWidth large * fromIntegral (Text.length text)
+        big x y text = Words Point{x, y} large ink (Just black) text
+        -- On the first line of the larger.
+        small x = label ink Point{x, y = firstLine + lineAscent large - lineAscent letterSize}
+        nameAt = rect.left + windowInset
+        numbersEnd = nameAt + 3 * letterWidth letterSize + 7 * letterWidth large
+        firstLine = rect.top + boxWidth + lineRoom
+        secondLine = firstLine + lineHeight large
+        left = (rowsInset - 0.5) * rowPitch size.width
+        -- Only its border is behind the window of the phone's place.
+        bottom = size.height - keyHeight - edgeMargin - windowHeight 2 + boxWidth
+        rect =
+            Rect
+                { left
+                , top = bottom - 2 * (lineHeight large + lineRoom + boxWidth)
+                , right = left + 2 * windowInset + 6 * letterWidth letterSize + 7 * letterWidth large
+                , bottom
+                }
 
 -- | Where the phone is, or what is known of a point, just above the bottom
 -- row, where the TSD's review window sits.

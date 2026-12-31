@@ -11,6 +11,7 @@ import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 import Test.Tasty.QuickCheck (Positive (..), conjoin, counterexample, testProperty, (===))
 
 import Chartta.Camera (Place (..), Point (..), Size (..))
+import Chartta.Closing (Ahead (..))
 import Chartta.Credits
 import Chartta.Drawing
 import Chartta.Mode
@@ -51,6 +52,11 @@ shownWith lines' mode =
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
         , positionFreshness = Live
+        , heading = case mode of MapMode _ -> Just "167"; _ -> Nothing
+        , ahead =
+            if showsAhead mode
+                then Just Ahead{name = "W12", distance = Just 12.34, speed = Just 3.6, time = Just 4000}
+                else Nothing
         , points = reviewable
         , review = Nothing
         , prompt = maybe (prompted =<< routePageIn mode) (promptOf Nothing reviewable) (pointPageIn mode)
@@ -70,7 +76,7 @@ planned =
 -- | Every page and sub-page, with each menu that can be open there.
 modes :: [Mode]
 modes =
-    [MapMode mapPage{subPage, menu} | subPage <- subPages, menu <- Nothing : (Just <$> [minBound ..])]
+    [MapMode mapPage{subPage, menu, ahead = Shown} | subPage <- subPages, menu <- Nothing : (Just <$> [minBound ..])]
         <> [LicenseMode mapPage{subPage = UtilSubPage}]
         <> [ PointMenuMode mapPage{subPage = PointSubPage PointPage{reviewing = Just 3, format = Reviewing Quiet}} open
            | open <- [Nothing, Just 3]
@@ -174,6 +180,15 @@ tests =
             targetAt (with page) (middleOf second) @?= Just (InRows (Just (OnRoute (PressRow 1))))
             targetAt (with page) (middleOf end) @?= Just (InRows (Just (OnRoute (PressRow 2))))
             targetAt (with page{picked = Nothing}) (middleOf end) @?= Just (InRows Nothing)
+        , testCase "how far the destination is shows in fixed columns: whole meters when near, blank when unknown" $ do
+            let shows' it = filter (not . Text.null . Text.strip . fst) (written (drawing (shown (MapMode mapPage{grid = Hidden})){advisories = [], ahead = Just it, heading = Nothing}))
+                texts it = [Text.strip text | (text, rect) <- shows' it, rect.top > 700, rect.bottom < 780]
+                far = Ahead{name = "W02", distance = Just 1.25, speed = Just 3.6, time = Just 1200}
+                start text it = maybe (-1) (.right) (lookup text (shows' it))
+            texts far @?= ["W02", "1.2", "KM", "4", "00:20"]
+            texts far{distance = Just 0.123, speed = Nothing, time = Just 100} @?= ["W02", "123", "M", "0", "1:40"]
+            texts Ahead{name = "", distance = Nothing, speed = Nothing, time = Nothing} @?= ["0"]
+            assertBool "one under the other" (abs (start "1.2" far - start "00:20" far) < 1e-9)
         , testCase "a menu shows its value, and takes touches in place of the column" $ do
             for_ [(BrightnessMenu, "70%"), (HueMenu, "120°"), (ZoomMenu, "OUT")] $ \(menu, text) -> do
                 let screen = shown (MapMode mapPage{subPage = ShowSubPage, menu = Just menu})
