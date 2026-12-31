@@ -157,7 +157,7 @@ reaching a waypoint.
 
 Demo: a walk with the phone in a pocket.
 
-### 4. The map comes by itself
+### 4. The map comes by itself (passed 2026-12-31, but for the demo)
 
 1. Sheets are fetched as the map is zoomed in, resumed after a lost
    connection, and checked against their hash: every map first, then the
