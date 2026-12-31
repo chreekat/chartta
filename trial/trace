@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Records what the phone's threads, screen and GPU do while an app is pinched,
+# for https://ui.perfetto.dev. Run after compare, whose apps, compiled Java and
+# laid out sheets it uses, for a map that compare laid out last:
+#
+#   trace MOVES OUT APP
+#
+# APP is trial, trial+WORD or today.
+set -euo pipefail
+moves=$1 out=$2 app=$3
+if [[ $app = trial* ]]; then
+    package=net.chreekat.chartta.maptrial activity=$package/.MainActivity
+else
+    package=net.chreekat.chartta.trial activity=$package/net.chreekat.chartta.MainActivity
+fi
+on_phone=/data/local/tmp/chartta-trial
+trace=/data/misc/perfetto-traces/chartta-trial
+mkdir -p "$out"
+adb shell "rm -rf $on_phone; mkdir -p $on_phone"
+trap 'adb shell "rm -rf $on_phone $trace; am force-stop $package"' EXIT
+adb push "$moves" $on_phone/moves
+adb shell chmod 755 $on_phone/moves
+adb shell am start -S -W -n $activity --es tune "$app" > /dev/null
+sleep 12
+layer=$(adb shell dumpsys SurfaceFlinger --list | grep -F $package | grep SurfaceView | grep BLAST | tail -1 | sed 's/^RequestedLayerState{//; s/ parentId=.*//')
+adb shell "perfetto -c - --txt -o $trace" > "$out/perfetto.log" 2>&1 <<EOF &
+buffers { size_kb: 131072 fill_policy: DISCARD }
+duration_ms: 34000
+data_sources { config { name: "linux.ftrace" ftrace_config {
+    ftrace_events: "sched/sched_switch"
+    ftrace_events: "sched/sched_waking"
+    ftrace_events: "power/cpu_frequency"
+    ftrace_events: "power/gpu_frequency"
+    ftrace_events: "power/gpu_work_period"
+    atrace_categories: "gfx"
+    atrace_categories: "view"
+    atrace_categories: "input"
+    atrace_categories: "sched"
+    atrace_apps: "$package"
+    buffer_size_kb: 16384
+    drain_period_ms: 250
+} } }
+data_sources { config { name: "linux.process_stats" process_stats_config { scan_all_processes_on_start: true } } }
+data_sources { config { name: "android.surfaceflinger.frametimeline" } }
+data_sources { config { name: "gpu.renderstages" } }
+EOF
+sleep 3
+adb shell "$on_phone/moves '$layer' pinches" > "$out/trace-$app-1.txt"
+wait $! || { tail -5 "$out/perfetto.log"; exit 1; }
+adb logcat -d -v monotonic -v usec -s katdroid:I flutter:I > "$out/trace-$app-1.log"
+adb exec-out cat $trace | gzip > "$out/trace-$app.perfetto.gz"
+ls -l "$out"
