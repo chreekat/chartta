@@ -1900,21 +1900,6 @@ void utilTests() {
     expect(step(asking, Action.toggleUtil), (const MapMode(), null));
   });
 
-  test('CONTOURS at L3, on at first, boxed while shown, and toggling them; '
-      'not while DELETE MAPS asks', () {
-    const util = MapMode(subPage: UtilSubPage());
-    expect(softKeys(util).left[2], (
-      label: 'CONTOURS',
-      opens: Opens.nothing,
-      display: KeyDisplay.boxed,
-      action: Action.toggleContours,
-    ));
-    final (without, _) = step(util, Action.toggleContours);
-    expect((without as MapMode).contours, Contours.hidden);
-    expect(softKeys(without).left[2]?.display, KeyDisplay.plain);
-    expect(step(without, Action.toggleContours), (util, null));
-  });
-
   test('LICENSE at B2 in place of POINT, no ROUTE, and FRAME at R6, on at '
       'first, boxed while shown, and toggling it', () {
     const util = MapMode(subPage: UtilSubPage());

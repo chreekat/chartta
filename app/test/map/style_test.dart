@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:chartta/map/archive.dart';
 import 'package:chartta/map/style.dart';
 import 'package:test/test.dart';
 
@@ -11,6 +12,19 @@ void main() {
       'source': '9/290/122',
       'paint': {'raster-brightness-max': 0.5},
     });
+  });
+
+  test('a source names the zooms its archive has, so that the deepest is '
+      'enlarged past them', () {
+    for (final kind in MapKind.values) {
+      final source = archiveSource('/data/map.pmtiles', (
+        kind: kind,
+        minZoom: 9,
+        maxZoom: 15,
+      ));
+      expect(source['url'], 'pmtiles://file:///data/map.pmtiles');
+      expect((source['minzoom'], source['maxzoom']), (9, 15));
+    }
   });
 
   group('the style', () {
@@ -52,7 +66,7 @@ void main() {
     final lines = contourLayersOf('9/1/2/contours', brightness: 0.5);
     expect(
       (lines.first['paint']! as Map)['line-color'],
-      colorText(dimmed(0xb38659, .5)),
+      colorText(dimmed(0xc09a78, .5)),
     );
     expect(lines.map((layer) => layer['source']).toSet(), {'9/1/2/contours'});
     final ids = [

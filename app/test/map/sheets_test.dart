@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:chartta/advisories/advisories.dart';
 import 'package:chartta/geo/geo.dart';
-import 'package:chartta/map/archive.dart';
 import 'package:chartta/map/fetch.dart';
 import 'package:chartta/map/sheets.dart';
 import 'package:path/path.dart' as p;
@@ -151,7 +150,7 @@ void main() {
         expect(asked, [map]);
         await end();
         expect(asked, [map, besideMap]);
-        expect(sheets.held, {_fine: MapKind.vector});
+        expect(sheets.held.keys, {_fine});
         await end();
         expect(asked.last, contours);
         await end();
@@ -169,6 +168,19 @@ void main() {
         expect(reopened.hasElevations(beside), isFalse);
       },
     );
+
+    test('contours come for every grid, the finest first', () async {
+      const coarse = (zoom: 6, column: 36, row: 15);
+      const world = (zoom: 0, column: 0, row: 0);
+      open().want({world, coarse, _fine});
+      for (var i = 0; i < 5; i++) {
+        await end();
+      }
+      expect(asked.sublist(3), [
+        for (final sheet in [_fine, coarse, world])
+          (sheet: sheet, archive: Archive.contours),
+      ]);
+    });
 
     test('an interrupted fetch goes on at once, and is no trouble', () async {
       final sheets = open()..want({_fine});

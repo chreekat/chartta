@@ -58,10 +58,13 @@ List<int> parseZoomRange(String text) {
 /// overview of the world, 0.
 const sheetZooms = [6, 9];
 
+/// The zooms of every grid of sheets, the overview's among them.
+const gridZooms = [0, ...sheetZooms];
+
 /// The deepest zoom of the sheets of the grid at [sheetZoom]; null for as
 /// deep as there are tiles.
-int? deepestIn(int sheetZoom) => switch (sheetZooms.indexOf(sheetZoom) + 1) {
-  final next when next < sheetZooms.length => sheetZooms[next] - 1,
+int? deepestIn(int sheetZoom) => switch (gridZooms.indexOf(sheetZoom) + 1) {
+  final next when next < gridZooms.length => gridZooms[next] - 1,
   _ => null,
 };
 

@@ -1,9 +1,22 @@
 import 'dart:convert';
 
+import 'archive.dart';
 import 'sheets.dart';
 
 /// The URL MapLibre reads the archive at [path] by.
 String archiveUrl(String path) => 'pmtiles://file://$path';
+
+/// The source of the archive at [path], holding [tiles]. MapLibre enlarges the
+/// tiles of the deepest zoom past it, where the source names it.
+Map<String, Object?> archiveSource(String path, MapTiles tiles) => {
+  'url': archiveUrl(path),
+  'minzoom': tiles.minZoom,
+  'maxzoom': tiles.maxZoom,
+  ...switch (tiles.kind) {
+    MapKind.raster => {'type': 'raster', 'tileSize': 256},
+    MapKind.vector => {'type': 'vector'},
+  },
+};
 
 /// The layer that draws the raster source [source], the `maastokartta` as
 /// the pipeline packed it, its white at [brightness]. Its id is the source's.
@@ -162,7 +175,16 @@ String aboveContours(String map) => '$map/water';
 
 /// How far apart the contours are drawn, in meters, from each zoom on. The
 /// pipeline's `contourSteps` are the same.
-const contourSteps = {11: 50, 12: 20, 13: 10, 14: 5};
+const contourSteps = {
+  0: 1000,
+  4: 500,
+  6: 200,
+  8: 100,
+  10: 50,
+  12: 20,
+  13: 10,
+  14: 5,
+};
 
 /// A filter for contours on every [nth] step of the zoom.
 List<Object?> _everyContour(int nth) => [
@@ -186,8 +208,8 @@ List<Object?> _everyContour(int nth) => [
 /// on every fifth, and those ones' heights.
 final List<OsmLayer> contourLayers = [
   for (final (id, nth, width, rgb) in [
-    ('contour', 1, 0.7, 0xb38659),
-    ('index_contour', 5, 1.4, 0x915828),
+    ('contour', 1, 0.7, 0xc09a78),
+    ('index_contour', 5, 1.1, 0xa87450),
   ])
     (
       layer: {
@@ -213,10 +235,13 @@ final List<OsmLayer> contourLayers = [
         ],
         'text-font': [labelFont],
         'text-size': 11,
+        // The digits' halos overlap, hiding the line between any two.
+        'text-letter-spacing': -0.05,
       },
-      'paint': {'text-halo-width': 2},
+      // As wide as MapLibre draws one, a quarter of the size.
+      'paint': {'text-halo-width': 2.75},
     },
-    colors: {'text-color': 0x915828, 'text-halo-color': 0xf4f1e8},
+    colors: {'text-color': 0x8f5a35, 'text-halo-color': 0xf4f1e8},
   ),
 ];
 
@@ -365,7 +390,7 @@ final List<OsmLayer> osmLayers = [
         'line-dasharray': [4, 2],
       },
     },
-    colors: {'line-color': 0x8a6a3a},
+    colors: {'line-color': 0x2f2f2f},
   ),
   (
     layer: {

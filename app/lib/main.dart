@@ -214,7 +214,9 @@ class _MapPageState extends State<MapPage> {
   );
 
   /// Whose the sheets on the phone are.
-  Set<Advisory> get _credits => {...?_files?.sheets.held.values.map(creditFor)};
+  Set<Advisory> get _credits => {
+    ...?_files?.sheets.held.values.map((tiles) => creditFor(tiles.kind)),
+  };
 
   /// When each of [_credits] came into force.
   Map<Advisory, DateTime> _creditsSince = const {};
@@ -638,20 +640,17 @@ class _MapPageState extends State<MapPage> {
                 ),
                 map: MapView(
                   sheets: {
-                    for (final MapEntry(key: sheet, value: kind)
+                    for (final MapEntry(key: sheet, value: tiles)
                         in sheets.held.entries)
                       sheet: (
                         path: sheets.fileOf(sheet, Archive.map),
-                        kind: kind,
-                        contours: switch ((
-                          mapOf(_mode).contours,
-                          sheets.contours[sheet],
-                        )) {
-                          (Contours.shown, final deepest?) => (
+                        tiles: tiles,
+                        contours: switch (sheets.contours[sheet]) {
+                          final deepest? => (
                             path: sheets.fileOf(sheet, Archive.contours),
                             deepest: deepest,
                           ),
-                          _ => null,
+                          null => null,
                         },
                       ),
                   },

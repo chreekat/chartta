@@ -326,7 +326,6 @@ final class MapMode extends Mode {
     this.waypointData = WaypointData.hidden,
     this.bezel = Bezel.shown,
     this.grid = Grid.shown,
-    this.contours = Contours.shown,
   });
 
   final MapOrientation orientation;
@@ -337,7 +336,6 @@ final class MapMode extends Mode {
   final WaypointData waypointData;
   final Bezel bezel;
   final Grid grid;
-  final Contours contours;
 
   MapMode copyWith({
     MapOrientation? orientation,
@@ -348,7 +346,6 @@ final class MapMode extends Mode {
     WaypointData? waypointData,
     Bezel? bezel,
     Grid? grid,
-    Contours? contours,
   }) => MapMode(
     orientation: orientation ?? this.orientation,
     centering: centering ?? this.centering,
@@ -358,7 +355,6 @@ final class MapMode extends Mode {
     waypointData: waypointData ?? this.waypointData,
     bezel: bezel ?? this.bezel,
     grid: grid ?? this.grid,
-    contours: contours ?? this.contours,
   );
 
   @override
@@ -371,8 +367,7 @@ final class MapMode extends Mode {
       other.presentPosition == presentPosition &&
       other.waypointData == waypointData &&
       other.bezel == bezel &&
-      other.grid == grid &&
-      other.contours == contours;
+      other.grid == grid;
 
   @override
   int get hashCode => Object.hash(
@@ -384,13 +379,12 @@ final class MapMode extends Mode {
     waypointData,
     bezel,
     grid,
-    contours,
   );
 
   @override
   String toString() =>
       'MapMode($orientation, $centering, $subPage, $menu, $presentPosition, '
-      '$waypointData, $bezel, $grid, $contours)';
+      '$waypointData, $bezel, $grid)';
 }
 
 /// What a press on a route does in the route menu.
@@ -517,9 +511,6 @@ enum Bezel { shown, hidden }
 /// Whether the grid and its status window show (SHOW's GRID).
 enum Grid { shown, hidden }
 
-/// Whether the map's contours show (UTIL's CONTOURS).
-enum Contours { shown, hidden }
-
 /// What a soft key press, or the end of an effect, sends.
 enum Action {
   toggleNorthUp,
@@ -560,9 +551,6 @@ enum Action {
 
   /// FRAME on the UTIL sub-page.
   toggleBezel,
-
-  /// CONTOURS on the UTIL sub-page.
-  toggleContours,
   toggleGrid,
 
   /// POINT> on the POINT sub-page.
@@ -782,7 +770,6 @@ SoftKeyLayout _softKeys(
     :final waypointData,
     :final bezel,
     :final grid,
-    :final contours,
   ) =>
     (
       top: [null, null, null, null],
@@ -858,18 +845,7 @@ SoftKeyLayout _softKeys(
             ],
             UtilSubPage(:final format) => [
               null,
-              switch (format) {
-                UtilFormat.plain => (
-                  label: 'CONTOURS',
-                  opens: Opens.nothing,
-                  display: switch (contours) {
-                    Contours.shown => KeyDisplay.boxed,
-                    Contours.hidden => KeyDisplay.plain,
-                  },
-                  action: Action.toggleContours,
-                ),
-                UtilFormat.deleteMaps => null,
-              },
+              null,
               switch (format) {
                 UtilFormat.plain => (
                   label: 'DELETE\nMAPS',
@@ -1361,15 +1337,6 @@ Mode _menuClosed(Mode mode) => switch (mode) {
       grid: switch (map.grid) {
         Grid.shown => Grid.hidden,
         Grid.hidden => Grid.shown,
-      },
-    ),
-    null,
-  ),
-  (final MapMode map, Action.toggleContours) => (
-    map.copyWith(
-      contours: switch (map.contours) {
-        Contours.shown => Contours.hidden,
-        Contours.hidden => Contours.shown,
       },
     ),
     null,

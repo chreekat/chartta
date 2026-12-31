@@ -162,8 +162,8 @@ class Sheets {
   final DateTime Function() clock;
 
   /// What the map of each sheet on the phone holds.
-  Map<Sheet, MapKind> get held => Map.unmodifiable(_held);
-  final _held = <Sheet, MapKind>{};
+  Map<Sheet, MapTiles> get held => Map.unmodifiable(_held);
+  final _held = <Sheet, MapTiles>{};
 
   /// Whether the phone holds [sheet]'s elevations.
   bool hasElevations(Sheet sheet) => _elevations.contains(sheet);
@@ -252,9 +252,9 @@ class Sheets {
     final (:sheet, :archive) = piece;
     switch (archive) {
       case Archive.map:
-        final kind = await mapKindOf(fileOf(sheet, archive));
-        if (kind == null) throw FetchFailure.notUnderstood;
-        _held[sheet] = kind;
+        final tiles = await mapTilesIn(fileOf(sheet, archive));
+        if (tiles == null) throw FetchFailure.notUnderstood;
+        _held[sheet] = tiles;
       case Archive.contours:
         final deepest = await contoursDepth(fileOf(sheet, archive));
         if (deepest == null) throw FetchFailure.notUnderstood;
@@ -285,8 +285,9 @@ class Sheets {
     }
   }
 
-  /// The next piece to ask for now, if any: every map before any contours, and
-  /// those before any elevations, both only for the maps held.
+  /// The next piece to ask for now, if any: every map before any contours, the
+  /// finest first, and those before any elevations, both only for the maps
+  /// held.
   Piece? _next() {
     final now = clock();
     if (_silence case (pause: _, :final until) when now.isBefore(until)) {
@@ -299,15 +300,17 @@ class Sheets {
     return [
       for (final sheet in _needed)
         if (!_held.containsKey(sheet)) (sheet: sheet, archive: Archive.map),
-      for (final (archive, has) in [
-        (Archive.contours, _contours.containsKey),
-        (Archive.elevation, hasElevations),
-      ])
+      for (final zoom in sheetZooms.reversed)
         for (final sheet in _needed)
-          if (sheet.zoom == sheetZooms.last &&
+          if (sheet.zoom == zoom &&
               _held.containsKey(sheet) &&
-              !has(sheet))
-            (sheet: sheet, archive: archive),
+              !_contours.containsKey(sheet))
+            (sheet: sheet, archive: Archive.contours),
+      for (final sheet in _needed)
+        if (sheet.zoom == sheetZooms.last &&
+            _held.containsKey(sheet) &&
+            !hasElevations(sheet))
+          (sheet: sheet, archive: Archive.elevation),
     ].where(due).firstOrNull;
   }
 
