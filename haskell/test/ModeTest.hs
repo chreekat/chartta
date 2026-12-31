@@ -62,12 +62,11 @@ tests =
             display util ToggleFrame @?= [Boxed]
             display util{frame = Hidden} ToggleFrame @?= [Plain]
             pressed show' [ToggleGrid] @?= MapMode show'{grid = Hidden}
-        , testCase "UTIL has LICENSE at B2, FRAME at R6 and CONTOURS at L3" $ do
+        , testCase "UTIL has LICENSE at B2 and FRAME at R6" $ do
             let keys = keysOf (pressed mapPage [ToggleUtil])
             labels keys.bottom @?= [Nothing, Just "LICENSE", Nothing, Just "UTIL"]
             labels keys.right @?= [Just "N-UP", Nothing, Just "ZOOM", Nothing, Nothing, Just "FRAME"]
-            labels keys.left @?= [Nothing, Nothing, Just "CONTOURS"]
-            (mapOf (pressed mapPage [ToggleUtil, ToggleContours])).contours @?= Hidden
+            labels keys.left @?= []
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}
                 page = pressed util [ToggleLicense]

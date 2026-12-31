@@ -38,7 +38,6 @@ data MapPage = MapPage
     , frame :: Visibility
       -- ^ The bezel's button lines and the control area's frame.
     , grid :: Visibility
-    , contours :: Visibility
     }
     deriving (Eq, Show)
 
@@ -66,7 +65,6 @@ data Action
     | ToggleLicense
     | ToggleFrame
     | ToggleGrid
-    | ToggleContours
     | Open Menu
     | CloseMenu
     deriving (Eq, Ord, Show)
@@ -108,7 +106,7 @@ data SoftKeys = SoftKeys
 -- | The map alone, as it is at first.
 mapPage :: MapPage
 mapPage =
-    MapPage{orientation = NorthUp, subPage = NoSubPage, menu = Nothing, frame = Shown, grid = Shown, contours = Shown}
+    MapPage{orientation = NorthUp, subPage = NoSubPage, menu = Nothing, frame = Shown, grid = Shown}
 
 -- | The map that a mode shows or returns to.
 mapOf :: Mode -> MapPage
@@ -151,8 +149,7 @@ mapKeys page =
                 , Nothing
                 , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
                 ]
-            (_, UtilSubPage) ->
-                [Nothing, Nothing, Just (SoftKey "CONTOURS" Nowhere (boxedIf (page.contours == Shown)) ToggleContours)]
+            (_, UtilSubPage) -> []
         , right =
             if page.menu == Just ZoomMenu
                 then []
@@ -191,7 +188,6 @@ press action mode = case (mode, action) of
     (MapMode page, ToggleLicense) -> LicenseMode page{menu = Nothing}
     (MapMode page, ToggleFrame) -> MapMode page{frame = other page.frame}
     (MapMode page, ToggleGrid) -> MapMode page{grid = other page.grid}
-    (MapMode page, ToggleContours) -> MapMode page{contours = other page.contours}
     (MapMode page, Open menu) -> MapMode page{menu = Just menu}
     (MapMode page, CloseMenu) -> MapMode page{menu = Nothing}
     (LicenseMode page, ToggleLicense) -> MapMode page

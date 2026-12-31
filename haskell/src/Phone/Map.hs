@@ -1,6 +1,6 @@
 -- | MapLibre's map view. The core has the camera and takes the gestures; this
 -- only shows what it is told.
-module Phone.Map (Chart (..), Heard (..), prepare, create, heard, begin, lifecycle, look, dim, reveal) where
+module Phone.Map (Chart (..), Heard (..), prepare, create, heard, begin, lifecycle, look, dim) where
 
 import Application (note)
 import Data.Aeson (Value, encode)
@@ -13,7 +13,6 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera (..), Place (..))
-import Chartta.Mode (Visibility (..))
 import Chartta.Style (dimLayer, dimness)
 
 data Chart = Chart
@@ -125,19 +124,6 @@ dim env styled brightness = do
             [L opacity]
             :: IO Object
     change env styled dimLayer property
-
--- | Shows or hides the layers of a Style with these ids.
-reveal :: Env -> Object -> [Text] -> Visibility -> IO ()
-reveal env styled layers visibility = for_ layers $ \layer -> do
-    word <- JNI.string env (case visibility of Shown -> "visible"; Hidden -> "none")
-    property <-
-        JNI.callStatic
-            env
-            "org/maplibre/android/style/layers/PropertyFactory"
-            "visibility"
-            "(Ljava/lang/String;)Lorg/maplibre/android/style/layers/PropertyValue;"
-            [L word]
-    change env styled layer property
 
 -- | Gives the layer of a Style with this id a PropertyValue.
 change :: Env -> Object -> Text -> Object -> IO ()

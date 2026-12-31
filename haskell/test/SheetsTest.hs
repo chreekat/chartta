@@ -66,11 +66,10 @@ tests =
         , testCase "the finer sheets are over the coarser" $
             layerIds (Map.fromList [(sheet, held Raster) | sheet <- [fine, world, coarse]])
                 @?= ["background", "0/0/0", "6/36/15", "9/290/122", dimLayer]
-        , testCase "contours are over the land's colors and under the water, and can be found to hide" $ do
+        , testCase "contours are over the land's colors and under the water" $ do
             let sheets = Map.singleton fine (held Vector :: Held){contours = Just "/contours"}
-                lines' = contourLayers sheets
+                lines' = ["9/290/122/contours/contour", "9/290/122/contours/index_contour", "9/290/122/contours/contour_height"]
                 (land, rest) = span (`notElem` lines') (layerIds sheets)
-            lines' @?= ["9/290/122/contours/contour", "9/290/122/contours/index_contour", "9/290/122/contours/contour_height"]
             last land @?= "9/290/122/military"
             take 4 rest @?= lines' <> ["9/290/122/water"]
         , testCase "the style reaches no network" $ do
