@@ -10,7 +10,7 @@ module App (handler) where
 import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate, finally)
-import Control.Monad (forM, forever, join)
+import Control.Monad (forM, forever)
 import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
@@ -26,14 +26,14 @@ import Text.Read (readMaybe)
 import Application (Event (..), Handler, application, note, onMain)
 import JNI (Env, Object, Value (..))
 import JNI qualified
-import Fingers (Fingers, follow, still)
+import Fingers (Fingers, camera, follow, still)
 import Marks (Ink (..), Mark (..), letters, picture, symbols)
 
 data App = App
     { shown :: IORef (Maybe Screen)
     , frames :: IORef [(Word64, [Double])]
     -- ^ When Haskell heard of each, how long its encoding and its drawing
-    -- took, in seconds, and the zoom by then, the last first.
+    -- took, in seconds, and where the map was by then, the last first.
     , clock :: ThreadId
     , stopped :: MVar ()
     }
@@ -46,6 +46,7 @@ data Screen = Screen
     , ours :: IORef (Maybe Object)
     -- ^ The map, once there is one.
     , fingers :: Fingers
+    , density :: Float
     }
 
 handler :: Handler
@@ -218,7 +219,7 @@ happened env app = \case
         JNI.run env frame "addView" "(Landroid/view/View;)V" [L view']
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L frame]
         events' <- JNI.new env "net/chreekat/chartta/maptrial/MapEvents" "(Landroid/content/Context;)V" [L activity]
-        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing <*> newIORef Nothing <*> still
+        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing <*> newIORef Nothing <*> still <*> densityOf env activity
         writeIORef (shown app) (Just screen)
         listen view' events' "addOnDidFailLoadingMapListener" (mapView <> "$OnDidFailLoadingMapListener")
         listen view' events' "addOnDidFinishRenderingMapListener" (mapView <> "$OnDidFinishRenderingMapListener")
@@ -236,9 +237,9 @@ happened env app = \case
     Told _ 4 times -> do
         took <- JNI.fromDoubles env times
         now <- getMonotonicTimeNSec
-        zoom <- readIORef (shown app) >>= traverse (readIORef . ours) >>= traverse (\chart -> JNI.call env chart "getZoom" "()D" []) . join
-        modifyIORef' (frames app) ((now, took <> [sum zoom]) :)
-    Told _ 5 touched -> onScreen (\screen -> readIORef (ours screen) >>= traverse_ (\chart -> follow env chart (fingers screen) touched))
+        there <- readIORef (shown app) >>= maybe (pure Nothing) (\screen -> readIORef (ours screen) >>= traverse (camera env (density screen)))
+        modifyIORef' (frames app) ((now, took <> concat there) :)
+    Told _ 5 touched -> onScreen (\screen -> readIORef (ours screen) >>= traverse_ (\chart -> follow env (density screen) chart (fingers screen) touched))
     Told _ 6 _ -> scaled "begins"
     Told _ 7 _ -> scaled "goes on"
     Told _ 8 _ -> scaled "ends"
@@ -288,9 +289,9 @@ begin env activity screen chart = do
     -- For a swipe to go on for 1.2 s, about as today's app has it.
     JNI.run env settings "setFlingAnimationBaseTime" "(J)V" [J 950]
     centre <- JNI.new env "org/maplibre/android/geometry/LatLng" "(DD)V" [D 68, D 24.1]
-    camera <-
+    initial <-
         JNI.callStatic env "org/maplibre/android/camera/CameraUpdateFactory" "newLatLngZoom" "(Lorg/maplibre/android/geometry/LatLng;D)Lorg/maplibre/android/camera/CameraUpdate;" [L centre, D 10] :: IO Object
-    JNI.run env chart "moveCamera" "(Lorg/maplibre/android/camera/CameraUpdate;)V" [L camera]
+    JNI.run env chart "moveCamera" "(Lorg/maplibre/android/camera/CameraUpdate;)V" [L initial]
     json <- JNI.string env =<< styled env activity
     builder <- JNI.new env "org/maplibre/android/maps/Style$Builder" "()V" []
     JNI.run env builder "fromJson" "(Ljava/lang/String;)Lorg/maplibre/android/maps/Style$Builder;" [L json]
@@ -299,14 +300,18 @@ begin env activity screen chart = do
 refresh :: String
 refresh = "org/maplibre/android/maps/renderer/MapRenderer$RenderingRefreshMode"
 
+densityOf :: Env -> Object -> IO Float
+densityOf env activity = do
+    resources <- JNI.call env activity "getResources" "()Landroid/content/res/Resources;" [] :: IO Object
+    metrics <- JNI.call env resources "getDisplayMetrics" "()Landroid/util/DisplayMetrics;" [] :: IO Object
+    -- JNI.hs reads no fields; this is the density.
+    JNI.callStatic env "android/util/TypedValue" "applyDimension" "(IFLandroid/util/DisplayMetrics;)F" [I 1, F 1, L metrics]
+
 -- | Gives the style its images, and finds the sources that change.
 dress :: Env -> Object -> Screen -> Object -> IO ()
 dress env activity screen style = do
     from <- getMonotonicTimeNSec
-    resources <- JNI.call env activity "getResources" "()Landroid/content/res/Resources;" [] :: IO Object
-    metrics <- JNI.call env resources "getDisplayMetrics" "()Landroid/util/DisplayMetrics;" [] :: IO Object
-    -- JNI.hs reads no fields; this is the density.
-    one <- JNI.callStatic env "android/util/TypedValue" "applyDimension" "(IFLandroid/util/DisplayMetrics;)F" [I 1, F 1, L metrics]
+    let one = density screen
     assets <- JNI.call env activity "getAssets" "()Landroid/content/res/AssetManager;" [] :: IO Object
     file <- JNI.string env "CharttaMono-Bold.ttf"
     face <- JNI.callStatic env "android/graphics/Typeface" "createFromAsset" "(Landroid/content/res/AssetManager;Ljava/lang/String;)Landroid/graphics/Typeface;" [L assets, L file]

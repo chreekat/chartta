@@ -4,6 +4,7 @@ log says of that time. Today's app shows its map through a texture, so for
 it the map's own images count too, as the app's log has them."""
 import bisect
 import collections
+import math
 import pathlib
 import re
 import sys
@@ -29,24 +30,41 @@ def moves(text):
 
 
 def images(log):
-    """When the map's images were ready, in today's app, in ns."""
-    return [int(float(t) * 1e9) for t in re.findall(r"^\s*(\d+\.\d+).*map frame", log, re.M)]
-
-
-def pinches(log):
-    """When MapLibre's own gestures began, went on and ended a pinch, in ns."""
-    return [(int(t) * 1000, what) for what, t in re.findall(r"a pinch (begins|goes on|ends) at us: (\d+)", log)]
+    """When the map's images were ready in today's app, in ns, and the zoom,
+    latitude and longitude each shows, if logged."""
+    found = re.findall(r"^\s*(\d+\.\d+).*map frame(?: (\S+) (\S+) (\S+))?", log, re.M)
+    return [(int(float(t) * 1e9), tuple(map(float, camera)) if all(camera) else None) for t, *camera in found]
 
 
 def drawn(log):
     """The trial's frames: when Haskell heard of each, in ns, the times its
-    encoding and drawing took, in ms, and then the map's zoom, if logged."""
+    encoding and drawing took, in ms, and then the same of the map."""
     found = []
     for line in re.findall(r"frames (\d[\d: ]*)", log):
         for frame in line.split():
-            end, *took = map(int, frame.split(":"))
-            found.append((end * 1000, [t / 1000 for t in took[:2]], took[2] / 1e6 if len(took) > 2 else None))
-    return sorted(found)
+            end, *rest = map(int, frame.split(":"))
+            camera = tuple(v / 1e6 for v in rest[2:]) if len(rest) == 5 else None
+            found.append((end * 1000, [t / 1000 for t in rest[:2]], camera))
+    return sorted(found, key=lambda frame: frame[0])
+
+
+def went(cameras, start, end, until):
+    """How far the map's center went, in dp at the zoom it began with, how
+    much closer it came, in how many steps, and the most ms between two of
+    them while the fingers moved. A frame may show a map that did not move."""
+    seen = [(t, c) for t, c in cameras if c and start - 50e6 <= t <= until]
+    if len(seen) < 2:
+        return None
+    steps = [(t, c) for (_, before), (t, c) in zip(seen, seen[1:]) if c != before]
+
+    def world(camera):
+        size = 512 * 2 ** seen[0][1][0]
+        latitude = math.radians(camera[1])
+        return size * camera[2] / 360, -size * math.asinh(math.tan(latitude)) / (2 * math.pi)
+
+    (x, y), (x2, y2) = world(seen[0][1]), world(seen[-1][1])
+    moving = [start] + [t for t, _ in steps if start <= t <= end] + [end]
+    return x2 - x, y2 - y, seen[-1][1][0] - seen[0][1][0], len(steps), max((b - a) / 1e6 for a, b in zip(moving, moving[1:]))
 
 
 def collections_of(path):
@@ -101,31 +119,22 @@ class Tally:
 
 def main():
     whole, parts = collections.defaultdict(Tally), collections.defaultdict(Tally)
-    late = []
+    late, journeys = [], collections.defaultdict(list)
     for path in sorted(pathlib.Path(sys.argv[1]).glob("*-*-*.txt")):
         maps, app, _ = path.stem.split("-")
         text, log = path.read_text(), path.with_suffix(".log").read_text(errors="replace")
         print(path.stem, "; ".join(text.splitlines()[:2]))
         of_map, frames_of_trial = images(log), drawn(log)
         ends = [end for end, _, _ in frames_of_trial]
-        pinched = pinches(log)
+        cameras = [(t, c) for t, _, c in frames_of_trial] or of_map
+        of_map = [t for t, _ in of_map]
         gcs = collections_of(path.with_suffix(".gc"))
         moving = gcs_moving = gaps = gaps_with_gc = 0
         for name, start, end, frames in moves(text):
             moving += end - start
-            if pinched and "pinch" in name:
-                mine = [((t - start) / 1e6, what) for t, what in pinched if start <= t <= end + 400e6]
-                ons = [t for t, what in mine if what == "goes on"]
-                rests = [f"{a:.0f}+{b - a:.0f}" for a, b in zip(ons, ons[1:]) if b - a > 25]
-                bounds = " ".join(f"{what} {t:.0f}" for t, what in mine if what != "goes on")
-                print(f"  {name}: {bounds}; {len(ons)} steps, with gaps {' '.join(rests) or 'none'}")
-            gcs_moving += sum(start <= g[0] <= end for g in gcs)
-            zooms = [(t, z) for t, _, z in frames_of_trial if z is not None and start <= t <= end + 100e6]
-            if zooms and "pinch" in name:
-                # A frame may be drawn while the map does not move.
-                steps = [(t, z) for (_, before), (t, z) in zip(zooms, zooms[1:]) if z != before]
-                waits = [(b - a) / 1e6 for (a, _), (b, _) in zip(steps, steps[1:])]
-                print(f"  {name}: zoom {zooms[0][1]:.2f} to {zooms[-1][1]:.2f} in {len(steps)} steps, at most {max(waits, default=0):.0f} ms apart")
+            moved = went(cameras, start, end, start + 1.9e9)
+            if moved:
+                journeys[maps, name, app].append(moved)
             for a, b in whole[maps, app].add(start, end, frames, "fling" in name):
                 during = [g for g in gcs if g[0] < b and g[1] > a]
                 gaps += 1
@@ -146,6 +155,11 @@ def main():
                 f"longest {took[-1]:.2f} ms, most live {max(g[4] for g in gcs) / 1e6:.1f} MB; "
                 f"{gcs_moving} during {moving / 1e9:.0f} s of moves; {gaps_with_gc} of {gaps} late frames had one"
             )
+    print("\nhow far the map went, the median of the runs, which should be alike in both apps:")
+    for key, all_went in sorted(journeys.items()):
+        x, y, closer, steps, wait = (sorted(values)[len(values) // 2] for values in zip(*all_went))
+        most = max(values[4] for values in all_went)
+        print(f"{' '.join(key):40} {x:5.0f} {y:5.0f} dp, zoom {closer:+.2f}, in {steps:3} steps, at most {wait:3.0f} ms apart, in the worst run {most:3.0f}")
     for tallies in whole, parts:
         print()
         for key, tally in sorted(tallies.items()):

@@ -15,7 +15,7 @@ if grep -q getApplicationSupportDirectory lib/main.dart; then echo "main.dart ha
 # Today's map is drawn beside the app's own frames and may lag behind them, so
 # the log is to say when a new image of it was ready.
 nix develop "path:$PWD" -c true
-sed -i "s/^    if (result.disposition == RenderResult.rendered) {/&\n      print('map frame');/" vendor/maplibre_native/lib/src/map_renderer.dart
-grep -q "print('map frame')" vendor/maplibre_native/lib/src/map_renderer.dart
+sed -i 's/^    if (result.disposition == RenderResult.rendered) {/&\n      final camera = result.view.camera;\n      print("map frame ${camera.zoom} ${camera.center.latitude} ${camera.center.longitude}");/' vendor/maplibre_native/lib/src/map_renderer.dart
+grep -q 'print("map frame' vendor/maplibre_native/lib/src/map_renderer.dart
 nix develop "path:$PWD" -c flutter build apk --release --target-platform android-arm64 --dart-define=CHART=http://127.0.0.1:9 >&2
 echo "$PWD/build/app/outputs/flutter-apk/app-release.apk"
