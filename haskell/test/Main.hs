@@ -9,6 +9,7 @@ import DownloadsTest qualified
 import FetchTest qualified
 import HandTest qualified
 import ModeTest qualified
+import PointPageTest qualified
 import PointsTest qualified
 import SheetsTest qualified
 import ShellTest qualified
@@ -28,6 +29,7 @@ main =
             , FetchTest.tests
             , HandTest.tests
             , ModeTest.tests
+            , PointPageTest.tests
             , PointsTest.tests
             , SheetsTest.tests
             , ShellTest.tests

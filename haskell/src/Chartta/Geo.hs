@@ -1,10 +1,13 @@
 -- | Places on the Earth, and what lies between them.
-module Chartta.Geo (distanceKm, bearingDegrees, headingText, circleAround, latLonText) where
+module Chartta.Geo (distanceKm, bearingDegrees, headingText, circleAround, latLonText, placeFromText) where
 
+import Control.Monad (guard)
+import Data.Char (isDigit)
 import Data.Fixed (mod')
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Numeric (showFFloat)
+import Text.Read (readMaybe)
 
 import Chartta.Camera (Place (..))
 
@@ -61,3 +64,37 @@ latLonText place = angle 'N' 'S' 2 place.lat <> " " <> angle 'E' 'W' 3 place.lon
                 <> Text.pack (showFFloat (Just 2) (fromIntegral hundredths / 100 :: Double) "")
             where
                 (whole, hundredths) = (round (abs degrees * 6000) :: Int) `divMod` 6000
+
+-- | The place in a text as 'latLonText' writes it, or as the TSD's keyboard
+-- takes it: a hemisphere, whole degrees in 2 or 3 digits, and minutes with a
+-- decimal point or as four digits, the last two hundredths. Case and the space
+-- between the parts don't matter.
+placeFromText :: Text -> Maybe Place
+placeFromText text = do
+    (lat, rest) <- angle 'N' 'S' 2 90 (Text.toUpper text)
+    (lon, end) <- angle 'E' 'W' 3 180 rest
+    guard (Text.null (Text.strip end))
+    pure Place{lat, lon}
+    where
+        angle positive negative digits most written = do
+            (hemisphere, rest) <- Text.uncons (Text.strip written)
+            guard (hemisphere `elem` [positive, negative])
+            let (whole, after) = Text.splitAt digits (Text.stripStart rest)
+            guard (Text.length whole == digits && Text.all isDigit whole)
+            (minutes, end) <- minutesIn (Text.stripStart after)
+            guard (minutes < 60)
+            degrees <- readMaybe (Text.unpack whole)
+            let size = degrees + minutes / 60
+            guard (size <= most)
+            pure (if hemisphere == negative then -size else size, end)
+        minutesIn :: Text -> Maybe (Double, Text)
+        minutesIn written = case Text.uncons after of
+            Just ('.', more)
+                | (parts, end) <- Text.span isDigit more
+                , not (Text.null parts)
+                , Text.length whole `elem` [1, 2] ->
+                    (,end) <$> readMaybe (Text.unpack (whole <> "." <> parts))
+            _ | Text.length whole == 4 -> (,after) . (/ 100) <$> readMaybe (Text.unpack whole)
+            _ -> Nothing
+            where
+                (whole, after) = Text.span isDigit written

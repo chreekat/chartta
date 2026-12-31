@@ -8,8 +8,6 @@ module Chartta.Mode
     , Orientation (..)
     , Centering (..)
     , SubPage (..)
-    , PointPage (..)
-    , pointPage
     , Menu (..)
     , Visibility (..)
     , Action (..)
@@ -21,9 +19,8 @@ module Chartta.Mode
     , mapPage
     , mapOf
     , inUtil
-    , reviewed
-    , review
-    , keepReviewing
+    , pointPageIn
+    , onPointPage
     , showsPosition
     , softKeys
     , press
@@ -34,8 +31,20 @@ import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as Text
 
-import Chartta.Points (Points)
+import Chartta.PointPage
+    ( Adding (..)
+    , Asking (..)
+    , Draft (..)
+    , Format (..)
+    , PointAction (..)
+    , PointPage (..)
+    , pointPage
+    , pressPoint
+    , reviewed
+    )
+import Chartta.Points (Points, Waypoint (..), indexText, typeName)
 
 data Mode
     = MapMode MapPage
@@ -76,19 +85,9 @@ data SubPage
     | UtilSubPage
     | -- | UTIL's, asking whether to delete the maps.
       DeletingMaps
-    | PointSubPage PointPage
+    | -- | The points on the map.
+      PointSubPage PointPage
     deriving (Eq, Show)
-
--- | The POINT sub-page: the points on the map.
-newtype PointPage = PointPage
-    { reviewing :: Maybe Int
-      -- ^ The number of the point under review.
-    }
-    deriving (Eq, Show)
-
--- | As POINT opens it.
-pointPage :: PointPage
-pointPage = PointPage{reviewing = Nothing}
 
 -- | A menu over a side column, for dragging in.
 data Menu = ZoomMenu | BrightnessMenu | HueMenu
@@ -105,6 +104,7 @@ data Action
     | ToggleShow
     | ToggleUtil
     | TogglePoint
+    | OnPoints PointAction
     | ToggleLicense
     | ToggleFrame
     | ToggleGrid
@@ -138,6 +138,9 @@ data KeyDisplay
     = Plain
     | -- | The option is on.
       Boxed
+    | -- | What the key opened is being entered: its value is boxed, the line under
+      -- its name.
+      Entering
     | -- | Boxed at partial intensity: the page it opens has a page of its own
       -- open over it.
       Partial
@@ -185,35 +188,25 @@ showsPosition = \case
 inUtil :: MapPage -> Bool
 inUtil page = page.subPage `elem` [UtilSubPage, DeletingMaps]
 
--- | The number of the point under review.
-reviewed :: Mode -> Maybe Int
-reviewed = \case
-    MapMode MapPage{subPage = PointSubPage page} -> page.reviewing
+-- | The POINT sub-page, while it is open.
+pointPageIn :: Mode -> Maybe PointPage
+pointPageIn = \case
+    MapMode MapPage{subPage = PointSubPage page} -> Just page
     _ -> Nothing
 
--- | Has the POINT sub-page review the point with this number.
-review :: Int -> Mode -> Mode
-review index = \case
-    MapMode page@MapPage{subPage = PointSubPage point} ->
-        MapMode page{subPage = PointSubPage point{reviewing = Just index}}
-    mode -> mode
-
--- | On the POINT sub-page there is always one of the points under review while
--- there are any: the first, if none was chosen.
-keepReviewing :: Points -> Mode -> Mode
-keepReviewing points = \case
-    MapMode page@MapPage{subPage = PointSubPage point}
-        | maybe True (`Map.notMember` points) point.reviewing ->
-            MapMode page{subPage = PointSubPage point{reviewing = fst <$> Map.lookupMin points}}
+-- | Does something to the POINT sub-page, while it is open.
+onPointPage :: (PointPage -> PointPage) -> Mode -> Mode
+onPointPage change = \case
+    MapMode page@MapPage{subPage = PointSubPage points} -> MapMode page{subPage = PointSubPage (change points)}
     mode -> mode
 
 -- | A mode's keys, disabled where their action is one of these.
-softKeys :: Set Action -> Mode -> SoftKeys
-softKeys offLimits mode =
+softKeys :: Set Action -> Points -> Mode -> SoftKeys
+softKeys offLimits points mode =
     SoftKeys{left = known <$> keys.left, right = known <$> keys.right, bottom = known <$> keys.bottom}
     where
         keys = case mode of
-            MapMode page -> mapKeys page
+            MapMode page -> mapKeys points page
             LicenseMode _ ->
                 SoftKeys
                     { left = []
@@ -227,8 +220,8 @@ softKeys offLimits mode =
                     }
         known = fmap (\key -> if key.action `Set.member` offLimits then key{display = Disabled} else key)
 
-mapKeys :: MapPage -> SoftKeys
-mapKeys page =
+mapKeys :: Points -> MapPage -> SoftKeys
+mapKeys points page =
     SoftKeys
         { left = case (page.menu, page.subPage) of
             (Just BrightnessMenu, _) -> []
@@ -244,7 +237,7 @@ mapKeys page =
                 , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
                 ]
             (_, UtilSubPage) -> [Nothing, Nothing, Nothing, Just (SoftKey "DELETE\nMAPS" Nowhere Plain AskToDeleteMaps)]
-            (_, PointSubPage _) -> []
+            (_, PointSubPage it) -> pointKeys points it
             -- In place of L3 and L4, as on the TSD.
             (_, DeletingMaps) ->
                 [ Nothing
@@ -284,9 +277,52 @@ mapKeys page =
         showKey = SoftKey "SHOW" SubPage (boxedIf (page.subPage == ShowSubPage)) ToggleShow
         boxedIf on = if on then Boxed else Plain
 
--- | The mode after a key press. Another page or sub-page closes an open menu.
-press :: Action -> Mode -> Mode
-press action mode = case (mode, action) of
+-- | The keys at the left of the POINT sub-page.
+pointKeys :: Points -> PointPage -> [Maybe SoftKey]
+pointKeys points page = case page.format of
+    Reviewing asking ->
+        [ Just (pointKey asking)
+        , Just (key "ADD" Plain ToggleAdd)
+        , Just (key "EDIT" Plain ToggleEdit)
+        , Just (key "DEL" Plain AskToDelete)
+        ]
+    Adding adding -> [typeKey' adding, Just (key "ADD" Boxed ToggleAdd)]
+    Editing asked ->
+        [ Just (typeKey ((.kind) <$> (reviewed page >>= (`Map.lookup` points))) (maybe Plain (const Entering) asked) ToggleType)
+        , Nothing
+        , Just (key "EDIT" Boxed ToggleEdit)
+        ]
+    Deleting asking -> Just (pointKey asking) : Nothing : answers Plain
+    DeletingMany _ -> Nothing : Nothing : answers Boxed
+    where
+        key label display action = SoftKey label Nowhere display (OnPoints action)
+        pointKey asking =
+            key
+                (Text.intercalate "\n" ("POINT>" : [indexText index | Just index <- [reviewed page]]))
+                (case asking of Quiet -> Plain; AskingPoint -> Entering)
+                ToggleAsking
+        typeKey kind = key (Text.intercalate "\n" ("TYPE>" : [typeName it | Just it <- [kind]]))
+        typeKey' = \case
+            Placing -> Just (typeKey Nothing Plain ToggleKeying)
+            Describing Draft{at = Nothing, kind} _ -> Just (typeKey (Just kind) Entering ToggleKeying)
+            Describing _ _ -> Nothing
+        answers many =
+            [ Just (key "YES" Plain DeletePoints)
+            , Just (key "NO" Plain KeepPoints)
+            , Just (key "MULTIPLE" many ToggleMany)
+            ]
+
+-- | The points and the mode after a key press. Another page or sub-page closes an open menu.
+press :: Action -> (Points, Mode) -> (Points, Mode)
+press action (points, mode) = case (mode, action) of
+    (MapMode page@MapPage{subPage = PointSubPage it}, OnPoints act) ->
+        let (points', it') = pressPoint act (points, it) in (points', MapMode page{subPage = PointSubPage it'})
+    _ -> (points, pressed action mode)
+
+-- | What a key that leaves the points alone does.
+pressed :: Action -> Mode -> Mode
+pressed action mode = case (mode, action) of
+    (MapMode _, OnPoints _) -> mode
     (MapMode page, ToggleNorthUp) ->
         MapMode page{orientation = case page.orientation of NorthUp -> Free; Free -> NorthUp}
     (MapMode page, ToggleCenter) ->

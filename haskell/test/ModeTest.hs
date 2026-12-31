@@ -9,14 +9,20 @@ import Test.Tasty.HUnit (Assertion, assertBool, testCase, (@?=))
 
 import Chartta.Camera (Place (..), Size (..))
 import Chartta.Look
-import Chartta.Mode
-import Chartta.Points (Waypoint (..))
+import Chartta.Mode hiding (press)
+import Chartta.Mode qualified as Mode
+import Chartta.PointPage (Adding (..), Asking (..), Draft (..), Format (..), PointPage (..), Question (..), pointPage)
+import Chartta.Points (PointType (NightStop, Start), Waypoint (..))
 
 keysOf :: Mode -> SoftKeys
-keysOf = softKeys Set.empty
+keysOf = softKeys Set.empty Map.empty
 
 labels :: [Maybe SoftKey] -> [Maybe Text]
 labels = map (fmap (.label))
+
+-- | With no points on the map.
+press :: Action -> Mode -> Mode
+press action mode = snd (Mode.press action (Map.empty, mode))
 
 pressed :: MapPage -> [Action] -> Mode
 pressed page = foldl (flip press) (MapMode page)
@@ -30,7 +36,7 @@ tests =
         "Mode"
         [ testCase "a key whose action is off limits shows disabled, the rest as they were" $ do
             let page = MapMode mapPage{subPage = ShowSubPage}
-                keys = softKeys (Set.singleton (Open HueMenu)) page
+                keys = softKeys (Set.singleton (Open HueMenu)) Map.empty page
             [(key.label, key.action) | key <- catMaybes keys.left, key.display == Disabled] @?= [("HUE", Open HueMenu)]
             keys.right @?= (keysOf page).right
             keys.bottom @?= (keysOf page).bottom
@@ -95,15 +101,22 @@ tests =
             (keysOf page).right @?= (keysOf (MapMode mapPage)).right
             press TogglePoint page @?= MapMode mapPage
             press TogglePoint (MapMode mapPage{subPage = ShowSubPage}) @?= page
-        , testCase "one of the points is always under review while there are any" $ do
-            let page index = MapMode mapPage{subPage = PointSubPage PointPage{reviewing = index}}
-                points = Map.fromList [(index, Waypoint{place = Place{lat = 68, lon = 24}, label = Nothing, kind = minBound}) | index <- [2, 5]]
-            keepReviewing points (page Nothing) @?= page (Just 2)
-            keepReviewing points (page (Just 5)) @?= page (Just 5)
-            keepReviewing points (page (Just 3)) @?= page (Just 2)
-            keepReviewing Map.empty (page (Just 3)) @?= page Nothing
-            keepReviewing points (MapMode mapPage) @?= MapMode mapPage
-            map (reviewed . review 5) [page Nothing, page (Just 2), MapMode mapPage] @?= [Just 5, Just 5, Nothing]
+        , testCase "each of POINT's formats has its keys at the left" $ do
+            let points = Map.singleton 3 Waypoint{place = Place{lat = 68, lon = 24}, label = Nothing, kind = NightStop}
+                left format =
+                    [ (slot, key.label, key.display)
+                    | (slot, Just key) <-
+                        zip [1 :: Int ..] (softKeys Set.empty points (MapMode mapPage{subPage = PointSubPage PointPage{reviewing = Just 3, format}})).left
+                    ]
+                draft = Draft{at = Nothing, kind = Start, label = Nothing}
+            left (Reviewing Quiet) @?= [(1, "POINT>\nW03", Plain), (2, "ADD", Plain), (3, "EDIT", Plain), (4, "DEL", Plain)]
+            take 1 (left (Reviewing AskingPoint)) @?= [(1, "POINT>\nW03", Entering)]
+            left (Adding Placing) @?= [(1, "TYPE>", Plain), (2, "ADD", Boxed)]
+            left (Adding (Describing draft AskType)) @?= [(1, "TYPE>\nSTART", Entering), (2, "ADD", Boxed)]
+            left (Adding (Describing draft{at = Just Place{lat = 68, lon = 24}} AskType)) @?= [(2, "ADD", Boxed)]
+            left (Editing Nothing) @?= [(1, "TYPE>\nNIGHT STOP", Plain), (3, "EDIT", Boxed)]
+            left (Deleting Quiet) @?= [(1, "POINT>\nW03", Plain), (3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Plain)]
+            left (DeletingMany Set.empty) @?= [(3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Boxed)]
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}
                 page = pressed util [ToggleLicense]

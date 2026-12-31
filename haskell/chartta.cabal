@@ -57,6 +57,7 @@ library
         Chartta.MagneticModel
         Chartta.Marks
         Chartta.Mode
+        Chartta.PointPage
         Chartta.Points
         Chartta.Review
         Chartta.Settings
@@ -84,6 +85,7 @@ library phone
         App
         Phone.Clock
         Phone.Drawing
+        Phone.Field
         Phone.Map
         Phone.Overlay
         Phone.Position
@@ -102,6 +104,7 @@ test-suite tests
         FetchTest
         HandTest
         ModeTest
+        PointPageTest
         PointsTest
         SheetsTest
         ShellTest

@@ -1,5 +1,5 @@
 -- | What the display says of a point under review.
-module Chartta.Review (reviewLines) where
+module Chartta.Review (reviewLines, nextLines) where
 
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -32,6 +32,10 @@ reviewLines clock here elevation index waypoint =
         number :: Int -> Double -> Text
         number 0 value = Text.pack (show (round value :: Int))
         number places value = Text.pack (showFFloat (Just places) value "")
+
+-- | The same for a point to come with this number: the rest isn't known yet.
+nextLines :: Int -> [Text]
+nextLines index = Text.justifyLeft 35 ' ' <$> [indexText index <> " ...", "", ""]
 
 -- | How long these kilometers should take, in seconds, at 4 km/h.
 plannedEte :: Double -> Double

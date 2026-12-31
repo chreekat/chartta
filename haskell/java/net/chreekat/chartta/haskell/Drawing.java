@@ -28,7 +28,7 @@ public final class Drawing {
 
     private static Typeface typeface;
 
-    private static Typeface typeface(Context context) {
+    static Typeface typeface(Context context) {
         if (typeface == null) typeface = Typeface.createFromAsset(context.getAssets(), "CharttaMono-Bold.ttf");
         return typeface;
     }

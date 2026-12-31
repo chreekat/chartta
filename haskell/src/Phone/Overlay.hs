@@ -20,6 +20,8 @@ data Heard
     | Frame Double
     | -- | Every second, while it can be seen.
       Second Double
+    | -- | The keyboard is over so much of its bottom.
+      Keyboard Double
 
 -- | What Overlay.java told, by its number, if that is one of its own.
 heard :: Env -> Int32 -> Object -> IO (Maybe Heard)
@@ -36,6 +38,10 @@ heard env number told = case number of
     3 ->
         JNI.fromDoubles env told >>= \case
             [time] -> pure (Just (Second time))
+            _ -> unknown
+    4 ->
+        JNI.fromDoubles env told >>= \case
+            [high] -> pure (Just (Keyboard high))
             _ -> unknown
     _ -> pure Nothing
     where
