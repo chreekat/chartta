@@ -404,7 +404,7 @@ step before event
                 }
         passing = case event of
             -- Nobody may touch the phone for hours after it has passed a point.
-            Reported _ -> after.plan.navigation == before.plan.navigation
+            Reported _ -> after.plan.navigation == before.plan.navigation && not before.unsaved
             Ticked _ _ -> True
             Came _ _ -> True
             Fetched _ _ _ -> True
