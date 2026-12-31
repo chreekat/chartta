@@ -22,6 +22,10 @@ common shared
         , bytestring
         , containers
         , crypton
+        , crypton-connection
+        , crypton-x509
+        , crypton-x509-store
+        , data-default
         , direct-sqlite
         , directory
         , filepath
@@ -38,6 +42,7 @@ library
         Chartta.Advisories
         Chartta.Archive
         Chartta.Camera
+        Chartta.Certificates
         Chartta.Credits
         Chartta.Downloads
         Chartta.Drawing
@@ -82,6 +87,7 @@ test-suite tests
     main-is: Main.hs
     other-modules:
         CameraTest
+        CertificatesTest
         DownloadsTest
         FetchTest
         HandTest
