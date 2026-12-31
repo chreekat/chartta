@@ -11,6 +11,10 @@ module Chartta.Hand
     , wheel
     , speedOf
     , glideOn
+    , glideOf
+    , reach
+    , Latch (..)
+    , latchOn
     )
 where
 
@@ -187,7 +191,43 @@ glideOn now glide = (Point{x = way glide.speed.x speed.x, y = way glide.speed.y 
         kept = exp (-(rate * max 0 (now - glide.since)))
         speed = Point{x = glide.speed.x * kept, y = glide.speed.y * kept}
         way before after = (before - after) / rate
-        rate = 5
         next
             | sqrt (speed.x * speed.x + speed.y * speed.y) < 10 = Nothing
             | otherwise = Just Glide{since = max now glide.since, speed}
+
+-- | How fast a glide slows: by e in this part of a second.
+rate :: Double
+rate = 5
+
+-- | The glide from this time on that ends so far away.
+glideOf :: Double -> Point -> Glide
+glideOf since way = Glide{since, speed = Point{x = rate * way.x, y = rate * way.y}}
+
+-- | How far it goes in all.
+reach :: Glide -> Point
+reach glide = Point{x = glide.speed.x / rate, y = glide.speed.y / rate}
+
+-- | What a list does once a glide has brought it to a row: a spring pulls it
+-- there. It is so many dp past it, at so many dp/s.
+data Latch = Latch{since, past, speed :: Double}
+    deriving (Eq, Show)
+
+-- | How far past its row a list is at this time, and how it goes on: over the
+-- row and back if it came in fast, as in the Flutter app.
+latchOn :: Double -> Latch -> (Double, Maybe Latch)
+latchOn now latch
+    | abs past < 0.3 && abs speed < 3 = (0, Nothing)
+    | otherwise = (past, Just Latch{since = max now latch.since, past, speed})
+    where
+        time = max 0 (now - latch.since)
+        stiffness = 600
+        damping = 0.4 * sqrt stiffness
+        turning = sqrt (stiffness - damping * damping)
+        kept = exp (-(damping * time))
+        swing = (latch.speed + damping * latch.past) / turning
+        past = kept * (latch.past * cos (turning * time) + swing * sin (turning * time))
+        speed =
+            kept
+                * ( latch.speed * cos (turning * time)
+                        - (latch.past * turning + damping * swing) * sin (turning * time)
+                  )

@@ -3,7 +3,7 @@ module HandTest (tests) where
 import Data.Map.Strict qualified as Map
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
-import Test.Tasty.QuickCheck (Positive (..), choose, forAll, testProperty)
+import Test.Tasty.QuickCheck (Positive (..), choose, conjoin, counterexample, forAll, testProperty, (===))
 
 import CameraTest (pixel)
 import Chartta.Camera
@@ -77,6 +77,21 @@ tests =
                     frame (gone, Just left) now = let (way, next) = glideOn now left in (gone + way.x, next)
                     frame ended _ = ended
                  in abs (fst (foldl frame (0, Just glide) times) - (fst (glideOn 0.3 glide)).x) < 1e-6 * speed
+        , testProperty "a glide goes as far as it was to" $ \way ->
+            let glide = glideOf 0 Point{x = 0, y = way} in counterexample (show glide) (abs ((reach glide).y - way) < 1e-6 * (1 + abs way))
+        , testProperty "a latch is where it is however often it is drawn, and comes to rest"
+            $ \(Positive frames) past speed ->
+                let latch = Latch{since = 0, past, speed}
+                    times = [fromIntegral n / fromIntegral (frames :: Int) * 0.2 | n <- [1 .. frames]]
+                    frame (_, Just left) now = latchOn now left
+                    frame ended _ = ended
+                    near (a, _) (b, _) = abs (a - b) < 1
+                 in conjoin
+                        [ counterexample "drawn" (near (foldl frame (past, Just latch) times) (latchOn 0.2 latch))
+                        , counterexample "at rest" (latchOn 3 latch === (0, Nothing))
+                        ]
+        , testCase "a list that comes in fast goes over its row, and back" $
+            assertBool "past" (fst (latchOn 0.05 Latch{since = 0, past = 0, speed = 500}) > 5)
         , testCase "a glide ends" $ snd (glideOn 1.2 Glide{since = 0, speed = Point{x = 2580, y = 0}}) @?= Nothing
         , testCase "an event is read as Overlay.java writes it" $ do
             touchFrom [5, 7, 1.5, 3, 10, 20, 7, 30, 40]
