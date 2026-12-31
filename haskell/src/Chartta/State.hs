@@ -133,6 +133,8 @@ data State = State
     , saved :: Document
       -- ^ What the store has, as far as this build understands it.
     , savedPoints :: Map Int Document
+    , unsaved :: Bool
+      -- ^ The last save failed.
     }
     deriving (Eq, Show)
 
@@ -178,6 +180,8 @@ data Event
       Entered Text
     | -- | These changes are in the store now.
       Saved Changes
+    | -- | A save failed.
+      SaveFailed
     | -- | The app can be seen from now on.
       CameUp
     | -- | The app is no longer to be seen.
@@ -248,6 +252,7 @@ started clock served settings documents = state{saved = document state, savedPoi
                 , notUnderstood = snd <$> found
                 , saved = Map.empty
                 , savedPoints = Map.empty
+                , unsaved = False
                 }
         camera = valueOr beginning settings.camera
         found = Map.mapMaybe pointFrom documents
@@ -263,9 +268,9 @@ step :: State -> Event -> (State, [Effect])
 step before event
     | after.hand `elem` [Idle, Spent]
     , not passing =
-        ( after
-        , [Save Changes{settings = changed, points = edits} | not (Map.null changed && edits == unchanged)] <> others
-        )
+        if Map.null changed && edits == unchanged
+            then (after{unsaved = False}, others)
+            else (after, Save Changes{settings = changed, points = edits} : others)
     | otherwise = (after, others)
     where
         after = settled (wanting (happened event before))
@@ -290,6 +295,7 @@ step before event
             Came _ _ -> True
             Fetched _ _ _ -> True
             Saved _ -> True
+            SaveFailed -> True
             _ -> False
         now = document after
         drawn state = Map.map (\held -> (held.map, held.kind, held.contours)) state.sheets
@@ -322,7 +328,12 @@ happened event state = case event of
     Covered covered -> state{covered}
     Entered text -> maybe state (withPoints state) (enteredIn state text)
     Saved changes ->
-        state{saved = changes.settings <> state.saved, savedPoints = edited changes.points state.savedPoints}
+        state
+            { saved = changes.settings <> state.saved
+            , savedPoints = edited changes.points state.savedPoints
+            , unsaved = False
+            }
+    SaveFailed -> state{unsaved = True}
     WentAway -> state{hand = Idle, inSight = False}
     Ticked now clock -> state{now, clock, credits = Map.filter (> now) state.credits}
     Reported (Unavailable Refused) | not state.asked -> state{asked = True}
@@ -387,7 +398,12 @@ centered state = case ((mapOf state.mode).centering, state.tracking.fix) of
 -- | The advisories in force.
 active :: State -> Set Advisory
 active state =
-    advisories state.now state.tracking (trouble state.sheets (needs state) state.downloads) (Map.keysSet state.credits)
+    advisories
+        state.unsaved
+        state.now
+        state.tracking
+        (trouble state.sheets (needs state) state.downloads)
+        (Map.keysSet state.credits)
 
 -- | The map as MapLibre has it, in whole dp.
 mapSize :: Size -> Size

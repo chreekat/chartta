@@ -248,7 +248,9 @@ perform :: Env -> App -> Effect -> IO ()
 perform env app = \case
     Save changes ->
         try (write app.store changes) >>= \case
-            Left (failure :: SQLError) -> note env ("Not saved: " <> Text.pack (show failure))
+            Left (failure :: SQLError) -> do
+                note env ("Not saved: " <> Text.pack (show failure))
+                goOn env app State.SaveFailed
             Right () -> goOn env app (State.Saved changes)
     Refuse -> readIORef app.window >>= traverse_ (Field.refuse env . (.field))
     FindSheets -> do
