@@ -7,6 +7,8 @@ module Chartta.Camera
     , Camera (..)
     , Grip (..)
     , View (..)
+    , World (..)
+    , worldOf
     , beginning
     , within
     , pan
@@ -25,7 +27,7 @@ import Data.Fixed (mod')
 
 -- | WGS 84 degrees, north and east positive.
 data Place = Place{lat, lon :: Double}
-    deriving (Eq, Show)
+    deriving (Eq, Ord, Show)
 
 -- | On the display, from its top left corner, y down; or a way across it.
 data Point = Point{x, y :: Double}

@@ -6,6 +6,7 @@ import CameraTest qualified
 import CertificatesTest qualified
 import DocumentsTest qualified
 import DownloadsTest qualified
+import ElevationTest qualified
 import FetchTest qualified
 import HandTest qualified
 import ModeTest qualified
@@ -15,6 +16,7 @@ import SheetsTest qualified
 import ShellTest qualified
 import StateTest qualified
 import StoreTest qualified
+import TilesTest qualified
 import TrackingTest qualified
 
 main :: IO ()
@@ -26,6 +28,7 @@ main =
             , CertificatesTest.tests
             , DocumentsTest.tests
             , DownloadsTest.tests
+            , ElevationTest.tests
             , FetchTest.tests
             , HandTest.tests
             , ModeTest.tests
@@ -35,5 +38,6 @@ main =
             , ShellTest.tests
             , StateTest.tests
             , StoreTest.tests
+            , TilesTest.tests
             , TrackingTest.tests
             ]

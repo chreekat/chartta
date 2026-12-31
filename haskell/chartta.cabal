@@ -34,6 +34,8 @@ common shared
         , http-types
         , text
         , time
+        , transformers
+        , zlib
 
 -- All but what needs Android.
 library
@@ -50,6 +52,7 @@ library
         Chartta.Documents
         Chartta.Downloads
         Chartta.Drawing
+        Chartta.Elevation
         Chartta.Fetch
         Chartta.Geo
         Chartta.Hand
@@ -67,6 +70,7 @@ library
         Chartta.Store
         Chartta.Style
         Chartta.Symbols
+        Chartta.Tiles
         Chartta.Tracking
 
 executable fetch
@@ -101,6 +105,7 @@ test-suite tests
         CertificatesTest
         DocumentsTest
         DownloadsTest
+        ElevationTest
         FetchTest
         HandTest
         ModeTest
@@ -110,6 +115,7 @@ test-suite tests
         ShellTest
         StateTest
         StoreTest
+        TilesTest
         TrackingTest
     build-depends:
         , chartta
