@@ -110,4 +110,5 @@ def main():
     print("\n".join(late))
 
 
-main()
+if __name__ == "__main__":
+    main()

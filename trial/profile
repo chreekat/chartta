@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Says what the trial's threads did while a frame of a pinch came late. Run
+# where compare does, on one of its maps:
+#
+#   profile TRIAL_APK MOVES OUT SHEETS [APP]
+#
+# APP is trial, or trial+WORD as compare has it.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+apk=$1 moves=$2 out=$3 sheets=$4 app=${5:-trial}
+package=net.chreekat.chartta.maptrial
+on_phone=/data/local/tmp/chartta-trial
+to=/sdcard/Android/data/$package/files
+mkdir -p "$out"
+adb shell "rm -rf $on_phone; mkdir -p $on_phone"
+trap 'adb shell "rm -rf $on_phone; am force-stop $package"' EXIT
+timeout 180 adb install -r -g "$apk"
+adb push "$moves" $on_phone/moves
+# Makes the directory, on a phone that has not run it.
+adb shell am start -W -n $package/.MainActivity > /dev/null; sleep 4
+adb push "$sheets" $on_phone/maps | tail -1
+adb shell "chmod 755 $on_phone/moves; am force-stop $package; rm -rf $to/maps && cp -r $on_phone/maps $to/maps && chmod -R 777 $to/maps"
+adb logcat -c
+adb shell am start -S -W -n $package/.MainActivity --es tune "$app" > /dev/null
+sleep 12
+layer=$(adb shell dumpsys SurfaceFlinger --list | grep -F $package | grep SurfaceView | grep BLAST | tail -1 | sed 's/^RequestedLayerState{//; s/ parentId=.*//')
+adb shell "simpleperf record --app $package -e cpu-clock -f 2000 --call-graph fp --clockid monotonic --duration 40 -o $on_phone/perf.data" > "$out/simpleperf.log" 2>&1 &
+sleep 4
+adb shell "$on_phone/moves '$layer' pinches" > "$out/profile-$app-1.txt"
+wait $! || { tail -5 "$out/simpleperf.log"; exit 1; }
+adb logcat -d -v monotonic -v usec -s katdroid:I > "$out/profile-$app-1.log"
+adb shell "simpleperf report-sample --show-callchain -i $on_phone/perf.data" > "$out/samples"
+python3 "$here/blame.py" "$out/profile-$app-1.txt" "$out/samples" | tee "$out/blame.txt"
