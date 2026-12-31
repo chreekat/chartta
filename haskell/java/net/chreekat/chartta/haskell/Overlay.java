@@ -32,6 +32,13 @@ public final class Overlay extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint letters = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
     private final Path path = new Path();
+    private final Runnable clock = new Runnable() {
+        @Override
+        public void run() {
+            postDelayed(this, 1000);
+            teller.say(3, System.nanoTime() / 1e9);
+        }
+    };
     private double[] numbers = {};
     private String[] texts = {};
 
@@ -57,6 +64,14 @@ public final class Overlay extends View {
                 teller.say(2, nanoseconds / 1e9);
             }
         });
+    }
+
+    /** Ticks only while it can be seen, as also when its activity is gone. */
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        removeCallbacks(clock);
+        if (visibility == VISIBLE) clock.run();
     }
 
     @Override

@@ -3,29 +3,46 @@ module StateTest (tests) where
 import Data.Aeson (Value, toJSON)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
+import Test.Tasty.QuickCheck
+    ( Arbitrary (..)
+    , Property
+    , conjoin
+    , counterexample
+    , elements
+    , frequency
+    , genericShrink
+    , testProperty
+    , (===)
+    )
 
+import CameraTest (AnyPoint (..))
 import Chartta.Archive (Kind (..))
-import Chartta.Camera (Camera (..), Point (..), Size (..), beginning)
+import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
-import Chartta.Settings (settingsFrom)
+import Chartta.Settings (settingsDoc, settingsFrom)
+import Chartta.Sheets (Held (..), Sheet (..))
 import Chartta.State
 import ShellTest (middleOf, shownIn)
 
 -- | The app as it opens on this display with these settings, at 0 s.
 fresh :: Map Text Value -> State
 fresh stored =
-    fst (step (Resized Size{width = 411.4, height = 866.3}) (started (settingsFrom stored) (Set.singleton Vector) 0))
+    fst (after [Resized Size{width = 411.4, height = 866.3}, Found 0 (sheetOf Vector)] (started (settingsFrom stored)))
+
+sheetOf :: Kind -> Map Sheet Held
+sheetOf kind = Map.singleton Sheet{zoom = 0, column = 0, row = 0} Held{map = "/sheet", kind, contours = Nothing}
 
 -- | The state after these events, and all that was saved on the way.
 after :: [Event] -> State -> (State, [Map Text Value])
 after events state = foldl next (state, []) events
     where
-        next (now, saved) event = let (then', more) = step event now in (then', saved <> [more | not (Map.null more)])
+        next (now, saved) event =
+            let (then', effects) = step now event in (then', saved <> [settings | Save settings <- effects])
 
 touch :: Double -> Change -> Point -> Event
 touch time change at = Touched Touch{time, change, fingers = Map.singleton 0 at}
@@ -51,6 +68,59 @@ clear = Point{x = 200, y = 300}
 
 near :: Double -> Double -> Bool
 near a b = abs (a - b) < 1e-6
+
+-- | What can happen while someone uses the app. A finger is where it last
+-- was until it moves.
+data Doing
+    = Land Int AnyPoint
+    | MoveTo Int AnyPoint
+    | Lift Int
+    | TakeBack
+    | Wait
+    | Leave
+    | Turn
+    deriving (Show, Generic)
+
+instance Arbitrary Doing where
+    arbitrary =
+        frequency
+            [ (4, Land <$> finger <*> arbitrary)
+            , (12, MoveTo <$> finger <*> arbitrary)
+            , (4, Lift <$> finger)
+            , (1, pure TakeBack)
+            , (4, pure Wait)
+            , (1, elements [Leave, Turn])
+            ]
+        where
+            finger = elements [0, 1, 2]
+    shrink = genericShrink
+
+-- | The events of it all, 10 ms apart, as Android would tell them; what
+-- can't happen is left out.
+eventsOf :: [Doing] -> [Event]
+eventsOf = go Map.empty . zip [1, 1.01 ..]
+    where
+        go _ [] = []
+        go down ((time, doing) : rest) = case doing of
+            Land finger (AnyPoint at)
+                | Map.notMember finger down ->
+                    told (Landed finger) (Map.insert finger at down) (Map.insert finger at down)
+            MoveTo finger (AnyPoint at)
+                | Map.member finger down -> told Moved (Map.insert finger at down) (Map.insert finger at down)
+            Lift finger
+                | Map.member finger down -> told (Lifted finger) down (Map.delete finger down)
+            TakeBack | not (Map.null down) -> told Cancelled down Map.empty
+            Wait -> Framed time : go down rest
+            Leave -> WentAway : go down rest
+            Turn -> Resized Size{width = 866.3, height = 411.4} : go down rest
+            _ -> go down rest
+            where
+                told change fingers next = Touched Touch{time, change, fingers} : go next rest
+
+-- | Whatever happens, then the fingers lift and a glide has its time.
+left :: [Doing] -> (State, [Map Text Value])
+left doings =
+    after (eventsOf (doings <> (Lift <$> [0, 1, 2])) <> [Framed (1000 + n / 60) | n <- [0 .. 200]]) (fresh Map.empty)
 
 tests :: TestTree
 tests =
@@ -116,11 +186,40 @@ tests =
             let state = fresh Map.empty
                 credit now = shownIn (screen now) "MAP © OPENSTREETMAP"
             assertBool "at first" (credit (fst (after [Ticked 119] state)) /= Nothing)
+            assertBool "not again for the same map" $
+                credit (fst (after [Ticked 120, Found 130 (sheetOf Vector)] state)) == Nothing
             credit (fst (after [Ticked 120] state)) @?= Nothing
             clr <- labelOf state "CLR"
             credit (fst (after (tap clr) state)) @?= Nothing
+        , testCase "sheets are looked for whenever the app comes up, and drawn when they are others" $ do
+            let state = fresh Map.empty
+            snd (step state CameUp) @?= [FindSheets]
+            snd (step state (Found 5 (sheetOf Vector))) @?= []
+            let (other, effects) = step state (Found 5 (sheetOf Raster))
+            effects @?= [DrawSheets]
+            assertBool "whose they are" (shownIn (screen other) "MAP © MAANMITTAUSLAITOS" /= Nothing)
+            shownIn (screen other) "MAP © OPENSTREETMAP" @?= Nothing
+        , testProperty "whatever the fingers do, the map comes to rest, and somewhere that can be shown" $ \doings ->
+            let (state, _) = left doings
+             in counterexample (show state.camera) $
+                    conjoin
+                        [ state.hand === Idle
+                        , within' "latitude" (-90, 90) state.camera.center.lat
+                        , within' "longitude" (-180, 180) state.camera.center.lon
+                        , within' "zoom" (0, 25) state.camera.zoom
+                        , within' "bearing" (0, 360) state.camera.bearing
+                        , within' "brightness" (0, 1) state.brightness
+                        ]
+        , testProperty "whatever the fingers do, what was saved is how the app is left" $ \doings ->
+            let (state, saved) = left doings
+                start = fresh Map.empty
+             in Map.unions (reverse saved <> [start.saved])
+                    === settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
         , testCase "a touch that Android takes back presses nothing" $ do
             nUp <- labelOf (fresh Map.empty) "N-UP"
             let (state, _) = after [touch 1 (Landed 0) nUp, touch 1.1 Cancelled nUp, touch 1.2 (Lifted 0) nUp] (fresh Map.empty)
             (mapOf state.mode).orientation @?= NorthUp
         ]
+    where
+        within' :: String -> (Double, Double) -> Double -> Property
+        within' what (low, high) value = counterexample (what <> " " <> show value) (value >= low && value <= high)

@@ -2,16 +2,11 @@
 -- shows and saves what comes of them, all on Android's main thread.
 module App (handler) where
 
-import Application (Event (..), Handler, application, onMain)
-import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
-import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (finally)
-import Control.Monad (forever, unless, when)
+import Application (Event (..), Handler, application)
+import Control.Monad (unless, when)
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
 import Data.Text qualified as Text
 import GHC.Clock (getMonotonicTime)
 import JNI (Env, Object, Value (..))
@@ -19,9 +14,9 @@ import JNI qualified
 
 import Chartta.Camera (Camera)
 import Chartta.Settings (settingsFrom)
-import Chartta.Sheets (Held (..), Sheet, sheetsUnder)
+import Chartta.Sheets (sheetsUnder)
 import Chartta.Shell (Screen, drawing)
-import Chartta.State (State (..), moving, screen, started, step)
+import Chartta.State (Effect (..), State (..), moving, screen, started, step)
 import Chartta.State qualified as State
 import Chartta.Store (Store, closeStore, openStore, readSettings, writeSettings)
 import Chartta.Style (style)
@@ -32,12 +27,11 @@ import Phone.Overlay qualified as Overlay
 
 data App = App
     { store :: Store
-    , sheets :: Map Sheet Held
+    , maps :: [FilePath]
+      -- ^ Where to look for sheets, until there are some.
     , state :: IORef State
     , window :: IORef (Maybe Window)
     }
-
-data Clock = Clock{thread :: ThreadId, ended :: MVar ()}
 
 -- | What an activity shows.
 data Window = Window
@@ -61,40 +55,23 @@ data Shows = Shows
     }
 
 handler :: Handler
-handler = application opened (\env (app, _) -> happened env app) closed
+handler = application opened happened closed
 
-opened :: Env -> Object -> IO (App, Clock)
+opened :: Env -> Object -> IO App
 opened env context = do
     Chart.prepare env context
     inside <- path =<< JNI.call env context "getFilesDir" "()Ljava/io/File;" []
     outside <- path =<< JNI.call env context "getExternalFilesDir" "(Ljava/lang/String;)Ljava/io/File;" [L JNI.none]
     store <- openStore (inside <> "/chartta.sqlite")
     settings <- settingsFrom <$> readSettings store
-    sheets <- sheetsUnder (Text.unpack outside <> "/maps")
-    now <- getMonotonicTime
-    state <- newIORef (started settings (Set.fromList ((.kind) <$> Map.elems sheets)) now)
+    state <- newIORef (started settings)
     window <- newIORef Nothing
-    let app = App{store, sheets, state, window}
-    clock <- newClock app
-    pure (app, clock)
+    pure App{store, maps = [Text.unpack place <> "/maps" | place <- [inside, outside]], state, window}
     where
         path file = JNI.text env =<< JNI.call env file "getPath" "()Ljava/lang/String;" []
 
-newClock :: App -> IO Clock
-newClock app = do
-    ended <- newEmptyMVar
-    thread <- forkIO (forever tick `finally` putMVar ended ())
-    pure Clock{thread, ended}
-    where
-        tick = do
-            threadDelay 1000000
-            now <- getMonotonicTime
-            onMain (\env -> goOn env app (State.Ticked now))
-
-closed :: Env -> (App, Clock) -> IO ()
-closed env (app, clock) = do
-    killThread clock.thread
-    takeMVar clock.ended
+closed :: Env -> App -> IO ()
+closed env app = do
     goOn env app State.WentAway
     leave env app
     closeStore app.store
@@ -102,7 +79,7 @@ closed env (app, clock) = do
 happened :: Env -> App -> Event -> IO ()
 happened env app = \case
     Created activity -> leave env app >> open env app activity
-    Shown activity -> tell activity "onStart"
+    Shown activity -> tell activity "onStart" >> within activity (\_ -> goOn env app State.CameUp)
     Resumed activity -> tell activity "onResume"
     Paused activity -> tell activity "onPause"
     Hidden activity -> within activity (\_ -> goOn env app State.WentAway) >> tell activity "onStop"
@@ -114,15 +91,18 @@ happened env app = \case
                     Overlay.Sized size -> State.Resized size
                     Overlay.Touches touch -> State.Touched touch
                     Overlay.Frame time -> State.Framed time
+                    Overlay.Second time -> State.Ticked time
                 )
         Chart.heard env number told
             >>= traverse_
                 ( \case
-                    Chart.Ready ready -> changing app $ \window -> do
-                        state <- readIORef app.state
-                        Chart.begin env window.chart ready state.camera (style app.sheets state.brightness)
-                        kept <- JNI.keep env ready
-                        pure window{ready = Just kept}
+                    Chart.Ready ready -> do
+                        Chart.begin env ready
+                        changing app $ \window -> do
+                            kept <- JNI.keep env ready
+                            pure window{ready = Just kept}
+                        present env app
+                        restyled env app
                     Chart.Styled styled -> do
                         changing app $ \window -> do
                             kept <- JNI.keep env styled
@@ -176,33 +156,56 @@ leave env app =
                 traverse_ (JNI.release env) [window.activity, window.chart.view, window.chart.listener, over]
             )
 
--- | Takes an event of the core's, and shows and saves what comes of it.
+-- | Takes an event of the core's, shows what comes of it and does what it asks.
 goOn :: Env -> App -> State.Event -> IO ()
 goOn env app event = do
     before <- readIORef app.state
-    let (after, settings) = step event before
+    let (after, effects) = step before event
         awaited = case event of State.Framed _ -> True; _ -> False
     writeIORef app.state after
     when awaited (changing app (\window -> pure window{shows = window.shows{awaiting = False}}))
     present env app
-    writeSettings app.store settings
+    traverse_ (perform env app) effects
+
+-- | Has the map draw the sheets there are now.
+restyled :: Env -> App -> IO ()
+restyled env app = changing app $ \window -> case window.ready of
+    Nothing -> pure window
+    Just ready -> do
+        state <- readIORef app.state
+        Chart.restyle env window.chart ready (style state.sheets state.brightness)
+        -- MapLibre refuses the use of a Style once another is on its way.
+        traverse_ (JNI.release env) window.styled
+        let Shows{drawn, camera, awaiting} = window.shows
+        pure window{styled = Nothing, shows = Shows{drawn, camera, awaiting, brightness = Nothing}}
+
+perform :: Env -> App -> Effect -> IO ()
+perform env app = \case
+    Save settings -> writeSettings app.store settings
+    FindSheets -> do
+        found <- foldr orElse (pure Map.empty) (sheetsUnder <$> app.maps)
+        now <- getMonotonicTime
+        goOn env app (State.Found now found)
+    DrawSheets -> restyled env app
+    where
+        orElse first next = first >>= \sheets -> if Map.null sheets then next else pure sheets
 
 -- | Tells the window what it doesn't show yet.
 present :: Env -> App -> IO ()
 present env app = do
     state <- readIORef app.state
     changing app $ \window -> do
-        let shows = window.shows
+        let known = window.shows
             now = screen state
-        unless (shows.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
-        camera <- telling window.ready shows.camera state.camera (Chart.look env)
-        brightness <- telling window.styled shows.brightness state.brightness (Chart.dim env)
-        when (moving state && not shows.awaiting) (Overlay.nextFrame env window.overlay)
+        unless (known.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
+        camera <- telling window.ready known.camera state.camera (Chart.look env)
+        brightness <- telling window.styled known.brightness state.brightness (Chart.dim env)
+        when (moving state && not known.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window
                 { shows =
-                    Shows{drawn = Just now, camera, brightness, awaiting = moving state || shows.awaiting}
+                    Shows{drawn = Just now, camera, brightness, awaiting = moving state || known.awaiting}
                 }
     where
-        telling (Just to) known value act | known /= Just value = Just value <$ act to value
-        telling _ known _ _ = pure known
+        telling (Just to) told value act | told /= Just value = Just value <$ act to value
+        telling _ told _ _ = pure told

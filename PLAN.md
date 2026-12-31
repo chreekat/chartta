@@ -162,6 +162,9 @@ Demo: a walk with the phone in a pocket.
 1. Sheets are fetched as the map is zoomed in, resumed after a lost
    connection, and checked against their hash: every map first, then the
    contours, the finest first, then the elevations.
+   They go where the Flutter app keeps them, in `files/maps` of the app's
+   internal storage, so that milestone 7's update finds them. External
+   storage, where adb can put sheets meanwhile, is then no longer read.
 2. Progress, the download advisories and DELETE MAPS work.
 3. The OpenStreetMap map has its contours, always on. The Flutter app got
    them after this plan was written. Drawing them comes already with

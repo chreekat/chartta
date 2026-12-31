@@ -1,11 +1,10 @@
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
-module Chartta.State (State (..), Hand (..), Event (..), started, step, screen, moving) where
+module Chartta.State (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving) where
 
 import Data.Aeson (Value)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Set (Set)
 import Data.Text (Text)
 
 import Chartta.Archive (Kind, credit)
@@ -15,6 +14,7 @@ import Chartta.Look (adjustBrightness, adjustHue, gridSquare, gridStatus, initia
 import Chartta.Mode (Action (..), MapPage (..), Menu (..), Mode (..), Orientation (..), mapOf, press)
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
+import Chartta.Sheets (Held (..), Sheet)
 import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
 import Chartta.Shell qualified as Shell
 
@@ -25,9 +25,9 @@ data State = State
     , camera :: Camera
     , hand :: Hand
     , scrolled :: Double
-    , credits :: [Text]
-      -- ^ Whose the map is, until it has been shown for long enough.
-    , creditsUntil :: Double
+    , sheets :: Map Sheet Held
+    , credits :: Map Kind Double
+      -- ^ Whose the map is, each until it has been shown for long enough.
     , asRead :: Settings
     , saved :: Map Text Value
     }
@@ -62,15 +62,28 @@ data Event
     | Touched Touch
     | -- | The display is about to be drawn; heard while something moves.
       Framed Double
-    | -- | Every second or so.
+    | -- | Every second or so, while the app can be seen.
       Ticked Double
+    | -- | The app can be seen from now on.
+      CameUp
     | -- | The app is no longer to be seen.
       WentAway
+    | -- | The sheets there are, and when they were looked for.
+      Found Double (Map Sheet Held)
 
--- | The app as it opens at a time, with these settings and sheets of these
--- kinds.
-started :: Settings -> Set Kind -> Double -> State
-started settings kinds now = state{saved = document state}
+-- | What an event has the phone do, besides showing what the state is.
+data Effect
+    = -- | Write these settings to the store.
+      Save (Map Text Value)
+    | -- | Look for the sheets on the phone, and tell what was 'Found'.
+      FindSheets
+    | -- | Draw the map anew: it has other sheets than before.
+      DrawSheets
+    deriving (Eq, Show)
+
+-- | The app as it opens, with these settings.
+started :: Settings -> State
+started settings = state{saved = document state}
     where
         state =
             State
@@ -81,8 +94,8 @@ started settings kinds now = state{saved = document state}
                 , camera
                 , hand = Idle
                 , scrolled = 0
-                , credits = foldMap (pure . credit) kinds
-                , creditsUntil = now + 120
+                , sheets = Map.empty
+                , credits = Map.empty
                 , asRead = settings
                 , saved = Map.empty
                 }
@@ -91,15 +104,17 @@ started settings kinds now = state{saved = document state}
 document :: State -> Map Text Value
 document state = settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
 
--- | The state after an event, and the settings to save: none until the
--- fingers and what they set going have come to rest.
-step :: Event -> State -> (State, Map Text Value)
-step event before
-    | after.hand `elem` [Idle, Spent] = (after{saved = now}, settingsChanged after.asRead after.saved now)
-    | otherwise = (after, Map.empty)
+-- | The state after an event, and what the phone is to do. Settings are saved
+-- once the fingers and what they set going have come to rest.
+step :: State -> Event -> (State, [Effect])
+step before event
+    | after.hand `elem` [Idle, Spent] = (after{saved = now}, others <> [Save changed | not (Map.null changed)])
+    | otherwise = (after, others)
     where
         after = happened event before
         now = document after
+        changed = settingsChanged after.asRead after.saved now
+        others = [FindSheets | CameUp <- [event]] <> [DrawSheets | after.sheets /= before.sheets, Found{} <- [event]]
 
 happened :: Event -> State -> State
 happened event state = case event of
@@ -110,8 +125,13 @@ happened event state = case event of
             , scrolled = min (scrollEnd size) state.scrolled
             , hand = Idle
             }
+    CameUp -> state
     WentAway -> state{hand = Idle}
-    Ticked now -> if now >= state.creditsUntil then state{credits = []} else state
+    Ticked now -> state{credits = Map.filter (> now) state.credits}
+    Found now sheets ->
+        let kinds held = Map.fromList [(sheet.kind, now + 120) | sheet <- Map.elems held]
+            new = kinds sheets `Map.difference` kinds state.sheets
+         in state{sheets, credits = new <> (state.credits `Map.intersection` kinds sheets)}
     Framed now -> case state.hand of
         MapGlides glide ->
             let (way, next) = glideOn now glide
@@ -197,7 +217,7 @@ tapped :: Target -> State -> State
 tapped = \case
     Press action -> pressed action
     InMenu _ -> pressed CloseMenu
-    ClearAdvisories -> \state -> state{credits = []}
+    ClearAdvisories -> \state -> state{credits = Map.empty}
     Scroll -> id
     Dead -> id
 
@@ -242,6 +262,6 @@ screen state =
         , Shell.hue = state.hue
         , Shell.brightness = state.brightness
         , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)
-        , Shell.advisories = state.credits
+        , Shell.advisories = credit <$> Map.keys state.credits
         , Shell.scrolled = state.scrolled
         }
