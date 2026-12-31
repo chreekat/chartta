@@ -38,12 +38,16 @@
 
       app = haskellApp {
         name = "chartta";
+        # Later than the Flutter app's, or Android wouldn't take it as an update.
+        versionCode = 2;
+        versionName = builtins.head (builtins.match ".*\nversion: ([0-9.]+)\n.*" (builtins.readFile ./chartta.cabal));
         manifest = ./AndroidManifest.xml;
         java = ./java;
         haskell = ./src;
         inherit packages;
         # As chartta.cabal has them.
         ghcFlags = [
+          "-Wall"
           "-XGHC2024"
           "-XDuplicateRecordFields"
           "-XNoFieldSelectors"
