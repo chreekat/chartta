@@ -47,6 +47,20 @@ void main() {
     );
   });
 
+  test('a sheet\'s contours dim with it, and go under the first of its layers '
+      'that is not land', () {
+    final lines = contourLayersOf('9/1/2/contours', brightness: 0.5);
+    expect(
+      (lines.first['paint']! as Map)['line-color'],
+      colorText(dimmed(0xb38659, .5)),
+    );
+    expect(lines.map((layer) => layer['source']).toSet(), {'9/1/2/contours'});
+    final ids = [
+      for (final layer in vectorLayers('9/1/2', brightness: 1)) layer['id'],
+    ];
+    expect(ids[ids.indexOf(aboveContours('9/1/2'))], '9/1/2/water');
+  });
+
   test('a dimmed color scales each channel, rounding', () {
     expect(dimmed(0xffffff, 0.5), 0x808080);
     expect(dimmed(0x204060, 0.5), 0x102030);

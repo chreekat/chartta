@@ -20,8 +20,22 @@ Map<String, Object?> rasterLayer(String source, {required double brightness}) =>
 List<Map<String, Object?>> vectorLayers(
   String source, {
   required double brightness,
+}) => _drawing(osmLayers, source, brightness: brightness);
+
+/// The layers that draw the contours in the vector source [source], as the
+/// pipeline traces them, their colors at [brightness].
+List<Map<String, Object?>> contourLayersOf(
+  String source, {
+  required double brightness,
+}) => _drawing(contourLayers, source, brightness: brightness);
+
+/// [layers] drawing [source], their colors at [brightness].
+List<Map<String, Object?>> _drawing(
+  List<OsmLayer> layers,
+  String source, {
+  required double brightness,
 }) => [
-  for (final (:layer, :colors) in osmLayers)
+  for (final (:layer, :colors) in layers)
     {
       ...layer,
       'id': layerId(source, layer),
@@ -34,7 +48,7 @@ List<Map<String, Object?>> vectorLayers(
     },
 ];
 
-/// The id of the one of [osmLayers] whose layer is [layer], drawing [source].
+/// The id of the one of [osmLayers] or [contourLayers] whose layer is [layer], drawing [source].
 String layerId(String source, Map<String, Object?> layer) =>
     '$source/${layer['id']}';
 
@@ -77,7 +91,7 @@ int dimmed(int rgb, double brightness) {
 /// [rgb], 0xRRGGBB, as a CSS color.
 String colorText(int rgb) => '#${rgb.toRadixString(16).padLeft(6, '0')}';
 
-/// One of [vectorLayers]: the MapLibre layer without its source, and the
+/// One of [vectorLayers] or [contourLayersOf]: the MapLibre layer without its source, and the
 /// paint properties that are colors, each as 0xRRGGBB at full brightness.
 typedef OsmLayer = ({Map<String, Object?> layer, Map<String, int> colors});
 
@@ -137,6 +151,73 @@ List<Object?> _width(double width) => [
   width,
   18,
   width * 4,
+];
+
+/// The source of the contours of the sheet whose map is the source [map].
+String contourSource(String map) => '$map/contours';
+
+/// The layer of the map in the source [map] that its contours go right below:
+/// over the land's colors, and under all else.
+String aboveContours(String map) => '$map/water';
+
+/// How far apart the contours are drawn, in meters, from each zoom on. The
+/// pipeline's `contourSteps` are the same.
+const contourSteps = {11: 50, 12: 20, 13: 10, 14: 5};
+
+/// A filter for contours on every [nth] step of the zoom.
+List<Object?> _everyContour(int nth) => [
+  '==',
+  [
+    '%',
+    ['get', 'ele'],
+    [
+      'step',
+      ['zoom'],
+      contourSteps.values.first * nth,
+      for (final MapEntry(key: zoom, value: step) in contourSteps.entries.skip(
+        1,
+      )) ...[zoom, step * nth],
+    ],
+  ],
+  0,
+];
+
+/// What [contourLayersOf] draws, bottom up: a line on each step, a heavier one
+/// on every fifth, and those ones' heights.
+final List<OsmLayer> contourLayers = [
+  for (final (id, nth, width, rgb) in [
+    ('contour', 1, 0.7, 0xb38659),
+    ('index_contour', 5, 1.4, 0x915828),
+  ])
+    (
+      layer: {
+        'id': id,
+        'type': 'line',
+        'source-layer': 'contour',
+        'filter': _everyContour(nth),
+        'paint': {'line-width': width},
+      },
+      colors: {'line-color': rgb},
+    ),
+  (
+    layer: {
+      'id': 'contour_height',
+      'type': 'symbol',
+      'source-layer': 'contour',
+      'filter': _everyContour(5),
+      'layout': {
+        'symbol-placement': 'line',
+        'text-field': [
+          'to-string',
+          ['get', 'ele'],
+        ],
+        'text-font': [labelFont],
+        'text-size': 11,
+      },
+      'paint': {'text-halo-width': 2},
+    },
+    colors: {'text-color': 0x915828, 'text-halo-color': 0xf4f1e8},
+  ),
 ];
 
 /// What [vectorLayers] draws, bottom up: land and its cover, water, ways, then

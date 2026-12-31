@@ -26,6 +26,13 @@ const _initialCamera = CameraUpdate.position(
   zoom: 10,
 );
 
+/// The contours of a sheet, by their archive's path and deepest zoom.
+typedef DrawnContours = ({String path, int deepest});
+
+/// A sheet to draw: its map archive's path and what it holds, and the contours
+/// to draw on it, if any.
+typedef DrawnSheet = ({String path, MapKind kind, DrawnContours? contours});
+
 /// The map, drawn by MapLibre from the [sheets], the finer over the coarser,
 /// its labels from the glyphs under [glyphsDir], turned as
 /// [orientation] says, with [waypoints] on it and the [route] through them
@@ -81,8 +88,8 @@ class MapView extends StatefulWidget {
   /// _MapViewState._syncPreview.
   final ({List<Waypoint> points, EdgeInsets padding})? preview;
 
-  /// The map archive of each sheet to draw, and what it holds.
-  final Map<Sheet, ({String path, MapKind kind})> sheets;
+  /// What to draw of each sheet.
+  final Map<Sheet, DrawnSheet> sheets;
   final String glyphsDir;
   final double brightness;
 
@@ -140,14 +147,40 @@ class _MapViewState extends State<MapView> {
   void _syncSheets(StyleController style) {
     for (final MapEntry(key: sheet, value: path) in [..._drawn.entries]) {
       if (widget.sheets[sheet]?.path == path) continue;
-      _removeSheet(style, sheet);
+      _removeSource(style, sheetPath(sheet));
+      if (_contoured.remove(sheet)) {
+        _removeSource(style, contourSource(sheetPath(sheet)));
+      }
       _drawn.remove(sheet);
     }
-    for (final MapEntry(key: sheet, value: (:path, :kind))
+    for (final MapEntry(key: sheet, value: (:path, :kind, contours: _))
         in widget.sheets.entries) {
       if (_drawn.containsKey(sheet)) continue;
       _addSheet(style, sheet, path, kind, widget.brightness);
       _drawn[sheet] = path;
+    }
+    _syncContours(style);
+  }
+
+  /// The sheets whose contours are drawn.
+  final _contoured = <Sheet>{};
+
+  /// Draws the contours [MapView.sheets] names on [style], and no others. The
+  /// sheets themselves are drawn; a raster map has contours of its own.
+  void _syncContours(StyleController style) {
+    final wanted = {
+      for (final MapEntry(key: sheet, value: (path: _, :kind, :contours))
+          in widget.sheets.entries)
+        if (contours != null && kind == MapKind.vector) sheet: contours,
+    };
+    for (final sheet in _contoured.difference({...wanted.keys})) {
+      _removeSource(style, contourSource(sheetPath(sheet)));
+      _contoured.remove(sheet);
+    }
+    for (final MapEntry(key: sheet, value: contours) in wanted.entries) {
+      if (_contoured.add(sheet)) {
+        _addContours(style, sheet, contours, widget.brightness);
+      }
     }
   }
 
@@ -423,6 +456,7 @@ class _MapViewState extends State<MapView> {
             }
             _loaded = style;
             _drawn.clear();
+            _contoured.clear();
             _syncSheets(style);
             _setBrightness(style, widget.sheets, widget.brightness);
             _reportSight();
@@ -601,9 +635,32 @@ void _addSheet(
   }
 }
 
-/// Takes [sheet] off the map.
-void _removeSheet(StyleController style, Sheet sheet) {
-  final source = sheetPath(sheet);
+/// Draws [contours] on [sheet], whose vector map is drawn, at [brightness].
+void _addContours(
+  StyleController style,
+  Sheet sheet,
+  DrawnContours contours,
+  double brightness,
+) {
+  final map = sheetPath(sheet);
+  final source = contourSource(map);
+  style.sources.add(
+    VectorSource.url(
+      id: source,
+      url: archiveUrl(contours.path),
+      maxZoom: contours.deepest.toDouble(),
+    ),
+  );
+  for (final layer in contourLayersOf(source, brightness: brightness)) {
+    style.layers.add(
+      StyleLayer.fromJson(layer),
+      belowLayerId: aboveContours(map),
+    );
+  }
+}
+
+/// Takes [source] off the map, with the layers that draw it.
+void _removeSource(StyleController style, String source) {
   final layers = [
     for (final layer in style.layers)
       if (layer is StyleLayerWithSource && layer.sourceId == source) layer.id,
@@ -618,10 +675,11 @@ void _removeSheet(StyleController style, Sheet sheet) {
 /// rest with it, in place: the style does not reload.
 void _setBrightness(
   StyleController style,
-  Map<Sheet, ({String path, MapKind kind})> sheets,
+  Map<Sheet, DrawnSheet> sheets,
   double brightness,
 ) {
-  for (final MapEntry(key: sheet, value: (path: _, :kind)) in sheets.entries) {
+  for (final MapEntry(key: sheet, value: (path: _, :kind, contours: _))
+      in sheets.entries) {
     final source = sheetPath(sheet);
     switch (kind) {
       case MapKind.raster:
@@ -629,8 +687,13 @@ void _setBrightness(
           layer.brightnessMax = .literal(brightness);
         }
       case MapKind.vector:
-        for (final (:layer, :colors) in osmLayers) {
-          final drawn = style.layers[layerId(source, layer)];
+        for (final (id, colors) in [
+          for (final (:layer, :colors) in osmLayers)
+            (layerId(source, layer), colors),
+          for (final (:layer, :colors) in contourLayers)
+            (layerId(contourSource(source), layer), colors),
+        ]) {
+          final drawn = style.layers[id];
           for (final MapEntry(key: property, value: rgb) in colors.entries) {
             final color = Expression<Color>.literal(
               Color(0xff000000 | dimmed(rgb, brightness)),
