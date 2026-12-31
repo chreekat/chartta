@@ -88,6 +88,13 @@ void setMetadata(Database db, Map<String, String> values) {
   }
 }
 
+/// Removes the metadata of these [names], if there is any.
+void removeMetadata(Database db, List<String> names) {
+  for (final name in names) {
+    db.execute('DELETE FROM metadata WHERE name = ?', [name]);
+  }
+}
+
 Map<String, String> metadata(Database db) => {
   for (final row in db.select('SELECT name, value FROM metadata'))
     row['name'] as String: row['value'] as String,
