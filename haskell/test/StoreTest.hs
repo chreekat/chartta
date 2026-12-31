@@ -2,6 +2,7 @@ module StoreTest (tests) where
 
 import Control.Exception (bracket)
 import Data.Aeson (Value (..), object, toJSON, (.=))
+import Data.Foldable (for_)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -9,7 +10,8 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
 import Database.SQLite3 qualified as SQLite
-import System.Directory (getTemporaryDirectory, removeFile)
+import System.Directory (getTemporaryDirectory, listDirectory, removeFile)
+import System.FilePath (takeExtension)
 import System.IO (hClose, openTempFile)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
@@ -100,6 +102,10 @@ tests =
             let corpus name = do
                     sql <- Text.readFile ("../app/test/store/corpus/" <> name)
                     withStore sql (fmap settingsFrom . readSettings)
+            names <- filter ((== ".sql") . takeExtension) <$> listDirectory "../app/test/store/corpus"
+            for_ names $ \name -> do
+                read' <- corpus name
+                (name, offLimitsOf read', read'.camera == NotUnderstood) @?= (name, Set.empty, False)
             hue <- corpus "001-hue.sql"
             hue.hue @?= Known 200
             startingPage hue @?= mapPage
