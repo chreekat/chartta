@@ -361,6 +361,22 @@ void main() {
       expect(reopened.attributions[Archive.elevation], {us, them});
     });
 
+    test('what an older app kept is held, and not fetched again', () async {
+      final osm = File(p.join('test', 'map', 'osm.pmtiles'));
+      final kept = Directory(p.join(dir.path, sheetPath(_fine)))
+        ..createSync(recursive: true);
+      for (final archive in Archive.values) {
+        osm.copySync(p.join(kept.path, '${archive.name}.pmtiles'));
+        served[archive] = await sha256Of(osm.path);
+      }
+      final sheets = open();
+      await sheets.open();
+      expect(sheets.held, {_fine: MapKind.vector});
+      await want(sheets, {_fine}, network: Network.unmetered);
+      expect(questions, 1);
+      expect(asked, isEmpty);
+    });
+
     test('an interrupted fetch goes on at once, and is no trouble', () async {
       final sheets = open();
       await want(sheets, {_fine});

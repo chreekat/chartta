@@ -271,6 +271,7 @@ class Sheets {
   /// Finds the pieces already on the phone, the newest of each that the app can
   /// draw, and deletes all else but what is partly here.
   Future<void> open() async {
+    await _nameByHash();
     final files = [
       for (final found in Directory(dir).listSync(recursive: true))
         if (found is File && p.extension(found.path) != '.part') found,
@@ -298,6 +299,17 @@ class Sheets {
       if (!kept.contains(file.path)) file.deleteSync();
     }
     onChange();
+  }
+
+  /// Renames the archives an older app kept, each under its kind alone.
+  Future<void> _nameByHash() async {
+    for (final file in Directory(dir).listSync(recursive: true)) {
+      for (final archive in Archive.values) {
+        if (p.basename(file.path) != '${archive.name}.pmtiles') continue;
+        final name = archiveFile(archive, await sha256Of(file.path));
+        file.renameSync(p.join(p.dirname(file.path), name));
+      }
+    }
   }
 
   /// The piece that the file at [path] is, and its hash; null for any other

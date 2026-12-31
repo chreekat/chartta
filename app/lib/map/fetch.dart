@@ -212,15 +212,16 @@ Future<void> _fetch(
     }
     if (bytes < archive.size) throw const HttpException('cut short');
   }
-  final path = part.path;
-  final hash = await Isolate.run(
-    () async => '${await sha256.bind(File(path).openRead()).first}',
-  );
-  if (hash != archive.sha256) {
+  if (await sha256Of(part.path) != archive.sha256) {
     await part.delete();
     throw FetchFailure.damaged;
   }
 }
+
+/// The SHA-256 of the file at [path], in hex.
+Future<String> sha256Of(String path) => Isolate.run(
+  () async => '${await sha256.bind(File(path).openRead()).first}',
+);
 
 /// The answer to a request for [url] from byte [from] on, showing [key].
 Future<HttpClientResponse> _get(
