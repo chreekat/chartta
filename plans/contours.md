@@ -33,7 +33,7 @@ beside the map and the elevations, for the finest grid only. They are traced
 from the elevation archive we already cut, lightly smoothed, with GDAL, and
 tiled with tippecanoe. Each sheet is traced with a margin of its neighbors'
 ground, so that lines meet at its edges. A trial sheet over Dartmoor, 2,400
-km², took under a minute and came to 6 MB **(measured)**.
+km², took under a minute and came to 9 MB **(measured)**.
 
 **Spacing goes by zoom.** Every fifth line is heavier. The steps are chosen
 so that lines on a 25% slope stay about 7 px or more apart **(estimate)**,
@@ -132,9 +132,9 @@ without the phone carrying finer elevations.
 
 ## Milestone: contours on the phone, southwest England
 
-1. The pipeline traces and tiles a sheet's contours.
-2. Publish and the manifest carry them, and the app fetches them.
-3. The app draws lines and heights, and CONTOURS turns them off.
+The pipeline, the service and the app have them; none of it has run on a
+phone yet. What is left is to trace southwest England from Mapterhorn's
+elevations, publish it, and look.
 
 Demo: at Wincanton, zoom from the county in to one hill, and match it to the
 hill out of the window. What it looks like there sets the spacing, weight and color.
