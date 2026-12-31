@@ -3,6 +3,7 @@
 module App (handler) where
 
 import Application (Event (..), Handler, application)
+import Control.Exception (onException)
 import Control.Monad (unless, when)
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -100,7 +101,9 @@ happened env app = \case
         if service
             then do
                 unfollow env app
-                (follower, report) <- Position.follow env component
+                (follower, report) <-
+                    -- Else it would stay, and following would never begin anew.
+                    Position.follow env component `onException` JNI.run env component "stopSelf" "()V" []
                 writeIORef app.follower (Just follower)
                 goOn env app (State.Reported report)
             else leave env app >> open env app component
