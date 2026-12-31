@@ -21,15 +21,17 @@ import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import JNI (Env)
 import Network.HTTP.Client (Manager)
-import Network.HTTP.Client.TLS (newTlsManager)
 import System.FilePath ((</>))
 
+import Chartta.Certificates (androids, certificatesIn, clientTrusting)
 import Chartta.Downloads (Piece (..))
 import Chartta.Fetch (Failure (..), Service, fetchPart)
 import Chartta.Sheets (Held, Sheet, deleteOld, heldIn, newest, sheetName, sheetsUnder, startAnew)
 
 data Fetcher = Fetcher
-    { service :: Maybe (Service, Manager)
+    { service :: Maybe Service
+    , client :: IORef (Maybe Manager)
+      -- ^ Once the first fetch has made it.
     , root :: FilePath
       -- ^ Under which the directories of sheets are.
     , thread :: IORef (Maybe ThreadId)
@@ -41,9 +43,9 @@ data Fetcher = Fetcher
 -- one.
 fetcher :: Maybe Service -> FilePath -> IO Fetcher
 fetcher service root = do
-    client <- traverse (\it -> (it,) <$> newTlsManager) service
+    client <- newIORef Nothing
     thread <- newIORef Nothing
-    let its = Fetcher{service = client, root, thread}
+    let its = Fetcher{service, client, root, thread}
     -- What the app left undone when it last ended.
     its <$ deleting its
 
@@ -55,11 +57,12 @@ sheetsNow its = sheetsUnder its.root
 fetch :: Fetcher -> Piece -> (Env -> Int -> IO ()) -> (Env -> Either Failure Held -> IO ()) -> IO ()
 fetch its piece came ended = case its.service of
     Nothing -> pure ()
-    Just (service, manager) -> do
+    Just service -> do
         directory <- maybe (made its) pure =<< newest its.root
         instead its $ \unmask -> do
             outcome <-
-                unmask . caught (pure (Left NoAnswer)) $
+                unmask . caught (pure (Left NoAnswer)) $ do
+                    manager <- maybe (clientMade its) pure =<< readIORef its.client
                     fetchPart
                         manager
                         service
@@ -71,6 +74,15 @@ fetch its piece came ended = case its.service of
                             (pure . Left)
                             (const (maybe (Left NotUnderstood) Right <$> heldIn directory piece.sheet))
             onMain (`ended` outcome)
+
+-- | Takes a while: Android has some 150 certificates, a file each.
+clientMade :: Fetcher -> IO Manager
+clientMade its = do
+    certificates <- certificatesIn androids
+    onMain $ \env ->
+        note env ("sheets come by HTTPS with " <> Text.pack (show (length certificates)) <> " certificates")
+    client <- clientTrusting certificates
+    client <$ writeIORef its.client (Just client)
 
 -- | Has the sheets that come from now on go to a new directory, and deletes
 -- the others.

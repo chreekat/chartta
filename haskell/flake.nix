@@ -35,6 +35,10 @@
         packages.directory
         packages.filepath
         packages.crypton
+        packages.crypton-connection
+        packages.crypton-x509
+        packages.crypton-x509-store
+        packages.data-default
         packages.http-client
         packages.http-client-tls
         packages.http-types
