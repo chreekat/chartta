@@ -116,6 +116,8 @@ tests =
             left (Adding (Describing draft{at = Just Place{lat = 68, lon = 24}} AskType)) @?= [(2, "ADD", Boxed)]
             left (Editing Nothing) @?= [(1, "TYPE>\nNIGHT STOP", Plain), (3, "EDIT", Boxed)]
             left (Deleting Quiet) @?= [(1, "POINT>\nW03", Plain), (3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Plain)]
+            left (Deleting AskingPoint)
+                @?= [(1, "POINT>\nW03", Entering), (3, "YES", Disabled), (4, "NO", Plain), (5, "MULTIPLE", Plain)]
             left (DeletingMany Set.empty) @?= [(3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Boxed)]
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}

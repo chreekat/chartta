@@ -292,8 +292,11 @@ pointKeys points page = case page.format of
         , Nothing
         , Just (key "EDIT" Boxed ToggleEdit)
         ]
-    Deleting asking -> Just (pointKey asking) : Nothing : answers Plain
-    DeletingMany _ -> Nothing : Nothing : answers Boxed
+    Deleting asking ->
+        Just (pointKey asking)
+            : Nothing
+            : answers (case asking of Quiet -> Plain; AskingPoint -> Disabled) Plain
+    DeletingMany _ -> Nothing : Nothing : answers Plain Boxed
     where
         key label display action = SoftKey label Nowhere display (OnPoints action)
         pointKey asking =
@@ -306,8 +309,8 @@ pointKeys points page = case page.format of
             Placing -> Just (typeKey Nothing Plain ToggleKeying)
             Describing Draft{at = Nothing, kind} _ -> Just (typeKey (Just kind) Entering ToggleKeying)
             Describing _ _ -> Nothing
-        answers many =
-            [ Just (key "YES" Plain DeletePoints)
+        answers yes many =
+            [ Just (key "YES" yes DeletePoints)
             , Just (key "NO" Plain KeepPoints)
             , Just (key "MULTIPLE" many ToggleMany)
             ]

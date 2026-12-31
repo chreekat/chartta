@@ -99,7 +99,7 @@ tests =
                 let keys = softKeys Set.empty reviewable mode
                 for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label /= centerMark] $ \key -> do
                     label <- place (shown mode) key.label
-                    targetAt (shown mode) (middleOf label) @?= Just (Press key.action)
+                    targetAt (shown mode) (middleOf label) @?= Just (if key.display == Disabled then Dead else Press key.action)
         , testCase "the crosshairs are a key without a word, below N-UP" $ do
             let screen = shown (MapMode mapPage)
             nUp <- middleOf <$> place screen "N-UP"
