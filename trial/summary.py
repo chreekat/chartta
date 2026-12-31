@@ -33,6 +33,11 @@ def images(log):
     return [int(float(t) * 1e9) for t in re.findall(r"^\s*(\d+\.\d+).*map frame", log, re.M)]
 
 
+def pinches(log):
+    """When MapLibre's own gestures began, went on and ended a pinch, in ns."""
+    return [(int(t) * 1000, what) for what, t in re.findall(r"a pinch (begins|goes on|ends) at us: (\d+)", log)]
+
+
 def drawn(log):
     """The trial's frames: when Haskell heard of each, in ns, and the times
     its encoding and drawing took, in ms."""
@@ -103,10 +108,17 @@ def main():
         print(path.stem, "; ".join(text.splitlines()[:2]))
         of_map, frames_of_trial = images(log), drawn(log)
         ends = [end for end, _ in frames_of_trial]
+        pinched = pinches(log)
         gcs = collections_of(path.with_suffix(".gc"))
         moving = gcs_moving = gaps = gaps_with_gc = 0
         for name, start, end, frames in moves(text):
             moving += end - start
+            if pinched and "pinch" in name:
+                mine = [((t - start) / 1e6, what) for t, what in pinched if start <= t <= end + 400e6]
+                ons = [t for t, what in mine if what == "goes on"]
+                rests = [f"{a:.0f}+{b - a:.0f}" for a, b in zip(ons, ons[1:]) if b - a > 25]
+                bounds = " ".join(f"{what} {t:.0f}" for t, what in mine if what != "goes on")
+                print(f"  {name}: {bounds}; {len(ons)} steps, with gaps {' '.join(rests) or 'none'}")
             gcs_moving += sum(start <= g[0] <= end for g in gcs)
             for a, b in whole[maps, app].add(start, end, frames, "fling" in name):
                 during = [g for g in gcs if g[0] < b and g[1] > a]

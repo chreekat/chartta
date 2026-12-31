@@ -9,7 +9,7 @@
 # measured, and each SHEETS a directory of sheets, as pipeline/bin/sheets.dart
 # cuts them, to compare the apps on. REPEATS says how many times, MOVES_KIND
 # may be "pinches", and APPS lists the apps: today, trial, and trial+WORD for
-# the trial tuned as App.hs's `begin` or `rts` below has it.
+# the trial tuned (own: Haskell follows the fingers) as App.hs's `begin` or `rts` below has it.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 trial_apk=$1 today_apk=$2 moves=$3 out=$4

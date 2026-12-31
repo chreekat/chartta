@@ -26,6 +26,7 @@ import Text.Read (readMaybe)
 import Application (Event (..), Handler, application, note, onMain)
 import JNI (Env, Object, Value (..))
 import JNI qualified
+import Fingers (Fingers, follow, still)
 import Marks (Ink (..), Mark (..), letters, picture, symbols)
 
 data App = App
@@ -42,6 +43,9 @@ data Screen = Screen
     , events :: Object
     , here :: IORef (Maybe (Object, Object))
     -- ^ The sources of the position and of the disc around it.
+    , ours :: IORef (Maybe Object)
+    -- ^ The map, where Haskell follows the fingers.
+    , fingers :: Fingers
     }
 
 handler :: Handler
@@ -212,7 +216,7 @@ happened env app = \case
         JNI.run env view' "setKeepScreenOn" "(Z)V" [Z True]
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L view']
         events' <- JNI.new env "net/chreekat/chartta/maptrial/MapEvents" "(Landroid/content/Context;)V" [L activity]
-        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing
+        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing <*> newIORef Nothing <*> still
         writeIORef (shown app) (Just screen)
         listen view' events' "addOnDidFailLoadingMapListener" (mapView <> "$OnDidFailLoadingMapListener")
         listen view' events' "addOnDidFinishRenderingMapListener" (mapView <> "$OnDidFinishRenderingMapListener")
@@ -231,12 +235,17 @@ happened env app = \case
         took <- JNI.fromDoubles env times
         now <- getMonotonicTimeNSec
         modifyIORef' (frames app) ((now, took) :)
+    Told _ 5 touched -> onScreen (\screen -> readIORef (ours screen) >>= traverse_ (\chart -> follow env chart (fingers screen) touched))
+    Told _ 6 _ -> scaled "begins"
+    Told _ 7 _ -> scaled "goes on"
+    Told _ 8 _ -> scaled "ends"
     Told _ event _ -> unknown event
     Asked _ event _ _ -> unknown event
   where
     listen to with method interface = JNI.run env to method ("(L" <> interface <> ";)V") [L with]
     onScreen act = readIORef (shown app) >>= traverse_ act
     tell name' = onScreen $ \screen -> JNI.run env (view screen) name' "()V" []
+    scaled what = getMonotonicTimeNSec >>= \now -> note env ("a pinch " <> what <> " at us: " <> Text.pack (show (now `div` 1000)))
     unknown event = fail ("an event that the app's Java does not have: " <> show event)
 
 mapView :: String
@@ -263,6 +272,17 @@ begin env activity screen chart = do
     tune <- tuning env activity
     note env ("tuned: " <> tune)
     if "noprefetch" `Text.isInfixOf` tune then JNI.run env chart "setPrefetchesTiles" "(Z)V" [Z False] else pure ()
+    if "always" `Text.isInfixOf` tune
+        then do
+            name' <- JNI.string env "CONTINUOUS"
+            mode <- JNI.callStatic env refresh "valueOf" ("(Ljava/lang/String;)L" <> refresh <> ";") [L name'] :: IO Object
+            JNI.run env (view screen) "setRenderingRefreshMode" ("(L" <> refresh <> ";)V") [L mode]
+        else pure ()
+    if "own" `Text.isInfixOf` tune
+        then do
+            writeIORef (ours screen) . Just =<< JNI.keep env chart
+            JNI.run env (view screen) "setOnTouchListener" "(Landroid/view/View$OnTouchListener;)V" [L (events screen)]
+        else JNI.run env chart "addOnScaleListener" "(Lorg/maplibre/android/maps/MapLibreMap$OnScaleListener;)V" [L (events screen)]
     -- For a swipe to go on for 1.2 s, about as today's app has it.
     JNI.run env settings "setFlingAnimationBaseTime" "(J)V" [J 950]
     centre <- JNI.new env "org/maplibre/android/geometry/LatLng" "(DD)V" [D 68, D 24.1]
@@ -273,6 +293,9 @@ begin env activity screen chart = do
     builder <- JNI.new env "org/maplibre/android/maps/Style$Builder" "()V" []
     JNI.run env builder "fromJson" "(Ljava/lang/String;)Lorg/maplibre/android/maps/Style$Builder;" [L json]
     JNI.run env chart "setStyle" "(Lorg/maplibre/android/maps/Style$Builder;Lorg/maplibre/android/maps/Style$OnStyleLoaded;)V" [L builder, L (events screen)]
+
+refresh :: String
+refresh = "org/maplibre/android/maps/renderer/MapRenderer$RenderingRefreshMode"
 
 -- | Gives the style its images, and finds the sources that change.
 dress :: Env -> Object -> Screen -> Object -> IO ()
@@ -308,6 +331,7 @@ gone env app = readIORef (shown app) >>= traverse_ (\screen -> do
     writeIORef (shown app) Nothing
     for_ ["onPause", "onStop", "onDestroy"] $ \name' -> JNI.run env (view screen) name' "()V" []
     readIORef (here screen) >>= traverse_ (\(place, disc) -> traverse_ (JNI.release env) [place, disc])
+    readIORef (ours screen) >>= traverse_ (JNI.release env)
     traverse_ (JNI.release env) [view screen, events screen])
 
 close :: Env -> App -> IO ()
