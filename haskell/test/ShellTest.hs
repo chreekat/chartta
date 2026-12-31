@@ -14,9 +14,14 @@ import Chartta.Credits
 import Chartta.Drawing
 import Chartta.Mode
 import Chartta.Shell
+import Chartta.Tracking (Freshness (..))
 
 shown :: Mode -> Screen
-shown mode =
+shown = shownWith []
+
+-- | With these lines in the position's window, if any.
+shownWith :: [Text] -> Mode -> Screen
+shownWith lines' mode =
     Screen
         { size = Size{width = 411.4, height = 866.3}
         , mode
@@ -26,6 +31,8 @@ shown mode =
         , gridStatus = "3.7KM"
         , advisories = []
         , scrolled = 0
+        , position = if null lines' then Nothing else Just lines'
+        , positionFreshness = Live
         }
 
 -- | Every page and sub-page, with each menu that can be open there.
@@ -69,9 +76,21 @@ tests =
         [ testCase "each of a mode's keys is shown, and a touch in the middle of its label presses it" $
             for_ modes $ \mode -> do
                 let keys = softKeys Set.empty mode
-                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom] $ \key -> do
+                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label /= centerMark] $ \key -> do
                     label <- place (shown mode) key.label
                     targetAt (shown mode) (middleOf label) @?= Just (Press key.action)
+        , testCase "the crosshairs are a key without a word, below N-UP" $ do
+            let screen = shown (MapMode mapPage)
+            nUp <- middleOf <$> place screen "N-UP"
+            targetAt screen nUp{y = nUp.y + keyHeight} @?= Just (Press ToggleCenter)
+            shownIn screen centerMark @?= Nothing
+        , testCase "the position's window lies clear of the keys, and the map isn't touched through it" $ do
+            let screen = shownWith ["                           ±12M", "N68 10.39 E024 5.53            "] (MapMode mapPage)
+            place' <- place screen "N68 10.39 E024 5.53            "
+            targetAt screen (middleOf place') @?= Just Dead
+            for_ ["SHOW", "POSITION", "N-UP", "ZOOM", "UTIL"] $ \label -> do
+                key <- place screen label
+                assertBool (show label) (not (overlap key place'))
         , testCase "no label lies over another or past the display's edge" $
             for_ modes $ \mode -> do
                 let labels = [found | found@(text, _) <- written (drawing (shown mode){advisories = ["MAP © MAANMITTAUSLAITOS"]}), Text.length text > 1]

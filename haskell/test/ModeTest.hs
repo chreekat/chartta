@@ -41,7 +41,7 @@ tests =
             pressed mapPage [ToggleNorthUp, ToggleNorthUp] @?= MapMode mapPage
         , testCase "ZOOM opens in place of the right column, and a tap closes it" $ do
             let open = pressed mapPage [Open ZoomMenu]
-            labels (keysOf (MapMode mapPage)).right @?= [Just "N-UP", Nothing, Just "ZOOM"]
+            labels (keysOf (MapMode mapPage)).right @?= [Just "N-UP", Just centerMark, Just "ZOOM"]
             (keysOf open).right @?= []
             (keysOf open).left @?= (keysOf (MapMode mapPage)).left
             press CloseMenu open @?= MapMode mapPage
@@ -62,10 +62,20 @@ tests =
             display util ToggleFrame @?= [Boxed]
             display util{frame = Hidden} ToggleFrame @?= [Plain]
             pressed show' [ToggleGrid] @?= MapMode show'{grid = Hidden}
+        , testCase "POSITION is at L2 of the main page alone, and boxed while on" $ do
+            let left page = [(key.label, key.display) | Just key <- drop 1 (keysOf page).left]
+            left (MapMode mapPage) @?= [("POSITION", Plain)]
+            left (pressed mapPage [TogglePosition]) @?= [("POSITION", Boxed)]
+            pressed mapPage [TogglePosition, TogglePosition] @?= MapMode mapPage
+        , testCase "the crosshairs are boxed while the map keeps to the position, and leave N-UP as it was" $ do
+            let page = pressed mapPage{orientation = Free} [ToggleCenter]
+            page @?= MapMode mapPage{orientation = Free, centering = OnPosition}
+            [key.display | Just key <- (keysOf page).right, key.action == ToggleCenter] @?= [Boxed]
+            pressed (mapOf page) [ToggleCenter] @?= MapMode mapPage{orientation = Free}
         , testCase "UTIL has LICENSE at B2 and FRAME at R6" $ do
             let keys = keysOf (pressed mapPage [ToggleUtil])
             labels keys.bottom @?= [Nothing, Just "LICENSE", Nothing, Just "UTIL"]
-            labels keys.right @?= [Just "N-UP", Nothing, Just "ZOOM", Nothing, Nothing, Just "FRAME"]
+            labels keys.right @?= [Just "N-UP", Just centerMark, Just "ZOOM", Nothing, Nothing, Just "FRAME"]
             labels keys.left @?= []
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}

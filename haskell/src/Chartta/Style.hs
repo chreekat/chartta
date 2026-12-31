@@ -1,6 +1,6 @@
 -- | The map's style, as MapLibre reads it: local files and nothing else
 -- (ARCHITECTURE.md, decision 4).
-module Chartta.Style (style, dimLayer, dimness) where
+module Chartta.Style (style, dimLayer, dimness, Whereabouts (..), hereSource, hereData) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Aeson.Types (Pair)
@@ -10,20 +10,26 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 
 import Chartta.Archive (Kind (..))
+import Chartta.Camera (Place (..))
+import Chartta.Geo (circleAround)
 import Chartta.Sheets (Held (..), Sheet, deepest, sheetName)
+import Chartta.Symbols (ownposName)
+import Chartta.Tracking (Freshness (..))
 
 -- | The sheets, each a file, the finer over the coarser, and over them all a
--- layer that dims them to this brightness.
+-- layer that dims them to this brightness. Above that is the phone's position,
+-- which is nowhere until 'hereSource' is given 'hereData'.
 style :: Map Sheet Held -> Double -> Value
 style sheets brightness =
     object
         [ "version" .= (8 :: Int)
         , "glyphs" .= ("asset://glyphs/{fontstack}/{range}.pbf" :: Text)
-        , "sources" .= Map.fromList (concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
+        , "sources" .= Map.fromList ((hereSource, object ["type" .= ("geojson" :: Text), "data" .= hereData Nothing]) : concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
         , "layers"
             .= ( [object ["id" .= ("background" :: Text), "type" .= ("background" :: Text), "paint" .= object ["background-color" .= ("#000000" :: Text)]]]
                     <> concat [layers sheet held | (sheet, held) <- Map.toAscList sheets]
                     <> [dim]
+                    <> hereLayers
                )
         ]
     where
@@ -54,6 +60,79 @@ style sheets brightness =
                 , "type" .= ("background" :: Text)
                 , "paint" .= object ["background-color" .= ("#000000" :: Text), "background-opacity" .= dimness brightness]
                 ]
+
+-- | Where the phone is, for the map.
+data Whereabouts = Whereabouts
+    { place :: Place
+    , freshness :: Freshness
+    , accuracy :: Maybe Double
+      -- ^ The radius of the circle that it is likely in, in meters, if that
+      -- is to show.
+    }
+    deriving (Eq, Show)
+
+-- | The id of the source that the phone's position is drawn from.
+hereSource :: Text
+hereSource = "here"
+
+-- | GeoJSON for 'hereSource'.
+hereData :: Maybe Whereabouts -> Value
+hereData whereabouts =
+    object
+        [ "type" .= ("FeatureCollection" :: Text)
+        , "features" .= maybe [] features whereabouts
+        ]
+    where
+        features here =
+            [ feature "Polygon" (toJSON [coordinates <$> circleAround here.place (meters / 1000)]) []
+            | Just meters <- [here.accuracy]
+            ]
+                <> [feature "Point" (toJSON (coordinates here.place)) ["symbol" .= ownposName here.freshness]]
+        feature :: Text -> Value -> [Pair] -> Value
+        feature kind where' properties =
+            object
+                [ "type" .= ("Feature" :: Text)
+                , "geometry" .= object ["type" .= kind, "coordinates" .= where']
+                , "properties" .= object properties
+                ]
+        coordinates at = [at.lon, at.lat]
+
+-- | The circle that the phone is likely in, and its symbol over it.
+hereLayers :: [Value]
+hereLayers =
+    [ layer
+        "here/accuracy"
+        "fill"
+        "Polygon"
+        ["paint" .= object ["fill-color" .= blue, "fill-opacity" .= (0.15 :: Double), "fill-outline-color" .= blue]]
+    , layer
+        "here/ownpos"
+        "symbol"
+        "Point"
+        [ "layout"
+            .= object
+                [ "icon-image" .= get "symbol"
+                , "icon-allow-overlap" .= True
+                , "icon-ignore-placement" .= True
+                ]
+        , "paint"
+            .= object
+                [ "icon-opacity"
+                    .= expression "case" [expression "==" [get "symbol", toJSON (ownposName Stale)], toJSON (0.5 :: Double), toJSON (1 :: Int)]
+                ]
+        ]
+    ]
+    where
+        blue = "#2cf0ec" :: Text
+        layer :: Text -> Text -> Text -> [Pair] -> Value
+        layer name kind shape how =
+            object $
+                [ "id" .= name
+                , "type" .= kind
+                , "source" .= hereSource
+                , "filter" .= expression "==" [expression "geometry-type" [], toJSON shape]
+                ]
+                    <> how
 
 contourSource :: Text -> Text
 contourSource = (<> "/contours")

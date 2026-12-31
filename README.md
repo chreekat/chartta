@@ -54,7 +54,7 @@ Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 ### The Haskell app
 
 `haskell/` is the new app, as far as [PLAN.md](PLAN.md) has come: it draws
-the map and works the map's own keys. It installs beside `app/`, as
+the map, works the map's own keys and follows the phone's position. It installs beside `app/`, as
 "chartta hs", and shares nothing with it. In that directory:
 
 ```sh

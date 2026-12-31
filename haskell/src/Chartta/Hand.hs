@@ -8,15 +8,17 @@ module Chartta.Hand
     , Glide (..)
     , grab
     , drag
+    , wheel
     , speedOf
     , glideOn
     )
 where
 
+import Data.Fixed (mod')
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 
-import Chartta.Camera (Camera, Grip (..), Point (..), Size, follow)
+import Chartta.Camera (Camera (..), Grip (..), Point (..), Size (..), follow, zoomBy)
 import Chartta.Mode (Orientation (..))
 
 -- | An event of the touchscreen. Times are in seconds, on one clock.
@@ -115,6 +117,32 @@ drag size orientation touch hold camera = case touch.change of
             (Free, Slight sofar) -> (Slight (sofar + by), 0)
         by = turn (Map.elems hold.fingers) (Map.elems touch.fingers)
         glide speed = Glide{since = touch.time, speed}
+
+-- | What a touch does to a map that keeps its center, and so can't be
+-- dragged: one finger turns it, if it may turn, by the angle that it sweeps
+-- around the center, and two scale it. Nothing glides on.
+wheel :: Size -> Orientation -> Touch -> Hold -> Camera -> (Either (Maybe Glide) Hold, Camera)
+wheel size orientation touch hold camera = case touch.change of
+    Moved -> (Right (holding touch.fingers), camera')
+    Lifted finger
+        | Map.null left -> (Left Nothing, camera')
+        | otherwise -> (Right (holding left), camera')
+        where
+            left = Map.delete finger touch.fingers
+    Landed _ -> (Right (holding touch.fingers), camera)
+    Cancelled -> (Left Nothing, camera)
+    where
+        holding fingers = Hold{fingers, trail = [], twist = Slight 0}
+        camera' = case (Map.elems hold.fingers, Map.elems touch.fingers) of
+            ([from], [to])
+                | orientation == Free ->
+                    camera{bearing = (camera.bearing - turn [middle, from] [middle, to]) `mod'` 360}
+            (_ : _ : _, _ : _ : _)
+                | min before after > 1 -> zoomBy size (logBase 2 (after / before)) camera
+            _ -> camera
+        before = (grip hold.fingers).apart
+        after = (grip touch.fingers).apart
+        middle = Point{x = size.width / 2, y = size.height / 2}
 
 grip :: Map Int Point -> Grip
 grip fingers = Grip{middle, apart = mean [sqrt ((at.x - middle.x) ^ two + (at.y - middle.y) ^ two) | at <- places]}

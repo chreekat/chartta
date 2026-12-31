@@ -3,6 +3,7 @@ module Chartta.Look
     ( Color (..)
     , black
     , white
+    , ownshipBlue
     , faded
     , initialHue
     , adjustHue
@@ -31,6 +32,11 @@ newtype Color = Color Word32
 black, white :: Color
 black = Color 0xff000000
 white = Color 0xffffffff
+
+-- | The TSD's, sampled from the DCS AH-64D's display: the one color of the
+-- chrome that HUE leaves alone.
+ownshipBlue :: Color
+ownshipBlue = Color 0xff2cf0ec
 
 -- | An opaque color at this opacity.
 faded :: Double -> Color -> Color

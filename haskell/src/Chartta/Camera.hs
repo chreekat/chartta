@@ -11,6 +11,7 @@ module Chartta.Camera
     , pan
     , zoomBy
     , follow
+    , centerOn
     , faceNorth
     , metersPerDp
     )
@@ -109,6 +110,10 @@ follow size from to turned camera = within size turnedTo{center = placeOf (World
         World fx fy = onWorld camera (fromCenter from)
         World tx ty = onWorld turnedTo (fromCenter to)
         fromCenter grip = Point{x = grip.middle.x - size.width / 2, y = grip.middle.y - size.height / 2}
+
+-- | The same map with its center elsewhere.
+centerOn :: Size -> Place -> Camera -> Camera
+centerOn size place camera = within size camera{center = place}
 
 faceNorth :: Camera -> Camera
 faceNorth camera = camera{bearing = 0}

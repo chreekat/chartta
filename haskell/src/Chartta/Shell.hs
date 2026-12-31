@@ -33,9 +33,11 @@ import Chartta.Mode
     , SoftKey (..)
     , SoftKeys (..)
     , Visibility (..)
+    , centerMark
     , mapOf
     , softKeys
     )
+import Chartta.Tracking (Freshness (..))
 
 -- | All that the drawing depends on.
 data Screen = Screen
@@ -46,6 +48,9 @@ data Screen = Screen
     , brightness :: Double
     , gridStatus :: Text
     , advisories :: [Text]
+    , position :: Maybe [Text]
+      -- ^ The lines of the window that says where the phone is.
+    , positionFreshness :: Freshness
     , scrolled :: Double
       -- ^ How far the licenses are scrolled, in dp.
     }
@@ -142,6 +147,9 @@ pieces screen
             <> column LeftSide keys.left
             <> column RightSide keys.right
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
+            <> [ positionWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
+               | Just lines' <- [screen.position]
+               ]
             <> [strip size ink screen.advisories | not (null screen.advisories)]
             <> [bezel size | page.frame == Shown]
     where
@@ -174,23 +182,53 @@ keyFace :: Color -> SoftKey -> Double -> (Size -> Point) -> [Shape]
 keyFace fullInk key against place =
     [Box box 0 Nothing (Just (Stroke ink boxWidth)) | key.display `elem` [Boxed, Partial]]
         <> [pageArrow ink Point{x = inner, y = at.y + boxWidth + boxMargin} wide | key.opens == SubPage]
-        <> [ label ink Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + n * rowHeight} line
-           | (n, line) <- zip [0 ..] texts
-           ]
+        <> if key.label == centerMark
+            then crosshairs ink Point{x = inner + wide / 2, y = first + crosshairsSize / 2}
+            else
+                [ label
+                    ink
+                    Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + n * rowHeight}
+                    line
+                | (n, line) <- zip [0 ..] texts
+                ]
     where
         texts = Text.lines key.label
-        wide = maximum (0 : (textWidth <$> texts))
+        wide = labelWidth key
         ink = if key.display == Partial then faded 0.6 fullInk else fullInk
         over = if key.opens == SubPage then arrowHeight + boxMargin else 0
         boxSize =
             Size
                 { width = wide + 2 * textInset
-                , height = fromIntegral (length texts) * rowHeight + over + 2 * textInset
+                , height = labelHeight key + over + 2 * textInset
                 }
         at = place boxSize
         box = Rect{left = at.x, top = at.y, right = at.x + boxSize.width, bottom = at.y + boxSize.height}
         inner = at.x + textInset
         first = at.y + textInset + over
+
+-- | Of what is drawn for a key's label.
+labelWidth, labelHeight :: SoftKey -> Double
+labelWidth key
+    | key.label == centerMark = crosshairsSize
+    | otherwise = maximum (0 : (textWidth <$> Text.lines key.label))
+labelHeight key
+    | key.label == centerMark = crosshairsSize
+    | otherwise = fromIntegral (length (Text.lines key.label)) * rowHeight
+
+crosshairsSize :: Double
+crosshairsSize = 24
+
+-- | About a point: a ring, and four lines across it that leave its middle
+-- open.
+crosshairs :: Color -> Point -> [Shape]
+crosshairs ink at =
+    Box circle (ring + 1) (Just black) (Just (Stroke ink 2))
+        : [Lines [out x y (ring * 0.4), out x y half] (Stroke ink 2) | (x, y) <- [(1, 0), (-1, 0), (0, 1), (0, -1)]]
+    where
+        half = crosshairsSize / 2
+        ring = half * 0.55
+        circle = Rect{left = at.x - ring - 1, top = at.y - ring - 1, right = at.x + ring + 1, bottom = at.y + ring + 1}
+        out x y far = Point{x = at.x + x * far, y = at.y + y * far}
 
 -- | From a box's outside to the text in it.
 textInset :: Double
@@ -227,12 +265,12 @@ sideKey size ink side slot key = Piece (bar <> face) [(cell, pressing key)]
                 { x = if side == LeftSide then edgeMargin else size.width - edgeMargin - box.width
                 , y = top + (keyHeight - box.height) / 2
                 }
-        wide = maximum (0 : (textWidth <$> Text.lines key.label)) + 2 * (textInset + edgeMargin)
+        wide = labelWidth key + 2 * (textInset + edgeMargin)
         cell = case side of
             LeftSide -> Rect{left = 0, top, right = wide, bottom = top + keyHeight}
             RightSide -> Rect{left = size.width - wide, top, right = size.width, bottom = top + keyHeight}
         -- As high as the label's box, flush with the display's edge.
-        high = fromIntegral (length (Text.lines key.label)) * rowHeight + 2 * textInset
+        high = labelHeight key + 2 * textInset
         middle = top + keyHeight / 2
         bar =
             [ Box edge 0 (Just ink) Nothing
@@ -331,6 +369,27 @@ statusWindow size ink text =
         bottom = size.height - topRowBottom - keyHeight + labelBaseline
         rect = Rect{left = right - wide, top = bottom - high, right, bottom}
         at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
+
+-- | Where the phone is, just above the bottom row, where the TSD's review
+-- window sits.
+positionWindow :: Size -> Color -> [Text] -> Piece
+positionWindow size ink texts =
+    Piece
+        ( Box rect 8 (Just black) (Just (Stroke ink boxWidth))
+            : [ label ink Point{x = rect.left + boxWidth + 3, y = first + n * rowHeight} line
+              | (n, line) <- zip [0 ..] texts
+              ]
+        )
+        [(rect, Dead)]
+    where
+        -- As far as a line's letters reach below it, for the lines to look
+        -- evenly spaced.
+        padding = rowHeight - lineAscent letterSize
+        high = fromIntegral (length texts) * rowHeight + 2 * (padding + boxWidth)
+        wide = maximum (0 : (textWidth <$> texts)) + 2 * (3 + boxWidth)
+        bottom = size.height - keyHeight - edgeMargin
+        rect = Rect{left = (size.width - wide) / 2, top = bottom - high, right = (size.width + wide) / 2, bottom}
+        first = rect.top + boxWidth + padding
 
 -- | The bezel, after the MPD's: a tick where each button's line meets the
 -- display's edge, and the control area framed.

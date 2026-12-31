@@ -1,0 +1,48 @@
+-- | Places on the Earth, and what lies between them.
+module Chartta.Geo (distanceKm, circleAround, latLonText) where
+
+import Data.Text (Text)
+import Data.Text qualified as Text
+import Numeric (showFFloat)
+
+import Chartta.Camera (Place (..))
+
+-- | The mean radius of the Earth, in kilometers.
+earthRadius :: Double
+earthRadius = 6371.0088
+
+radians :: Double -> Double
+radians = (* (pi / 180))
+
+-- | Along the great circle.
+distanceKm :: Place -> Place -> Double
+distanceKm a b = 2 * earthRadius * asin (min 1 (sqrt h))
+    where
+        h = half (b.lat - a.lat) + cos (radians a.lat) * cos (radians b.lat) * half (b.lon - a.lon)
+        half degrees = sin (radians degrees / 2) ** 2
+
+-- | A closed ring of places this many kilometers from a center.
+circleAround :: Place -> Double -> [Place]
+circleAround center km = [at (fromIntegral (n `mod` points)) | n <- [0 .. points]]
+    where
+        points = 48 :: Int
+        at n =
+            Place
+                { lat = center.lat + km * cos (turn n) / perLat
+                , lon = center.lon + km * sin (turn n) / (perLat * cos (radians center.lat))
+                }
+        turn n = 2 * pi * n / fromIntegral points
+        perLat = radians earthRadius
+
+-- | As the TSD writes latitude and longitude: hemisphere, whole degrees, and
+-- minutes to the hundredth.
+latLonText :: Place -> Text
+latLonText place = angle 'N' 'S' 2 place.lat <> " " <> angle 'E' 'W' 3 place.lon
+    where
+        angle positive negative digits degrees =
+            Text.singleton (if degrees < 0 then negative else positive)
+                <> Text.justifyRight digits '0' (Text.pack (show whole))
+                <> " "
+                <> Text.pack (showFFloat (Just 2) (fromIntegral hundredths / 100 :: Double) "")
+            where
+                (whole, hundredths) = (round (abs degrees * 6000) :: Int) `divMod` 6000

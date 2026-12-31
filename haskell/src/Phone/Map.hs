@@ -1,6 +1,8 @@
 -- | MapLibre's map view. The core has the camera and takes the gestures; this
 -- only shows what it is told.
-module Phone.Map (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim) where
+module Phone.Map
+    (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim, addSymbols, showHere)
+where
 
 import Application (note)
 import Data.Aeson (Value, encode)
@@ -12,8 +14,10 @@ import Data.Text.Encoding (decodeUtf8)
 import JNI (Env, Object, Value (..))
 import JNI qualified
 
-import Chartta.Camera (Camera (..), Place (..))
-import Chartta.Style (dimLayer, dimness)
+import Chartta.Camera (Camera (..), Place (..), Size (..))
+import Chartta.Style (Whereabouts, dimLayer, dimness, hereData, hereSource)
+import Chartta.Symbols (Symbol (..), symbols)
+import Phone.Drawing (drawingFor)
 
 data Chart = Chart
     { view :: Object
@@ -128,6 +132,26 @@ dim env styled brightness = do
             [L opacity]
             :: IO Object
     change env styled dimLayer property
+
+-- | Gives a Style the pictures that its layers ask for.
+addSymbols :: Env -> Chart -> Object -> IO ()
+addSymbols env chart styled = for_ symbols $ \symbol -> do
+    drawing <- drawingFor env chart.view symbol.shapes
+    picture <-
+        JNI.call env drawing "picture" "(DD)Landroid/graphics/Bitmap;" [D symbol.size.width, D symbol.size.height]
+            :: IO Object
+    name <- JNI.string env symbol.name
+    JNI.run env styled "addImage" "(Ljava/lang/String;Landroid/graphics/Bitmap;)V" [L name, L picture]
+
+-- | Shows where the phone is.
+showHere :: Env -> Object -> Maybe Whereabouts -> IO ()
+showHere env styled whereabouts = do
+    name <- JNI.string env hereSource
+    source <-
+        JNI.call env styled "getSource" "(Ljava/lang/String;)Lorg/maplibre/android/style/sources/Source;" [L name]
+            :: IO Object
+    json <- JNI.string env (decodeUtf8 (Lazy.toStrict (encode (hereData whereabouts))))
+    JNI.run env source "setGeoJson" "(Ljava/lang/String;)V" [L json]
 
 -- | Gives the layer of a Style with this id a PropertyValue.
 change :: Env -> Object -> Text -> Object -> IO ()
