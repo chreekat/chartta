@@ -36,6 +36,7 @@ import Chartta.Mode
 import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (reviewed)
 import Chartta.Points (Waypoint (..))
+import Chartta.Routes (Navigation (..), Plan (..), Routes (..), setOut, theRoute)
 import Chartta.Settings (settingsDoc, settingsFrom)
 import Chartta.Sheets (Held (..), Sheet (..))
 import Chartta.Shell (Screen (..), fieldIn)
@@ -50,7 +51,7 @@ fresh stored =
     fst
         ( after
             [Resized Size{width = 411.4, height = 866.3}, Found 0 (sheetOf Vector)]
-            (started noon True (settingsFrom stored) Map.empty)
+            (started noon True (settingsFrom stored) Map.empty Map.empty)
         )
 
 -- | On 2026-01-01, in UTC.
@@ -266,8 +267,8 @@ tests =
             snd (step failed (Reported (fixed 100 here))) @?= []
             snd (step failed CameUp) @?= [FindSheets, Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
         , testCase "nothing is fetched where there is no service, or before the phone's sheets are known" $ do
-            let first = started noon True (settingsFrom Map.empty) Map.empty
-                without = started noon False (settingsFrom Map.empty) Map.empty
+            let first = started noon True (settingsFrom Map.empty) Map.empty Map.empty
+                without = started noon False (settingsFrom Map.empty) Map.empty Map.empty
                 sized = Resized Size{width = 411.4, height = 866.3}
                 fetches state = [() | Fetch _ _ <- snd (after' [sized, CameUp] state)]
                 after' events state = foldl (\(now, all') event -> (all' <>) <$> step now event) (state, []) events
@@ -294,7 +295,7 @@ tests =
             emptied'.sheets @?= Map.empty
             effects @?= [EmptyMaps, DrawSheets, Fetch 2 Piece{sheet = Sheet{zoom = 0, column = 0, row = 0}, part = MapPart}]
         , testCase "DELETE MAPS can't be pressed where no service brings them back" $ do
-            let (up, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp, Found 0 (sheetOf Vector)] (started noon False (settingsFrom Map.empty) Map.empty)
+            let (up, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp, Found 0 (sheetOf Vector)] (started noon False (settingsFrom Map.empty) Map.empty Map.empty)
             util <- labelOf up "UTIL"
             let (open, _) = after (tap util) up
             delete <- labelOf open "DELETE"
@@ -361,10 +362,10 @@ tests =
             let (state, saved) = left doings
                 start = fresh Map.empty
              in Map.unions (reverse saved <> [start.saved])
-                    === settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
+                    === settingsDoc state.hue state.brightness (mapOf state.mode) state.camera state.plan.routes.current state.plan.navigation
         , testCase "POINT reviews the first point, and a tap on the map the one that it touches" $ do
             let points = Map.fromList [(n, object ["lat" .= lat, "lon" .= (24.1 :: Double)]) | (n, lat) <- [(4, 68), (2, 68.05 :: Double)]]
-                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)
                 underReview now = (reviewed =<< pointPageIn now.mode, Text.take 3 . head' <$> (screen now).review)
                 head' = foldr const ""
                 middle = Point{x = 206, y = 433.5}
@@ -393,7 +394,7 @@ tests =
             labeling <- press' "BREAK" typing
             let (named, saved) = saves (labeling, []) [Entered "lunch"]
             map (Map.keys . (.patches)) saved @?= [[1]]
-            assertBool "under the finger" (maybe False (\it -> near it.place.lat beginning.center.lat && near it.place.lon beginning.center.lon) (Map.lookup 1 named.points))
+            assertBool "under the finger" (maybe False (\it -> near it.place.lat beginning.center.lat && near it.place.lon beginning.center.lon) (Map.lookup 1 named.plan.points))
             fmap (take 1 . map (Text.take 12)) (screen named).review @?= Just ["W01 BR LUNCH"]
             deleting <- press' "DEL" named
             many <- press' "MULTIPLE" deleting
@@ -406,7 +407,7 @@ tests =
             (screen selected).box @?= Nothing
             yes <- labelOf selected "YES"
             let (gone, deleted) = saves (selected, []) (tap yes)
-            gone.points @?= Map.empty
+            gone.plan.points @?= Map.empty
             map (.deleted) deleted @?= [Set.singleton 1]
         , testCase "what a failed save left out is in the next one, whole" $ do
             let press' label state = (\at -> fst (after (tap at) state)) <$> labelOf state label
@@ -425,7 +426,7 @@ tests =
             snd (step made SaveFailed) @?= []
         , testCase "a tap that strays a little picks its point and leaves the map where it was" $ do
             let points = Map.singleton 1 (object ["lat" .= beginning.center.lat, "lon" .= beginning.center.lon])
-                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)
                 middle = Point{x = 206, y = 433.5}
             open <- (\at -> fst (after (tap at) state)) <$> labelOf state "POINT"
             let landed = fst (after [touch 1 (Landed 0) middle, touch 1.1 Moved middle{x = 218}] open)
@@ -452,7 +453,7 @@ tests =
             fmap (.bottom) (field high) @?= Just (866.3 - 300 - 8 - (2.5 + 14 * 0.95 - 14 * 0.832))
         , testCase "PT MENU lists the points: a swipe rolls onto a row, and a tap on one goes to its point" $ do
             let points = Map.fromList [(n, object ["lat" .= (68 + fromIntegral n / 10 :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 8 :: Int]]
-                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)
                 press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
                 first now = (.index) <$> (find (\row -> fromIntegral row.order * 56 == now.scrolled) . (.rows) =<< (screen now).listing)
                 on now = maybe 0 (\it -> it.page) (screen now).listing
@@ -482,7 +483,7 @@ tests =
         , testCase "each point's elevation is asked for once its sheet is here, and again once the maps are deleted" $ do
             let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24.1 :: Double)])
                 place = Place{lat = 68, lon = 24.1}
-                (state, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp] (started noon True (settingsFrom Map.empty) points)
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp] (started noon True (settingsFrom Map.empty) points Map.empty)
                 sheet elevation = Map.singleton Sheet{zoom = 9, column = 290, row = 122} Held{map = "/sheet", kind = Vector, contours = Nothing, elevation}
                 asks effects = [places | Measure places <- effects]
                 (without, none) = step state (Found 1 (sheet Nothing))
@@ -498,9 +499,48 @@ tests =
             asked <- (\at -> fst (after (tap at) util)) <$> labelOf util "DELETE"
             emptied <- (\at -> fst (after (tap at) asked)) <$> labelOf asked "YES"
             asks (snd (step emptied (Found 4 (sheet (Just "/again"))))) @?= [Map.singleton "/again" (Set.singleton place)]
+        , testCase "a route is drawn, reviewed, and saved with its points, and opens as it was left" $ do
+            let press' label state = (\at -> fst (after (tap at) state)) <$> labelOf state label
+                saves = foldl (\(now, all') event -> let (then', changes) = storing now event in (then', all' <> changes))
+                spots = [Point{x = 120, y = 300 + 60 * n} | n <- [0 .. 4]]
+            drawing <- press' "DRAW" =<< press' "ROUTE" (fresh Map.empty)
+            (screen drawing).review @?= Just (Text.justifyLeft 35 ' ' <$> ["W01 ...", "", ""])
+            let (drawn, changes) = saves (drawing, []) (concatMap tap spots)
+                fifth = fst <$> Map.lookupMax drawn.plan.points
+            (theRoute drawn.plan.routes, fifth) @?= ([1 .. 5], Just 5)
+            length changes @?= 5
+            map (.routes.patches) (take 1 (reverse changes)) @?= [Map.singleton "A" (Map.singleton "points" (toJSON [1 .. 5 :: Int]))]
+            drawn.camera @?= (fresh Map.empty).camera
+            -- END stays in sight, and a swipe down goes on to it, up back from it.
+            drawn.scrolled @?= 2 * 56
+            row <- labelOf drawn "W04"
+            let (back, _) = after (dragged row (-300) <> [Framed (1.5 + n / 60) | n <- [1 .. 200]]) drawn
+                (on, _) = after (dragged row{y = row.y - 56} 90 <> [Framed (1.5 + n / 60) | n <- [1 .. 200]]) back
+            (back.scrolled, back.hand, on.scrolled) @?= (0, Idle, 56)
+            looking <- press' "DRAW" back
+            picked' <- press' "W02" looking
+            fmap (take 1 . map (Text.take 6)) (screen picked').review @?= Just ["W02 WP"]
+            -- ADD brings END into sight where it was next.
+            (.scrolled) <$> press' "ADD" on >>= (@?= 2 * 56)
+            (.scrolled) <$> press' "ADD" back >>= (@?= 0)
+            -- POINT opens on where navigation heads.
+            toThird <- press' "W03" =<< press' "DIR" back
+            toThird.plan.navigation @?= setOut{leg = 2}
+            open <- press' "POINT" toThird
+            (reviewed =<< pointPageIn open.mode) @?= Just 3
+
+            gone <- press' "YES" =<< press' "DEL" open
+            theRoute gone.plan.routes @?= [1, 2, 4, 5]
+        , testCase "a route that was saved is there again, with where navigation was" $ do
+            let points = Map.fromList [(n, object ["lat" .= (68 + fromIntegral n / 10 :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 3 :: Int]]
+                settings = Map.fromList [("currentRoute", toJSON ("C" :: Text)), ("navigation", object ["leg" .= (1 :: Int)])]
+                state = started noon True (settingsFrom settings) points (Map.fromList [("C", object ["points" .= [3, 1 :: Int]]), ("D", object ["points" .= ("lost" :: Text)])])
+            (state.plan.routes.current, theRoute state.plan.routes, state.plan.navigation) @?= ("C", [3, 1], setOut{leg = 1})
+            Map.lookup "D" state.plan.routes.sequences @?= Just []
+            snd (step (fst (step state (Resized Size{width = 411.4, height = 866.3}))) WentAway) @?= []
         , testCase "a point whose type isn't understood keeps it: TYPE> is off limits" $ do
             let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24 :: Double), "type" .= ("shelter" :: Text)])
-                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)
                 press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
             editing <- press' "EDIT" =<< press' "POINT" state
             tried <- press' "TYPE>" editing

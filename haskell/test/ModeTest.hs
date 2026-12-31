@@ -13,6 +13,8 @@ import Chartta.Mode hiding (press)
 import Chartta.Mode qualified as Mode
 import Chartta.PointPage (Adding (..), Asking (..), Draft (..), Format (..), PointPage (..), Question (..), pointPage)
 import Chartta.Points (PointType (NightStop, Start), Waypoint (..))
+import Chartta.RoutePage (RouteAction (..), RoutePage (..), routePage)
+import Chartta.Routes (unplanned)
 
 keysOf :: Mode -> SoftKeys
 keysOf = softKeys Set.empty Map.empty
@@ -22,7 +24,7 @@ labels = map (fmap (.label))
 
 -- | With no points on the map.
 press :: Action -> Mode -> Mode
-press action mode = snd (Mode.press action (Map.empty, mode))
+press action mode = snd (Mode.press action (unplanned, mode))
 
 pressed :: MapPage -> [Action] -> Mode
 pressed page = foldl (flip press) (MapMode page)
@@ -119,6 +121,21 @@ tests =
             left (Deleting AskingPoint)
                 @?= [(1, "POINT>\nW03", Entering), (3, "YES", Disabled), (4, "NO", Plain), (5, "MULTIPLE", Plain)]
             left (DeletingMany Set.empty) @?= [(3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Boxed)]
+        , testCase "ROUTE at B3 opens its sub-page, with its keys at the left and its window's arrows at the right" $ do
+            let page = pressed mapPage [Open ZoomMenu, ToggleRoute]
+                known = [(slot, key.label, key.display) | (slot, Just key) <- zip [1 :: Int ..] (keysOf page).left]
+            page @?= MapMode mapPage{subPage = RouteSubPage routePage}
+            labels (keysOf page).bottom @?= [Nothing, Just "POINT", Just "ROUTE", Nothing]
+            known @?= [(1, "SHOW", Plain), (2, "ADD", Plain), (3, "DRAW", Plain), (4, "DEL", Plain), (5, "DIR", Plain)]
+            [(slot, key.action) | (slot, Just key) <- zip [1 :: Int ..] (keysOf page).right] @?= [(1, NextPage), (6, PageBefore)]
+            for2 [(ToggleAdding, "ADD"), (ToggleDrawing, "DRAW"), (ToggleRemoving, "DEL"), (ToggleDirecting, "DIR")]
+                $ \(action, label) -> do
+                    let on = press (OnRoute action) page
+                    [key.label | key <- catMaybes (keysOf on).left, key.display == Boxed] @?= [label]
+                    press (OnRoute action) on @?= page
+            let naming = onRoutePage (\it -> it{picked = Just 7}) (press (OnRoute ToggleNaming) (press (OnRoute ToggleAdding) page))
+            take 1 (keysOf naming).left @?= [Just (SoftKey "POINT>\nW07" Nowhere Entering (OnRoute ToggleNaming))]
+            press ToggleRoute page @?= MapMode mapPage
         , testCase "PT MENU, in place of UTIL on the POINT sub-page, opens a page of its own with two arrows" $ do
             let point = MapMode mapPage{orientation = Free, subPage = PointSubPage pointPage}
                 listed = press TogglePointMenu point

@@ -24,6 +24,8 @@ module Chartta.PointPage
     , Keys (..)
     , promptOf
     , entered
+    , pointPrompt
+    , indexNamed
     )
 where
 
@@ -161,11 +163,12 @@ shown page points = case page.format of
 review :: Int -> PointPage -> PointPage
 review index page = page{reviewing = Just index}
 
--- | There is always one of the points to review while there are any: the first,
--- if none was chosen.
-keepReviewing :: Points -> PointPage -> PointPage
-keepReviewing points page
-    | maybe True (`Map.notMember` points) page.reviewing = page{reviewing = fst <$> Map.lookupMin points}
+-- | There is always one of the points to review while there are any: this one or
+-- else the first, if none was chosen.
+keepReviewing :: Maybe Int -> Points -> PointPage -> PointPage
+keepReviewing first points page
+    | maybe True (`Map.notMember` points) page.reviewing =
+        page{reviewing = maybe (fst <$> Map.lookupMin points) Just first}
     | otherwise = page
 
 -- | What a tap on the map is for.
@@ -231,8 +234,8 @@ data Keys = Letters | Digits
 -- | What the page asks for, given where the phone is.
 promptOf :: Maybe Place -> Points -> PointPage -> Maybe Prompt
 promptOf here points page = case page.format of
-    Reviewing AskingPoint -> Just point
-    Deleting AskingPoint -> Just point
+    Reviewing AskingPoint -> Just pointPrompt
+    Deleting AskingPoint -> Just pointPrompt
     Editing (Just question) -> do
         index <- page.reviewing
         waypoint <- Map.lookup index points
@@ -240,8 +243,6 @@ promptOf here points page = case page.format of
     Adding (Describing draft question) -> Just (asking (nextIndex points) question draft.label)
     _ -> Nothing
     where
-        -- The W that every number has is there; the rest are digits.
-        point = AnyText TextPrompt{prompt = "POINT:", limit = 4, initial = "W", keys = Digits}
         asking index question label = case question of
             AskType -> TypePrompt (indexText index <> " TYPE:")
             AskLabel ->
@@ -261,6 +262,11 @@ promptOf here points page = case page.format of
                         , initial = maybe "" latLonText here
                         , keys = Letters
                         }
+
+-- | For the number of a point. The W that every one has is there; the rest are
+-- digits.
+pointPrompt :: Prompt
+pointPrompt = AnyText TextPrompt{prompt = "POINT:", limit = 4, initial = "W", keys = Digits}
 
 -- | The points and the page after a text is entered in the prompt, or nothing
 -- if the prompt can't take it. No such point just closes POINT>'s.

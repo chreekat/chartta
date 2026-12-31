@@ -45,7 +45,7 @@ tests =
             [(it.page, it.pages) | (scrolled, count) <- [(0, 8), (1, 8), (6, 8), (0, 0), (0, 6)], let it = listed Nothing scrolled (numbered count)]
                 @?= [(1, 2), (1, 2), (2, 2), (1, 1), (1, 1)]
         , testCase "the arrows go to where a page starts, from wherever a swipe left the list, and not past the ends" $ do
-            map (nextPage 14) [0, 1, 6, 11, 12] @?= [6, 6, 12, 12, 12]
-            map pageBefore [0, 1, 6, 7, 12] @?= [0, 0, 0, 6, 6]
-            map (`nextPage` 0) [0, 6, 7] @?= [0, 0, 6]
+            map (nextPage rowsShown (lastStart 14)) [0, 1, 6, 11, 12] @?= [6, 6, 12, 12, 12]
+            map (pageBefore rowsShown) [0, 1, 6, 7, 12] @?= [0, 0, 0, 6, 6]
+            map (\points -> nextPage rowsShown (lastStart points) 0) [0, 6, 7] @?= [0, 0, 6]
         ]

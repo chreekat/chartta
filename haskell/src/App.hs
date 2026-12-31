@@ -18,14 +18,15 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera)
+import Chartta.Course (Course)
 import Chartta.Fetch (serviceIn)
 import Chartta.Look (chromeInk)
 import Chartta.Marks (Mark)
 import Chartta.Settings (settingsFrom)
 import Chartta.Shell (Screen (..), drawing, fieldIn)
-import Chartta.State (Effect (..), State (..), moving, pointMarks, screen, started, step, whereabouts)
+import Chartta.State (Effect (..), State (..), moving, pointMarks, routeCourse, screen, started, step, whereabouts)
 import Chartta.State qualified as State
-import Chartta.Store (Store, closeStore, openStore, readPoints, readSettings, write)
+import Chartta.Store (Store, closeStore, openStore, readPoints, readRoutes, readSettings, write)
 import Chartta.Style (Whereabouts, style)
 import Chartta.Symbols (symbols)
 import Chartta.Tracking (Report (..), Trouble (..))
@@ -66,6 +67,7 @@ data Styled = Styled
     , brightness :: Maybe Double
     , here :: Maybe Whereabouts
     , marks :: [Mark]
+    , course :: Maybe Course
     }
 
 -- | What of the state a window has been told, once it has been.
@@ -87,11 +89,12 @@ opened env context = do
     store <- openStore (inside <> "/chartta.sqlite")
     settings <- settingsFrom <$> readSettings store
     points <- readPoints store
+    routes <- readRoutes store
     clock <- clockNow env
     -- Only adb can write there: README.md.
     service <- (serviceIn =<<) <$> optional (ByteString.readFile (Text.unpack outside <> "/chart.json"))
     fetcher <- Sheets.fetcher service (Text.unpack (if isJust service then inside else outside) <> "/maps")
-    state <- newIORef (started clock (isJust service) settings points)
+    state <- newIORef (started clock (isJust service) settings points routes)
     window <- newIORef Nothing
     follower <- newIORef Nothing
     pure App{store, fetcher, state, window, follower}
@@ -175,7 +178,18 @@ toldBy env app number told = do
                     changing app $ \window -> do
                         Chart.addSymbols env window.chart styled symbols
                         object <- JNI.keep env styled
-                        pure window{styled = Just Styled{object, brightness = Nothing, here = Nothing, marks = []}}
+                        pure
+                            window
+                                { styled =
+                                    Just
+                                        Styled
+                                            { object
+                                            , brightness = Nothing
+                                            , here = Nothing
+                                            , marks = []
+                                            , course = Nothing
+                                            }
+                                }
                     present env app
             )
 
@@ -297,7 +311,13 @@ present env app = do
             unless (here == it.here) (Chart.showHere env it.object here)
             let marks = pointMarks state
             unless (marks == it.marks) (Chart.showPoints env window.chart it.object it.marks marks)
-            pure Styled{object = it.object, brightness, here, marks}
+            course <-
+                telling
+                    (Just it.object)
+                    it.course
+                    (routeCourse state)
+                    (\object -> Chart.showCourse env window.chart object it.course)
+            pure Styled{object = it.object, brightness, here, marks, course}
         when (moving state && not known.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window

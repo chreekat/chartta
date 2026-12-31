@@ -23,6 +23,7 @@ import Data.Text (Text)
 import Chartta.Camera (Camera (..), Place (..))
 import Chartta.Look (minBrightness)
 import Chartta.Mode (Action (..), Centering (..), MapPage (..), Menu (..), Orientation (..), Visibility (..), mapPage)
+import Chartta.Routes (Navigation (..), routeNames)
 
 -- | A setting as the store has it.
 data Stored a
@@ -41,6 +42,8 @@ data Settings = Settings
     , frame :: Stored Visibility
     , grid :: Stored Visibility
     , camera :: Stored Camera
+    , currentRoute :: Stored Text
+    , navigation :: Stored Navigation
     }
     deriving (Eq, Show)
 
@@ -66,6 +69,13 @@ settingsFrom stored =
         , frame = setting "bezel" (oneOf visible)
         , grid = setting "grid" (oneOf visible)
         , camera = setting "camera" cameraFrom
+        , currentRoute =
+            setting
+                "currentRoute"
+                ( \value ->
+                    parseJSON value >>= \name -> if name `elem` routeNames then pure name else fail "another route"
+                )
+        , navigation = setting "navigation" navigationFrom
         }
     where
         setting :: Text -> (Value -> Parser a) -> Stored a
@@ -83,11 +93,23 @@ within good value = do
 -- | It faces north when it doesn't say.
 cameraFrom :: Value -> Parser Camera
 cameraFrom = withObject "camera" $ \o -> do
-    lat <- within ((<= 90) . abs) =<< o .: "lat"
-    lon <- within ((<= 180) . abs) =<< o .: "lon"
+    center <- placeFrom (Object o)
     zoom <- within (\z -> z >= 0 && z <= 25) =<< o .: "zoom"
     bearing <- maybe (pure 0) (within (const True)) =<< o .:? "bearing"
-    pure Camera{center = Place{lat, lon}, zoom, bearing}
+    pure Camera{center, zoom, bearing}
+
+placeFrom :: Value -> Parser Place
+placeFrom = withObject "place" $ \o -> do
+    lat <- within ((<= 90) . abs) =<< o .: "lat"
+    lon <- within ((<= 180) . abs) =<< o .: "lon"
+    pure Place{lat, lon}
+
+navigationFrom :: Value -> Parser Navigation
+navigationFrom = withObject "navigation" $ \o -> do
+    leg <- o .: "leg"
+    direct <- o .:? "direct"
+    origin <- traverse placeFrom =<< o .:? "origin"
+    if leg >= 0 then pure Navigation{leg, direct, origin} else fail "out of range"
 
 valueOr :: a -> Stored a -> a
 valueOr fallback = \case
@@ -123,8 +145,8 @@ offLimitsOf settings =
             <> [ToggleGrid | settings.grid == NotUnderstood]
 
 -- | The settings as the store has them.
-settingsDoc :: Double -> Double -> MapPage -> Camera -> Map Text Value
-settingsDoc hue brightness page camera =
+settingsDoc :: Double -> Double -> MapPage -> Camera -> Text -> Navigation -> Map Text Value
+settingsDoc hue brightness page camera currentRoute navigation =
     Map.fromList
         [ ("hue", toJSON hue)
         , ("brightness", toJSON brightness)
@@ -133,6 +155,14 @@ settingsDoc hue brightness page camera =
         , ("presentPosition", toJSON (visible page.position))
         , ("bezel", toJSON (visible page.frame))
         , ("grid", toJSON (visible page.grid))
+        , ("currentRoute", toJSON currentRoute)
+        , ( "navigation"
+          , object
+                [ "leg" .= navigation.leg
+                , "direct" .= navigation.direct
+                , "origin" .= fmap (\place -> object ["lat" .= place.lat, "lon" .= place.lon]) navigation.origin
+                ]
+          )
         , ( "camera"
           , object
                 [ "lat" .= camera.center.lat
@@ -158,4 +188,6 @@ settingsChanged asRead before after =
                             [("presentPosition", asRead.position), ("bezel", asRead.frame), ("grid", asRead.grid)]
                        ]
                     <> ["centering" | asRead.centering == NotUnderstood]
+                    <> ["currentRoute" | asRead.currentRoute == NotUnderstood]
+                    <> ["navigation" | asRead.navigation == NotUnderstood]
                     <> ["camera" | asRead.camera == NotUnderstood]

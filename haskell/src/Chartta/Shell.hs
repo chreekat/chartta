@@ -37,14 +37,18 @@ import Chartta.Mode
     , Visibility (..)
     , backMark
     , centerMark
+    , downMark
     , expandMark
     , mapOf
     , onMark
     , softKeys
+    , upMark
     )
 import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (PointAction (..), Prompt (..), TextPrompt (..))
 import Chartta.Points (Points, typeName)
+import Chartta.RoutePage (RouteAction (..), Window (..), rowsShown)
+import Chartta.RoutePage qualified as RoutePage
 import Chartta.Tracking (Freshness (..))
 
 -- | All that the drawing depends on.
@@ -70,8 +74,9 @@ data Screen = Screen
     , box :: Maybe (Point, Point)
       -- ^ Two opposite corners of what a finger is drawing.
     , listing :: Maybe Listing
+    , route :: Maybe Window
     , scrolled :: Double
-      -- ^ How far the licenses or the point menu are, in dp.
+      -- ^ How far the open list is, in dp.
     }
     deriving (Eq, Show)
 
@@ -82,7 +87,7 @@ data Target
       InMenu Menu
     | -- | The list of licenses.
       Scroll
-    | -- | The point menu: a drag scrolls it, and a tap does this.
+    | -- | A list of rows: a drag scrolls it, and a tap does this.
       InRows (Maybe Action)
     | ClearAdvisories
     | -- | It does nothing, nor does the map have it.
@@ -178,6 +183,7 @@ pieces screen
                , yes.action == OnPoints DeletePoints
                ]
             <> maybe [] (pointList size ink screen.scrolled) screen.listing
+            <> maybe [] (routeWindow size ink screen.scrolled) screen.route
             <> column LeftSide keys.left
             <> column RightSide keys.right
             <> [topKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.top]
@@ -267,33 +273,40 @@ keyFace fullInk key against place =
 labelWidth, labelHeight :: SoftKey -> Double
 labelWidth key
     | key.label == centerMark = crosshairsSize
-    | key.label `elem` arrows = pagingWidth key.label
+    | key.label `elem` arrows = (pagingSize key.label).width
     | otherwise = maximum (0 : (textWidth <$> Text.lines key.label))
 labelHeight key
     | key.label == centerMark = crosshairsSize
-    | key.label `elem` arrows = arrowsHeight
+    | key.label `elem` arrows = (pagingSize key.label).height
     | otherwise = maximum (0 : ((+ rowHeight) . fst <$> labelRows key))
 
 -- | The labels that are drawn as the MPD's hollow paging arrows.
 arrows :: [Text]
-arrows = [backMark, onMark, expandMark]
+arrows = [backMark, onMark, upMark, downMark, expandMark]
 
--- | The one that expands has a short shaft.
-pagingWidth :: Text -> Double
-pagingWidth mark = if mark == expandMark then 17 else 26
+pagingSize :: Text -> Size
+pagingSize mark
+    | mark `elem` [upMark, downMark] = Size{width = arrowWidth, height = 26}
+    -- With a short shaft.
+    | mark == expandMark = Size{width = 17, height = arrowWidth}
+    | otherwise = Size{width = 26, height = arrowWidth}
 
-arrowsHeight :: Double
-arrowsHeight = 14
+arrowWidth :: Double
+arrowWidth = 14
 
 -- | One of these, from its top left corner.
 pagingArrow :: Color -> Text -> Point -> [Shape]
 pagingArrow ink mark at = [Area outline black, Lines (outline <> take 2 outline) (Stroke ink 1.5)]
     where
-        wide = pagingWidth mark
-        neck = wide - 0.75 * arrowsHeight
+        Size{width, height} = pagingSize mark
+        long = max width height
+        neck = long - 0.75 * arrowWidth
         outline =
-            [ Point{x = at.x + (if mark == onMark then along else wide - along), y = at.y + down * arrowsHeight}
-            | (along, down) <- [(0, 0.3), (neck, 0.3), (neck, 0), (wide, 0.5), (neck, 1), (neck, 0.7), (0, 0.7)]
+            [ if mark `elem` [upMark, downMark]
+                then Point{x = at.x + across * arrowWidth, y = at.y + reached}
+                else Point{x = at.x + reached, y = at.y + across * arrowWidth}
+            | (along, across) <- [(0, 0.3), (neck, 0.3), (neck, 0), (long, 0.5), (neck, 1), (neck, 0.7), (0, 0.7)]
+            , let reached = if mark `elem` [onMark, downMark] then along else long - along
             ]
 
 -- | The lines of a key's label, each with how far down it is. A value under a
@@ -478,6 +491,42 @@ pointList size ink scrolled it =
                                     }
                                 its.lines
                     | otherwise = [label ink Point{x = edgeMargin, y = middle - rowHeight / 2} line | line <- its.lines]
+
+-- | The current route from R5 up to R2, its name down the window's border.
+routeWindow :: Size -> Color -> Double -> Window -> [Piece]
+routeWindow size ink scrolled it =
+    Piece (sideBox ink RightSide rect it.name) [(rect, InRows Nothing)] : (row <$> it.rows)
+    where
+        top = columnTop size + keyHeight
+        bottom = top + fromIntegral rowsShown * keyHeight
+        wide = maximum (textWidth "END" : [textWidth its.text | its <- it.rows]) + 2 * (textInset + edgeMargin)
+        rect = Rect{left = size.width - wide, top, right = size.width, bottom}
+        view = Rect{left = rect.left + boxWidth, top = top + boxWidth, right = rect.right, bottom = bottom - boxWidth}
+        row its = Piece [Inside view (face <> underline)] [(cell, InRows action) | cell.top < cell.bottom]
+            where
+                rowTop = bottom - fromIntegral (its.place + 1) * keyHeight + scrolled
+                press = OnRoute (PressRow its.place)
+                action = if its.live then Just press else Nothing
+                cell =
+                    Rect
+                        { left = rect.left
+                        , top = max top rowTop
+                        , right = rect.right
+                        , bottom = min bottom (rowTop + keyHeight)
+                        }
+                display
+                    | not its.live = Disabled
+                    | its.chosen = Boxed
+                    | otherwise = Plain
+                Piece face _ = sideKeyAt size ink RightSide rowTop (SoftKey its.text Nowhere display press)
+                under = rowTop + (keyHeight + rowHeight) / 2
+                right = size.width - edgeMargin - textInset
+                underline =
+                    [ Lines
+                        [Point{x = right - textWidth its.text, y = under}, Point{x = right, y = under}]
+                        (Stroke ink 1.5)
+                    | its.next
+                    ]
 
 -- | A menu over a whole side column, open to the display's edge, its title
 -- written down its inner border: what a drag up gives, the value now, and

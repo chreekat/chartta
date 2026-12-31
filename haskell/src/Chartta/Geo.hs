@@ -1,5 +1,5 @@
 -- | Places on the Earth, and what lies between them.
-module Chartta.Geo (distanceKm, bearingDegrees, headingText, circleAround, latLonText, placeFromText) where
+module Chartta.Geo (distanceKm, pathKm, bearingDegrees, headingText, circleAround, latLonText, placeFromText) where
 
 import Control.Monad (guard)
 import Data.Char (isDigit)
@@ -24,6 +24,10 @@ distanceKm a b = 2 * earthRadius * asin (min 1 (sqrt h))
     where
         h = half (b.lat - a.lat) + cos (radians a.lat) * cos (radians b.lat) * half (b.lon - a.lon)
         half degrees = sin (radians degrees / 2) ** 2
+
+-- | Through all of these.
+pathKm :: [Place] -> Double
+pathKm places = sum (zipWith distanceKm places (drop 1 places))
 
 -- | Which way the great circle from the first place to the second sets out, in
 -- true degrees, from 0 up to 360.
