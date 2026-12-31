@@ -109,13 +109,17 @@ pointDocument waypoint =
         , ("type", toJSON (lookup waypoint.kind typeNames))
         ]
 
--- | The routes in the documents under their names, the first of them current. One
--- whose document doesn't have its points is empty.
-routesFrom :: Map Text Value -> Routes
+-- | The routes in the documents under their names, the first of them current,
+-- and the names of those whose points this build can't read: they are empty.
+routesFrom :: Map Text Value -> (Routes, Set Text)
 routesFrom documents =
-    noRoutes{sequences = Map.fromList [(name, maybe [] pointsIn (Map.lookup name documents)) | name <- routeNames]}
+    ( noRoutes
+        { sequences = Map.fromList [(name, Map.findWithDefault [] name (Map.mapMaybe id read')) | name <- routeNames]
+        }
+    , Map.keysSet (Map.filter (== Nothing) read')
+    )
     where
-        pointsIn = maybe [] id . parseMaybe (withObject "route" (.: "points"))
+        read' = parseMaybe (withObject "route" (.: "points")) <$> documents
 
 routeDocuments :: Routes -> Map Text Document
 routeDocuments routes = Map.singleton "points" . toJSON <$> routes.sequences

@@ -1,5 +1,5 @@
 -- | What the display says of a point under review.
-module Chartta.Review (reviewLines, routeLines, nextLines) where
+module Chartta.Review (reviewLines, routeLines, nextLines, eteText) where
 
 import Data.Text (Text)
 import Data.Text qualified as Text

@@ -44,9 +44,11 @@ library
     exposed-modules:
         Chartta.Advisories
         Chartta.Archive
+        Chartta.Arrival
         Chartta.Camera
         Chartta.Certificates
         Chartta.Clock
+        Chartta.Closing
         Chartta.Course
         Chartta.Credits
         Chartta.Declination
@@ -108,8 +110,10 @@ test-suite tests
     hs-source-dirs: test
     main-is: Main.hs
     other-modules:
+        ArrivalTest
         CameraTest
         CertificatesTest
+        ClosingTest
         DocumentsTest
         DownloadsTest
         ElevationTest

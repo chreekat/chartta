@@ -2,6 +2,7 @@ module StateTest (tests) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Fixed (mod')
+import Data.Foldable (for_)
 import Data.List (find)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -27,6 +28,7 @@ import CameraTest (AnyCamera (..), AnyPoint (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
 import Chartta.Clock (Clock (..))
+import Chartta.Closing (Ahead (..))
 import Chartta.Documents (Changes (..), Edits (..))
 import Chartta.Downloads (Piece (..))
 import Chartta.Drawing (Rect (..))
@@ -559,7 +561,41 @@ tests =
                 state = started noon True (settingsFrom settings) points (Map.fromList [("C", object ["points" .= [3, 1 :: Int]]), ("D", object ["points" .= ("lost" :: Text)])])
             (state.plan.routes.current, theRoute state.plan.routes, state.plan.navigation) @?= ("C", [3, 1], setOut{leg = 1})
             Map.lookup "D" state.plan.routes.sequences @?= Just []
+            state.routesNotUnderstood @?= Set.singleton "D"
             snd (step (fst (step state (Resized Size{width = 411.4, height = 866.3}))) WentAway) @?= []
+        , testCase "a route that can't be read is left alone: nothing edits it, or empties it" $ do
+            let (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) Map.empty (Map.singleton "A" (object ["points" .= ("later" :: Text)])))
+                press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
+            route <- press' "ROUTE" state
+            for_ ["ADD", "DRAW", "DEL"] $ \label -> press' label route >>= \tried -> tried.mode @?= route.mode
+            asked <- press' "A" =<< press' "DELETE" =<< press' "RT MENU" route
+            (\tried -> tried.mode) <$> press' "YES" asked >>= (@?= asked.mode)
+            drawing <- press' "DRAW" =<< press' "RT MENU" =<< press' "B" =<< press' "RT MENU" route
+            theRoute (fst (after (tap clear) drawing)).plan.routes @?= [1]
+        , testCase "walking the route takes navigation along it, which is saved, and tells how far the next point is" $ do
+            let points = Map.fromList [(n, object ["lat" .= (68 + fromIntegral n / 100 :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 3 :: Int]]
+                settings = settingsFrom (Map.singleton "waypointData" (toJSON ("shown" :: Text)))
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True settings points (Map.singleton "A" (object ["points" .= [1, 2, 3 :: Int]])))
+                -- North at 3.6 km/h, from a kilometer before the first point.
+                walk from to = [Reported (fixed t Place{lat = 68.001 + t / 1000 / 111.195, lon = 24}) | t <- [from .. to]]
+                (begun, first) = after (walk 1 20) state
+                (on, saved) = after (walk 21 1200) begun
+            (screen state).ahead @?= Just Ahead{name = "W01", distance = Nothing, speed = Nothing, time = Nothing}
+            (screen state).heading @?= Nothing
+            -- Where the way to the first point starts.
+            map Map.keys first @?= [["navigation"]]
+            begun.plan.navigation.leg @?= 0
+            assertBool (show (screen begun).ahead) $ case (screen begun).ahead of
+                Just Ahead{name = "W01", distance = Just km, speed = Just speed, time = Just time} ->
+                    abs (km - 0.98075) < 0.001 && abs (speed - 3.6) < 0.01 && abs (time - 981) < 3
+                _ -> False
+            (screen begun).heading @?= Just "347"
+            on.plan.navigation @?= setOut{leg = 1}
+            map Map.keys saved @?= [["navigation"]]
+            ((.name) <$> (screen on).ahead) @?= Just "W02"
+            hidden <- (\at -> fst (after (tap at) on)) <$> labelOf on "UTIL"
+            (screen hidden).ahead @?= Nothing
+            (screen (fst (step on (Ticked 1300 noon)))).positionFreshness @?= Stale
         , testCase "a point whose type isn't understood keeps it: TYPE> is off limits" $ do
             let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24 :: Double), "type" .= ("shelter" :: Text)])
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)

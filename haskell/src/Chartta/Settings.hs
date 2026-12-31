@@ -39,6 +39,7 @@ data Settings = Settings
     , orientation :: Stored Orientation
     , centering :: Stored Centering
     , position :: Stored Visibility
+    , ahead :: Stored Visibility
     , frame :: Stored Visibility
     , grid :: Stored Visibility
     , camera :: Stored Camera
@@ -66,6 +67,7 @@ settingsFrom stored =
         , orientation = setting "orientation" (oneOf named)
         , centering = setting "centering" (oneOf centered)
         , position = setting "presentPosition" (oneOf visible)
+        , ahead = setting "waypointData" (oneOf visible)
         , frame = setting "bezel" (oneOf visible)
         , grid = setting "grid" (oneOf visible)
         , camera = setting "camera" cameraFrom
@@ -127,6 +129,7 @@ startingPage settings =
         , subPage = mapPage.subPage
         , menu = mapPage.menu
         , position = valueOr mapPage.position settings.position
+        , ahead = valueOr mapPage.ahead settings.ahead
         , frame = valueOr mapPage.frame settings.frame
         , grid = valueOr mapPage.grid settings.grid
         }
@@ -141,6 +144,7 @@ offLimitsOf settings =
             <> [ToggleNorthUp | settings.orientation == NotUnderstood]
             <> [ToggleCenter | settings.centering == NotUnderstood]
             <> [TogglePosition | settings.position == NotUnderstood]
+            <> [ToggleAhead | settings.ahead == NotUnderstood]
             <> [ToggleFrame | settings.frame == NotUnderstood]
             <> [ToggleGrid | settings.grid == NotUnderstood]
 
@@ -153,6 +157,7 @@ settingsDoc hue brightness page camera currentRoute navigation =
         , ("orientation", toJSON (named page.orientation))
         , ("centering", toJSON (centered page.centering))
         , ("presentPosition", toJSON (visible page.position))
+        , ("waypointData", toJSON (visible page.ahead))
         , ("bezel", toJSON (visible page.frame))
         , ("grid", toJSON (visible page.grid))
         , ("currentRoute", toJSON currentRoute)
@@ -185,7 +190,11 @@ settingsChanged asRead before after =
                     <> ["orientation" | asRead.orientation == NotUnderstood]
                     <> [ key
                        | (key, NotUnderstood) <-
-                            [("presentPosition", asRead.position), ("bezel", asRead.frame), ("grid", asRead.grid)]
+                            [ ("presentPosition", asRead.position)
+                            , ("waypointData", asRead.ahead)
+                            , ("bezel", asRead.frame)
+                            , ("grid", asRead.grid)
+                            ]
                        ]
                     <> ["centering" | asRead.centering == NotUnderstood]
                     <> ["currentRoute" | asRead.currentRoute == NotUnderstood]

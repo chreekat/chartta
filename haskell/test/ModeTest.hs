@@ -56,9 +56,9 @@ tests =
             (keysOf open).right @?= []
             (keysOf open).left @?= (keysOf (MapMode mapPage)).left
             press CloseMenu open @?= MapMode mapPage
-        , testCase "SHOW has BRIGHT, GRID and HUE, each menu in place of the left column" $ do
+        , testCase "SHOW has BRIGHT, GRID, WAYPOINT DATA and HUE, each menu in place of the left column" $ do
             let page = mapPage{subPage = ShowSubPage}
-            labels (keysOf (MapMode page)).left @?= [Just "SHOW", Just "BRIGHT", Just "GRID", Nothing, Just "HUE"]
+            labels (keysOf (MapMode page)).left @?= [Just "SHOW", Just "BRIGHT", Just "GRID", Just "WAYPOINT DATA", Just "HUE"]
             for2 [BrightnessMenu, HueMenu] $ \menu -> do
                 let open = pressed page [Open menu]
                 (keysOf open).left @?= []

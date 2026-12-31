@@ -88,7 +88,7 @@ tests =
             settingsChanged (asRead (Just (String "green"))) (doc 120) (doc 130) @?= Map.empty
         , testCase "the options, brightness and camera saved are the ones read back, on the main page" $
             withStore "" $ \store -> do
-                let page = mapPage{orientation = Free, centering = OnPosition, position = Shown, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
+                let page = mapPage{orientation = Free, centering = OnPosition, position = Shown, ahead = Shown, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
                 writeSettings' store (settingsDoc 10 0.5 page camera "A" setOut)
                 read' <- settingsFrom <$> readSettings store
                 startingPage read' @?= page{subPage = NoSubPage}
@@ -118,13 +118,13 @@ tests =
             startingPage hue @?= mapPage
             settings <- corpus "002-settings.sql"
             settings.brightness @?= Known 0.5
-            startingPage settings @?= mapPage{orientation = Free, centering = OnPosition, position = Shown, frame = Hidden, grid = Hidden}
+            startingPage settings @?= mapPage{orientation = Free, centering = OnPosition, position = Shown, ahead = Shown, frame = Hidden, grid = Hidden}
             settings.camera @?= Known camera
             nav <- corpus "003-nav.sql"
             nav.hue @?= Known 200
             (nav.currentRoute, nav.navigation) @?= (Known "B", Known setOut{leg = 1, origin = Just Place{lat = 68, lon = 24}})
             routes <- (`withStore` readRoutes) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
-            routesFrom routes @?= noRoutes{Routes.sequences = Map.insert "B" [1, 2, 4] noRoutes.sequences}
+            routesFrom routes @?= (noRoutes{Routes.sequences = Map.insert "B" [1, 2, 4] noRoutes.sequences}, Set.empty)
             points <- (`withStore` readPoints) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
             fmap pointFrom points
                 @?= Map.fromList

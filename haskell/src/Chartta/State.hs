@@ -18,6 +18,7 @@ module Chartta.State
     )
 where
 
+import Control.Monad (join)
 import Data.Aeson (Value)
 import Data.Foldable (fold)
 import Data.Map.Strict (Map)
@@ -28,6 +29,7 @@ import Data.Text (Text)
 
 import Chartta.Advisories (Advisory, advisories, advisoryText)
 import Chartta.Archive (Kind)
+import Chartta.Arrival (arrive)
 import Chartta.Camera
     ( Camera (..)
     , Place
@@ -44,7 +46,9 @@ import Chartta.Camera
     , zoomBy
     )
 import Chartta.Clock (Clock)
+import Chartta.Closing (Ahead (..), Closing (..), closer, closingSpeed, notClosing, timeLeft)
 import Chartta.Course (Course, course)
+import Chartta.Declination (magneticBearing)
 import Chartta.Documents
     ( Changes (..)
     , Document
@@ -73,6 +77,7 @@ import Chartta.Downloads
 import Chartta.Drawing (Rect (..))
 import Chartta.Elevation (tileAt)
 import Chartta.Fetch (Failure)
+import Chartta.Geo (distanceKm, headingText)
 import Chartta.Hand
     ( Change (..)
     , Glide (..)
@@ -103,6 +108,7 @@ import Chartta.Mode
     , pointPageIn
     , press
     , routePageIn
+    , showsAhead
     , showsPosition
     )
 import Chartta.PointMenu (listing, nextPage, pageBefore)
@@ -124,10 +130,10 @@ import Chartta.PointPage
     , shown
     , tapFor
     )
-import Chartta.Points (Points, Waypoint (..), nextIndex)
+import Chartta.Points (Points, Waypoint (..), indexText, nextIndex)
 import Chartta.Preview (fitted)
 import Chartta.Review (nextLines, reviewLines, routeLines)
-import Chartta.RouteMenu (band)
+import Chartta.RouteMenu (Picking (Emptying), RoutesAction (..), band)
 import Chartta.RouteMenu qualified as RouteMenu
 import Chartta.RoutePage (RouteAction (..), RoutePage (..))
 import Chartta.RoutePage qualified as RoutePage
@@ -185,6 +191,8 @@ data State = State
     , measured :: Set Place
       -- ^ The places whose elevations have been asked for.
     , tracking :: Tracking
+    , closing :: Closing
+      -- ^ To navigation's destination.
     , asked :: Bool
       -- ^ The user has been asked for the phone's position.
     , cleared :: Set Advisory
@@ -196,6 +204,8 @@ data State = State
     , asRead :: Settings
     , notUnderstood :: Map Int (Set Text)
       -- ^ The members of the points' documents that this build must leave alone.
+    , routesNotUnderstood :: Set Text
+      -- ^ The names of the routes that it must.
     , saved :: Document
       -- ^ What the store has, as far as this build understands it.
     , savedPoints :: Map Int Document
@@ -317,7 +327,7 @@ started clock served settings documents routes =
                 , plan =
                     unplanned
                         { points = fst <$> found
-                        , routes = (routesFrom routes){current = valueOr unplanned.routes.current settings.currentRoute}
+                        , routes = (fst routesRead){current = valueOr unplanned.routes.current settings.currentRoute}
                         , navigation = valueOr setOut settings.navigation
                         }
                 , sheets = Map.empty
@@ -329,6 +339,7 @@ started clock served settings documents routes =
                 , elevations = Map.empty
                 , measured = Set.empty
                 , tracking = untracked
+                , closing = notClosing
                 , asked = False
                 , cleared = Set.empty
                 , now = 0
@@ -336,6 +347,7 @@ started clock served settings documents routes =
                 , inSight = False
                 , asRead = settings
                 , notUnderstood = snd <$> found
+                , routesNotUnderstood = snd routesRead
                 , saved = Map.empty
                 , savedPoints = Map.empty
                 , savedRoutes = Map.empty
@@ -343,6 +355,7 @@ started clock served settings documents routes =
                 }
         camera = valueOr beginning settings.camera
         found = Map.mapMaybe pointFrom documents
+        routesRead = routesFrom routes
 
 document :: State -> Document
 document state =
@@ -390,7 +403,8 @@ step before event
                     _ -> state.scrolled
                 }
         passing = case event of
-            Reported _ -> True
+            -- Nobody may touch the phone for hours after it has passed a point.
+            Reported _ -> after.plan.navigation == before.plan.navigation
             Ticked _ _ -> True
             Came _ _ -> True
             Fetched _ _ _ -> True
@@ -403,7 +417,11 @@ step before event
             Changes
                 { settings = settingsChanged after.asRead after.saved (document after)
                 , points = editsOf after.notUnderstood after.savedPoints (pointDocument <$> after.plan.points)
-                , routes = editsOf Map.empty after.savedRoutes (routeDocuments after.plan.routes)
+                , routes =
+                    editsOf
+                        (Map.fromSet (const (Set.singleton "points")) after.routesNotUnderstood)
+                        after.savedRoutes
+                        (routeDocuments after.plan.routes)
                 }
         others =
             [Refuse | Entered text <- [event], Nothing <- [enteredIn before text]]
@@ -443,7 +461,8 @@ happened event state = case event of
     WentAway -> state{hand = Idle, inSight = False}
     Ticked now clock -> state{now, clock, credits = Map.filter (> now) state.credits}
     Reported (Unavailable Refused) | not state.asked -> state{asked = True}
-    Reported report -> centered state{tracking = track report state.tracking, now = max state.now (heardAt report)}
+    Reported report ->
+        centered (navigated report state){tracking = track report state.tracking, now = max state.now (heardAt report)}
     Found now sheets -> having now sheets state{found = True}
     Came number percent | number == state.downloads.number -> state{downloads = comes percent state.downloads}
     Came _ _ -> state
@@ -517,6 +536,27 @@ heardAt = \case
     Following now -> now
     Fixed fix -> fix.at
     Unavailable _ -> 0
+
+-- | Navigation goes on by where the phone is now, before that is 'track'ed.
+navigated :: Report -> State -> State
+navigated report state = case report of
+    Fixed fix
+        | state.tracking.fix /= Just fix ->
+            let plan = state.plan{navigation = arrive ((.place) <$> state.tracking.fix) fix.place state.plan}
+             in state
+                    { plan
+                    , closing = case heading plan of
+                        Just (_, place) -> closer place fix.at (distanceKm fix.place place) state.closing
+                        Nothing -> notClosing
+                    }
+    _ -> state
+
+-- | The number of navigation's destination, and its place.
+heading :: Plan -> Maybe (Int, Place)
+heading plan = do
+    index <- destination plan
+    point <- Map.lookup index plan.points
+    pure (index, point.place)
 
 -- | Under the crosshairs, the map is where the phone is.
 centered :: State -> State
@@ -856,6 +896,13 @@ screen state =
         , Shell.offLimits =
             -- Nothing would bring them back.
             offLimitsOf state.asRead
+                <> Set.fromList
+                    [ OnRoute edit
+                    | locked state.plan.routes.current
+                    , edit <- [ToggleAdding, ToggleDrawing, ToggleRemoving]
+                    ]
+                <> Set.fromList
+                    [OnRoutes EmptyRoute | RouteMenuMode _ (Emptying (Just name)) <- [state.mode], locked name]
                 <> Set.fromList [AskToDeleteMaps | not state.served]
                 <> Set.fromList
                     [ OnPoints ToggleType
@@ -870,6 +917,10 @@ screen state =
         , Shell.advisories = advisoryText <$> Set.toList (active state `Set.difference` state.cleared)
         , Shell.scrolled = state.scrolled
         , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing
+        , Shell.heading = case (state.mode, here, heading state.plan) of
+            (MapMode _, Just from, Just (_, to)) -> Just (headingText (magneticBearing state.clock from to))
+            _ -> Nothing
+        , Shell.ahead = if showsAhead state.mode then Just said' else Nothing
         , Shell.positionFreshness = freshness state.now state.tracking
         , Shell.points = state.plan.points
         , Shell.review = case (page', route) of
@@ -895,9 +946,16 @@ screen state =
             _ -> Nothing
         }
     where
+        locked = (`Set.member` state.routesNotUnderstood)
         page' = pointPageIn state.mode
         route = routePageIn state.mode
         here = (.place) <$> state.tracking.fix
+        said' = case heading state.plan of
+            Nothing -> Ahead{name = "", distance = Nothing, speed = Nothing, time = Nothing}
+            Just (index, place) ->
+                let distance = (`distanceKm` place) <$> here
+                    speed = if state.closing.toward == Just place then closingSpeed state.closing else Nothing
+                 in Ahead{name = indexText index, distance, speed, time = join (timeLeft <$> distance <*> speed)}
         said index point = reviewLines state.clock here (Map.lookup point.place state.elevations) index point
 
 -- | Where the map is looked at from now: RT MENU has it show the current route,
