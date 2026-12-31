@@ -1,0 +1,247 @@
+-- | All that the app is at one time, what happens to it, and what of it is to
+-- be seen.
+module Chartta.State (State (..), Hand (..), Event (..), started, step, screen, moving) where
+
+import Data.Aeson (Value)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Text (Text)
+
+import Chartta.Archive (Kind, credit)
+import Chartta.Camera (Camera (..), Point (..), Size (..), beginning, faceNorth, metersPerDp, pan, within, zoomBy)
+import Chartta.Hand (Change (..), Glide (..), Hold, Touch (..), drag, glideOn, grab, speedOf)
+import Chartta.Look (adjustBrightness, adjustHue, gridSquare, gridStatus, initialBrightness, initialHue)
+import Chartta.Mode (Action (..), MapPage (..), Menu (..), Mode (..), Orientation (..), mapOf, press)
+import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
+import Chartta.Settings qualified as Settings
+import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
+import Chartta.Shell qualified as Shell
+
+data State = State
+    { mode :: Mode
+    , size :: Size
+    , hue, brightness :: Double
+    , camera :: Camera
+    , hand :: Hand
+    , scrolled :: Double
+    , credits :: [Text]
+      -- ^ Whose the map is, until it has been shown for long enough.
+    , creditsUntil :: Double
+    , asRead :: Settings
+    , saved :: Map Text Value
+    }
+    deriving (Eq, Show)
+
+-- | What the fingers are at, or what a swipe left moving.
+data Hand
+    = Idle
+    | OnMap Hold
+    | OnTarget Pressing
+    | -- | The touch has nothing more to do.
+      Spent
+    | MapGlides Glide
+    | ListGlides Glide
+    deriving (Eq, Show)
+
+-- | The finger that landed on something other than the map.
+data Pressing = Pressing
+    { target :: Target
+    , finger :: Int
+    , from :: Point
+    , trail :: [(Double, Point)]
+      -- ^ When it was where, the last first.
+    , dragging :: Bool
+      -- ^ It has gone too far for a tap.
+    }
+    deriving (Eq, Show)
+
+-- | Times are in seconds since the phone started, but for sleep.
+data Event
+    = Resized Size
+    | Touched Touch
+    | -- | The display is about to be drawn; heard while something moves.
+      Framed Double
+    | -- | Every second or so.
+      Ticked Double
+    | -- | The app is no longer to be seen.
+      WentAway
+
+-- | The app as it opens at a time, with these settings and sheets of these
+-- kinds.
+started :: Settings -> Set Kind -> Double -> State
+started settings kinds now = state{saved = document state}
+    where
+        state =
+            State
+                { mode = MapMode (startingPage settings)
+                , size = Size{width = 0, height = 0}
+                , hue = valueOr initialHue settings.hue
+                , brightness = valueOr initialBrightness settings.brightness
+                , camera
+                , hand = Idle
+                , scrolled = 0
+                , credits = foldMap (pure . credit) kinds
+                , creditsUntil = now + 120
+                , asRead = settings
+                , saved = Map.empty
+                }
+        camera = valueOr beginning settings.camera
+
+document :: State -> Map Text Value
+document state = settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
+
+-- | The state after an event, and the settings to save: none until the
+-- fingers and what they set going have come to rest.
+step :: Event -> State -> (State, Map Text Value)
+step event before
+    | after.hand `elem` [Idle, Spent] = (after{saved = now}, settingsChanged after.asRead after.saved now)
+    | otherwise = (after, Map.empty)
+    where
+        after = happened event before
+        now = document after
+
+happened :: Event -> State -> State
+happened event state = case event of
+    Resized size ->
+        state
+            { size
+            , camera = within (mapSize size) state.camera
+            , scrolled = min (scrollEnd size) state.scrolled
+            , hand = Idle
+            }
+    WentAway -> state{hand = Idle}
+    Ticked now -> if now >= state.creditsUntil then state{credits = []} else state
+    Framed now -> case state.hand of
+        MapGlides glide ->
+            let (way, next) = glideOn now glide
+             in state{camera = pan (mapSize state.size) way state.camera, hand = maybe Idle MapGlides next}
+        ListGlides glide ->
+            let (way, next) = glideOn now glide
+             in (scrollBy way.y state){hand = maybe Idle ListGlides next}
+        _ -> state
+    Touched touch -> touched touch state
+
+-- | The map as MapLibre has it, in whole dp.
+mapSize :: Size -> Size
+mapSize size = Size{width = up size.width, height = up size.height}
+    where
+        up value = fromIntegral (ceiling value :: Int)
+
+touched :: Touch -> State -> State
+touched touch state = case (touch.change, state.hand) of
+    -- A touch begins with one finger, whatever went before.
+    (Landed finger, _)
+        | Map.size touch.fingers == 1
+        , Just at <- Map.lookup finger touch.fingers ->
+            state
+                { hand = case targetAt (screen state) at of
+                    Nothing -> OnMap (grab touch)
+                    Just target ->
+                        OnTarget Pressing{target, finger, from = at, trail = [(touch.time, at)], dragging = False}
+                }
+    (_, OnMap hold) ->
+        let (next, camera) = drag (mapSize state.size) (mapOf state.mode).orientation touch hold state.camera
+         in state{camera, hand = either (maybe Idle MapGlides) OnMap next}
+    (_, OnTarget pressing) -> onTarget touch pressing state
+    (Lifted _, Spent) | Map.size touch.fingers <= 1 -> state{hand = Idle}
+    (Cancelled, Spent) -> state{hand = Idle}
+    _ -> state
+
+-- | What the finger that landed on a target does.
+onTarget :: Touch -> Pressing -> State -> State
+onTarget touch pressing state = case touch.change of
+    Cancelled -> state{hand = Idle}
+    Landed _ -> state
+    Moved -> maybe state move here
+    Lifted finger
+        | finger /= pressing.finger -> state
+        | otherwise -> done (maybe state move here)
+    where
+        here = Map.lookup pressing.finger touch.fingers
+        move at =
+            dragged
+                (upTo - upFrom)
+                state{hand = OnTarget pressing{trail = (touch.time, at) : take 20 pressing.trail, dragging}}
+            where
+                dragging = pressing.dragging || far
+                far = max (abs (at.x - pressing.from.x)) (abs (at.y - pressing.from.y)) > slop
+                up point = pressing.from.y - point.y
+                upTo = if dragging then up at else 0
+                upFrom
+                    | pressing.dragging, (_, last') : _ <- pressing.trail = up last'
+                    -- A drag counts from where it stopped being a tap.
+                    | dragging = signum (up at) * min slop (abs (up at))
+                    | otherwise = 0
+        dragged up after
+            | up == 0 = after
+            | otherwise = case pressing.target of
+                InMenu menu -> dragMenu menu up after
+                Scroll -> scrollBy (-up) after
+                _ -> after
+        done after = case after.hand of
+            OnTarget now
+                | now.dragging -> case (now.target, speedOf touch.time now.trail) of
+                    (Scroll, Just speed) -> lifted{hand = ListGlides Glide{since = touch.time, speed = speed{x = 0}}}
+                    _ -> lifted
+                | otherwise -> tapped now.target lifted
+            _ -> after
+            where
+                lifted = after{hand = if Map.size touch.fingers <= 1 then Idle else Spent}
+
+-- | How far a finger may stray in a tap, in dp.
+slop :: Double
+slop = 18
+
+tapped :: Target -> State -> State
+tapped = \case
+    Press action -> pressed action
+    InMenu _ -> pressed CloseMenu
+    ClearAdvisories -> \state -> state{credits = []}
+    Scroll -> id
+    Dead -> id
+
+pressed :: Action -> State -> State
+pressed action state =
+    state
+        { mode
+        , camera = case (mapOf mode).orientation of
+            NorthUp -> faceNorth state.camera
+            Free -> state.camera
+        , scrolled = if action == ToggleLicense then 0 else state.scrolled
+        }
+    where
+        mode = press action state.mode
+
+-- | A drag up in a menu by these dp.
+dragMenu :: Menu -> Double -> State -> State
+dragMenu menu up state = case menu of
+    ZoomMenu -> state{camera = zoomBy (mapSize state.size) (-(up / 64)) state.camera}
+    BrightnessMenu -> state{brightness = adjustBrightness (up / column) state.brightness}
+    HueMenu -> state{hue = adjustHue (up / column) state.hue}
+    where
+        column = fromIntegral columnSlots * keyHeight
+
+-- | Moves the list of licenses down by these dp.
+scrollBy :: Double -> State -> State
+scrollBy down state = state{scrolled = max 0 (min (scrollEnd state.size) (state.scrolled - down))}
+
+-- | Whether the display is to be drawn anew though no finger moves.
+moving :: State -> Bool
+moving state = case state.hand of
+    MapGlides _ -> True
+    ListGlides _ -> True
+    _ -> False
+
+screen :: State -> Screen
+screen state =
+    Screen
+        { Shell.size = state.size
+        , Shell.mode = state.mode
+        , Shell.offLimits = offLimitsOf state.asRead
+        , Shell.hue = state.hue
+        , Shell.brightness = state.brightness
+        , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)
+        , Shell.advisories = state.credits
+        , Shell.scrolled = state.scrolled
+        }
