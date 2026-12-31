@@ -1,7 +1,7 @@
 -- | The app's saved state, in SQLite, readable by every version of the app
 -- and kept whole by every version's writes; ARCHITECTURE.md's decision 8 has
 -- the rule. All values are JSON.
-module Chartta.Store (Store, openStore, closeStore, readSettings, readPoints, Changes (..), write) where
+module Chartta.Store (Store, openStore, closeStore, readSettings, readPoints, write) where
 
 import Control.Exception (bracket, bracketOnError, onException)
 import Control.Monad (void)
@@ -18,7 +18,7 @@ import Data.Text.Encoding (decodeUtf8)
 import Database.SQLite3 (Database, SQLData (..), StepResult (..))
 import Database.SQLite3 qualified as SQLite
 
-import Chartta.Documents (Edits (..))
+import Chartta.Documents (Changes (..), Edits (..))
 
 type Store = Database
 
@@ -90,13 +90,6 @@ readTable store table = bracket (SQLite.prepare store select) SQLite.finalize (g
                             , Just value <- decodeStrictText text ->
                                 go (Map.insert key' value found) statement
                         _ -> go found statement
-
--- | What a save writes.
-data Changes = Changes
-    { settings :: Map Text Value
-    , points :: Edits Int
-    }
-    deriving (Eq, Show)
 
 -- | Saves changes, all or none, each value merged into what is there as a JSON
 -- merge patch: an object keeps the members that this build doesn't write and

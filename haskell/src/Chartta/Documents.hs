@@ -1,6 +1,6 @@
 -- | The user's points as documents in the store. Builds of the app share them,
 -- and each writes only what it understands: ARCHITECTURE.md, decision 8.
-module Chartta.Documents (Document, Edits (..), unchanged, editsOf, pointFrom, pointDocument) where
+module Chartta.Documents (Document, Edits (..), unchanged, editsOf, edited, Changes (..), pointFrom, pointDocument) where
 
 import Data.Aeson (Value (..), toJSON, withObject, (.:), (.:?))
 import Data.Aeson.Key (fromText)
@@ -25,6 +25,13 @@ data Edits key = Edits
     }
     deriving (Eq, Show)
 
+-- | What a save writes.
+data Changes = Changes
+    { settings :: Document
+    , points :: Edits Int
+    }
+    deriving (Eq, Show)
+
 unchanged :: Edits key
 unchanged = Edits{patches = Map.empty, deleted = Set.empty}
 
@@ -40,9 +47,15 @@ editsOf notUnderstood before after =
         patch key document = case Map.lookup key before of
             Nothing -> document
             Just old ->
-                (Map.differenceWith changed document old <> (Null <$ (old `Map.difference` document)))
+                ( Map.differenceWith changed document old
+                    <> (Null <$ Map.filter (/= Null) (old `Map.difference` document))
+                )
                     `Map.withoutKeys` Map.findWithDefault Set.empty key notUnderstood
         changed new old = if new == old then Nothing else Just new
+
+-- | The documents once they are edited, with null for a member removed.
+edited :: Ord key => Edits key -> Map key Document -> Map key Document
+edited edits documents = Map.unionWith (<>) edits.patches documents `Map.withoutKeys` edits.deleted
 
 -- | What the store calls each type, whatever the code does.
 typeNames :: [(PointType, Text)]

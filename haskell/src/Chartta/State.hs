@@ -27,7 +27,7 @@ import Chartta.Camera
     , zoomBy
     )
 import Chartta.Clock (Clock)
-import Chartta.Documents (Document, Edits (..), editsOf, pointDocument, pointFrom, unchanged)
+import Chartta.Documents (Changes (..), Document, edited, editsOf, pointDocument, pointFrom, unchanged)
 import Chartta.Downloads
     ( Coming (..)
     , Downloads (..)
@@ -68,7 +68,6 @@ import Chartta.Settings qualified as Settings
 import Chartta.Sheets (Held (..), Sheet)
 import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
 import Chartta.Shell qualified as Shell
-import Chartta.Store (Changes (..))
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tracking
     ( Fix (..)
@@ -113,6 +112,7 @@ data State = State
     , notUnderstood :: Map Int (Set Text)
       -- ^ The members of the points' documents that this build must leave alone.
     , saved :: Document
+      -- ^ What the store has, as far as this build understands it.
     , savedPoints :: Map Int Document
     }
     deriving (Eq, Show)
@@ -150,6 +150,8 @@ data Event
       Framed Double
     | -- | Every second or so, while the app can be seen.
       Ticked Double Clock
+    | -- | These changes are in the store now.
+      Saved Changes
     | -- | The app can be seen from now on.
       CameUp
     | -- | The app is no longer to be seen.
@@ -226,18 +228,13 @@ document state = settingsDoc state.hue state.brightness (mapOf state.mode) state
 
 -- | The state after an event, and what the phone is to do. Settings are saved
 -- once the fingers and what they set going have come to rest, but not each time
--- that the phone's position moves the map.
+-- that the phone's position moves the map. What isn't 'Saved' is saved again
+-- with the next such event.
 step :: State -> Event -> (State, [Effect])
 step before event
     | after.hand `elem` [Idle, Spent]
     , not passing =
-        ( after
-            { saved = now
-            , savedPoints = nowPoints
-            , notUnderstood = after.notUnderstood `Map.withoutKeys` edits.deleted
-            }
-        , others <> [Save Changes{settings = changed, points = edits} | not (Map.null changed && edits == unchanged)]
-        )
+        (after, [Save Changes{settings = changed, points = edits} | not (Map.null changed && edits == unchanged)] <> others)
     | otherwise = (after, others)
     where
         after = settled (wanting (happened event before))
@@ -254,12 +251,14 @@ step before event
             state
                 { cleared = state.cleared `Set.intersection` active state
                 , mode = keepReviewing state.points state.mode
+                , notUnderstood = state.notUnderstood `Map.intersection` state.points
                 }
         passing = case event of
             Reported _ -> True
             Ticked _ _ -> True
             Came _ _ -> True
             Fetched _ _ _ -> True
+            Saved _ -> True
             _ -> False
         now = document after
         drawn state = Map.map (\held -> (held.map, held.kind, held.contours)) state.sheets
@@ -288,6 +287,8 @@ happened event state = case event of
             }
     CameUp -> state{inSight = True, downloads = askAnew state.downloads}
     CameToFront -> state
+    Saved changes ->
+        state{saved = changes.settings <> state.saved, savedPoints = edited changes.points state.savedPoints}
     WentAway -> state{hand = Idle, inSight = False}
     Ticked now clock -> state{now, clock, credits = Map.filter (> now) state.credits}
     Reported (Unavailable Refused) | not state.asked -> state{asked = True}

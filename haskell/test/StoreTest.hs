@@ -17,7 +17,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
 import Chartta.Camera (Camera (..), Place (..))
-import Chartta.Documents (Edits (..), pointFrom, unchanged)
+import Chartta.Documents (Changes (..), Edits (..), pointFrom, unchanged)
 import Chartta.Mode
 import Chartta.Points (PointType (..), Waypoint (..))
 import Chartta.Settings hiding (Settings (..))
