@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Builds today's app for the comparison, in a copy at $1: under a name of its
+# own, so that it stands beside the installed one, and with its files where
+# adb reaches them. Prints where the APK is.
+set -euo pipefail
+from=$(cd "$(dirname "$0")/../app" && pwd)
+mkdir -p "$1"
+cp -r --no-preserve=mode "$from/." "$1"
+cd "$1"
+chmod +x android/gradlew 2>/dev/null || true
+sed -i 's/applicationId = "net.chreekat.chartta"/applicationId = "net.chreekat.chartta.trial"/' android/app/build.gradle.kts
+sed -i 's/android:label="chartta"/android:label="chartta today"/' android/app/src/main/AndroidManifest.xml
+sed -i 's/await getApplicationSupportDirectory();/(await getExternalStorageDirectory())!;/; s/(await getApplicationSupportDirectory()).path/(await getExternalStorageDirectory())!.path/' lib/main.dart
+if grep -q getApplicationSupportDirectory lib/main.dart; then echo "main.dart has changed"; exit 1; fi
+nix develop "path:$PWD" -c flutter build apk --release --target-platform android-arm64 --dart-define=CHART=http://127.0.0.1:9 >&2
+echo "$PWD/build/app/outputs/flutter-apk/app-release.apk"

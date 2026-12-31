@@ -1,0 +1,141 @@
+/* Moves fingers on a touch screen of its own making, the same way each time,
+   and prints after each move when it began and ended and when the frames of
+   the layer named by the first argument reached the screen. Times are in ns of
+   the monotonic clock. Runs as adb's shell. */
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/uinput.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { RANGE = 10000, STEP_NS = 8000000 };
+
+static int device;
+
+static long long now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+static void until(long long when) {
+    struct timespec t = {when / 1000000000, when % 1000000000};
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &t, NULL) == EINTR) {}
+}
+
+static void emit(int type, int code, int value) {
+    struct input_event event = {.type = type, .code = code, .value = value};
+    if (write(device, &event, sizeof event) != sizeof event) {
+        perror("uinput");
+        exit(1);
+    }
+}
+
+typedef struct {
+    double x, y;
+} Point;
+
+/* Of the screen's width and height. */
+static void place(int fingers, const Point *at, int first) {
+    static int id;
+    for (int i = 0; i < fingers; i++) {
+        emit(EV_ABS, ABS_MT_SLOT, i);
+        if (first) emit(EV_ABS, ABS_MT_TRACKING_ID, id++ & 0xffff);
+        emit(EV_ABS, ABS_MT_POSITION_X, at[i].x * RANGE);
+        emit(EV_ABS, ABS_MT_POSITION_Y, at[i].y * RANGE);
+    }
+    if (first) emit(EV_KEY, BTN_TOUCH, 1);
+    emit(EV_SYN, SYN_REPORT, 0);
+}
+
+static void lift(int fingers) {
+    for (int i = 0; i < fingers; i++) {
+        emit(EV_ABS, ABS_MT_SLOT, i);
+        emit(EV_ABS, ABS_MT_TRACKING_ID, -1);
+    }
+    emit(EV_KEY, BTN_TOUCH, 0);
+    emit(EV_SYN, SYN_REPORT, 0);
+}
+
+static void dumpsys(const char *what, const char *layer) {
+    char command[1024];
+    fflush(stdout);
+    snprintf(command, sizeof command, "dumpsys SurfaceFlinger %s '%s'", what, layer);
+    if (system(command)) printf("dumpsys failed\n");
+}
+
+/* Has the fingers go from one place to the other in so many ms, evenly, and
+   then either rest before they lift, so that nothing is flung, or not. */
+static void move(const char *layer, const char *name, int fingers, const Point *from, const Point *to, int ms, int rest) {
+    dumpsys("--latency-clear", layer);
+    long long start = now() + 50000000, end = start + ms * 1000000LL;
+    until(start);
+    for (long long t = start; t <= end; t += STEP_NS) {
+        double part = (double)(t - start) / (end - start);
+        Point at[2];
+        for (int i = 0; i < fingers; i++) {
+            at[i].x = from[i].x + part * (to[i].x - from[i].x);
+            at[i].y = from[i].y + part * (to[i].y - from[i].y);
+        }
+        until(t);
+        place(fingers, at, t == start);
+    }
+    if (rest) until(end + 150000000);
+    lift(fingers);
+    until(start + 1900000000);
+    printf("move %s %lld %lld\n", name, start, end);
+    dumpsys("--latency", layer);
+    /* For what the move brought into sight to be drawn. */
+    until(now() + 700000000);
+}
+
+int main(int count, char **arguments) {
+    if (count != 2) return 2;
+    const char *layer = arguments[1];
+    device = open("/dev/uinput", O_WRONLY);
+    if (device < 0) {
+        perror("/dev/uinput");
+        return 1;
+    }
+    ioctl(device, UI_SET_EVBIT, EV_KEY);
+    ioctl(device, UI_SET_KEYBIT, BTN_TOUCH);
+    ioctl(device, UI_SET_EVBIT, EV_ABS);
+    ioctl(device, UI_SET_PROPBIT, INPUT_PROP_DIRECT);
+    struct {
+        int code, maximum;
+    } axes[] = {{ABS_MT_SLOT, 1}, {ABS_MT_TRACKING_ID, 0xffff}, {ABS_MT_POSITION_X, RANGE}, {ABS_MT_POSITION_Y, RANGE}};
+    for (unsigned i = 0; i < sizeof axes / sizeof *axes; i++) {
+        struct uinput_abs_setup axis = {.code = axes[i].code, .absinfo = {.maximum = axes[i].maximum}};
+        if (ioctl(device, UI_ABS_SETUP, &axis)) {
+            perror("UI_ABS_SETUP");
+            return 1;
+        }
+    }
+    struct uinput_setup setup = {.id = {.bustype = BUS_VIRTUAL, .vendor = 1, .product = 1}, .name = "chartta trial fingers"};
+    if (ioctl(device, UI_DEV_SETUP, &setup) || ioctl(device, UI_DEV_CREATE)) {
+        perror("UI_DEV_CREATE");
+        return 1;
+    }
+    /* For Android to find it. */
+    sleep(2);
+
+    /* Above chartta's keys, and clear of the edges, whose swipes are Android's. */
+    const Point low[] = {{0.5, 0.48}}, high[] = {{0.5, 0.14}};
+    const Point near[] = {{0.4, 0.3}, {0.6, 0.3}}, wide[] = {{0.1, 0.3}, {0.9, 0.3}};
+    for (int deep = 0; deep < 2; deep++) {
+        const char *names[2][4] = {{"drag-up", "drag-down", "fling-up", "fling-down"},
+                                   {"deep-drag-up", "deep-drag-down", "deep-fling-up", "deep-fling-down"}};
+        move(layer, names[deep][0], 1, low, high, 1500, 1);
+        move(layer, names[deep][1], 1, high, low, 1500, 1);
+        move(layer, names[deep][2], 1, low, high, 120, 0);
+        move(layer, names[deep][3], 1, high, low, 120, 0);
+        if (!deep) move(layer, "pinch-in-closer", 2, near, wide, 1500, 1);
+    }
+    move(layer, "pinch-out-again", 2, wide, near, 1500, 1);
+    ioctl(device, UI_DEV_DESTROY);
+    return 0;
+}
