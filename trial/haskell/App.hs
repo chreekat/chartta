@@ -9,7 +9,7 @@ module App (handler) where
 
 import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (finally)
+import Control.Exception (evaluate, finally)
 import Control.Monad (forM, forever)
 import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
@@ -41,7 +41,6 @@ data Screen = Screen
     , events :: Object
     , here :: IORef (Maybe (Object, Object))
     -- ^ The sources of the position and of the disc around it.
-    , ticks :: IORef Int
     }
 
 handler :: Handler
@@ -53,28 +52,34 @@ started env context = do
     shown' <- newIORef Nothing
     frames' <- newIORef []
     stopped' <- newEmptyMVar
-    clock' <- forkIO (forever (threadDelay 1000000 >> onMain (\env' -> tick env' shown' frames')) `finally` putMVar stopped' ())
+    clock' <- forkIO (forever (threadDelay 1000000 >> beat shown' frames') `finally` putMVar stopped' ())
     pure (App shown' frames' clock' stopped')
 
 -- | Moves the position on, and says how the frames of the last second went.
-tick :: Env -> IORef (Maybe Screen) -> IORef [(Word64, Double)] -> IO ()
-tick env shown' frames' = do
-    readIORef shown' >>= traverse_ (\screen -> readIORef (here screen) >>= traverse_ (\(place, disc) -> do
-        from <- getMonotonicTimeNSec
-        n <- readIORef (ticks screen)
-        writeIORef (ticks screen) (n + 1)
-        for_ [(place, point (at n)), (disc, circle (at n))] $ \(source, geometry) -> do
-            json <- JNI.string env (feature [] geometry)
-            JNI.run env source "setGeoJson" "(Ljava/lang/String;)V" [L json]
-        until' <- getMonotonicTimeNSec
-        note env ("moved the position in us: " <> Text.pack (show ((until' - from) `div` 1000)))))
-    done <- reverse <$> readIORef frames'
-    writeIORef frames' []
-    if null done
-        then pure ()
-        else note env ("frames " <> Text.unwords [Text.pack (show (end `div` 1000) <> ":" <> show (round (took * 1e6) :: Int)) | (end, took) <- done])
+-- Java's main thread, which follows the fingers, only hands over the text.
+beat :: IORef (Maybe Screen) -> IORef [(Word64, Double)] -> IO ()
+beat shown' frames' = do
+    from <- getMonotonicTimeNSec
+    let n = (from `div` 1000000000) `mod` 100
+        at = (24.1 + 0.0002 * fromIntegral n, 68)
+    place <- evaluate (feature [] (point at))
+    disc <- evaluate (feature [] (circle at))
+    written <- getMonotonicTimeNSec
+    onMain $ \env -> do
+        begun <- getMonotonicTimeNSec
+        readIORef shown' >>= traverse_ (\screen -> readIORef (here screen) >>= traverse_ (\(placeSource, discSource) -> do
+            for_ [(placeSource, place), (discSource, disc)] $ \(source, text) -> do
+                json <- JNI.string env text
+                JNI.run env source "setGeoJson" "(Ljava/lang/String;)V" [L json]
+            done <- getMonotonicTimeNSec
+            note env ("moved the position in us: " <> micros (written - from) <> " to write, " <> micros (done - begun) <> " on the main thread")))
+        ended <- reverse <$> readIORef frames'
+        writeIORef frames' []
+        if null ended
+            then pure ()
+            else note env ("frames " <> Text.unwords [micros end <> ":" <> Text.pack (show (round (took * 1e6) :: Int)) | (end, took) <- ended])
   where
-    at n = (24.1 + 0.0002 * fromIntegral (n `mod` 100), 68)
+    micros ns = Text.pack (show (ns `div` 1000))
 
 type Place = (Double, Double)
 
@@ -204,7 +209,7 @@ happened env app = \case
         JNI.run env view' "setKeepScreenOn" "(Z)V" [Z True]
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L view']
         events' <- JNI.new env "net/chreekat/chartta/maptrial/MapEvents" "(Landroid/content/Context;)V" [L activity]
-        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing <*> newIORef 0
+        screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing
         writeIORef (shown app) (Just screen)
         listen view' events' "addOnDidFailLoadingMapListener" (mapView <> "$OnDidFailLoadingMapListener")
         listen view' events' "addOnDidFinishRenderingMapListener" (mapView <> "$OnDidFinishRenderingMapListener")
@@ -240,6 +245,8 @@ begin env activity screen chart = do
     settings <- JNI.call env chart "getUiSettings" "()Lorg/maplibre/android/maps/UiSettings;" [] :: IO Object
     for_ ["Rotate", "Tilt", "DoubleTap", "QuickZoom"] $ \gesture ->
         JNI.run env settings ("set" <> gesture <> "GesturesEnabled") "(Z)V" [Z False]
+    -- For a swipe to go on for 1.2 s, about as today's app has it.
+    JNI.run env settings "setFlingAnimationBaseTime" "(J)V" [J 950]
     centre <- JNI.new env "org/maplibre/android/geometry/LatLng" "(DD)V" [D 68, D 24.1]
     camera <-
         JNI.callStatic env "org/maplibre/android/camera/CameraUpdateFactory" "newLatLngZoom" "(Lorg/maplibre/android/geometry/LatLng;D)Lorg/maplibre/android/camera/CameraUpdate;" [L centre, D 10] :: IO Object
