@@ -1,3 +1,5 @@
+{-# LANGUAGE StrictData #-}
+
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
 module Chartta.State

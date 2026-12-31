@@ -1,3 +1,5 @@
+{-# LANGUAGE StrictData #-}
+
 -- | The phone's position as it is followed. Times are in seconds since the
 -- phone started, its sleep included.
 module Chartta.Tracking
