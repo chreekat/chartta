@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chartta/advisories/advisories.dart';
+import 'package:chartta/credits/credits.dart';
 import 'package:chartta/geo/geo.dart';
 import 'package:chartta/map/archive.dart';
 import 'package:chartta/map/fetch.dart';
@@ -105,6 +106,15 @@ void main() {
     const contours = (sheet: _fine, archive: Archive.contours);
     const besideMap = (sheet: beside, archive: Archive.map);
 
+    /// What the service has of every sheet, by hash.
+    late Map<Archive, String> served;
+    late List<Attribution> credits;
+
+    /// Why the service says nothing of what it has, if it does not.
+    FetchFailure? silent;
+
+    /// How many times the service was asked what it has.
+    late int questions;
     late List<Piece> asked;
     late Completer<void> answer;
     late void Function(double fraction) gain;
@@ -115,22 +125,65 @@ void main() {
     Sheets open() => Sheets(
       dir: dir.path,
       clock: () => now,
-      onChange: () => changed.complete(),
-      fetch: (client, piece, dir, {required onGain}) async {
-        asked.add(piece);
+      onChange: () {
+        if (!changed.isCompleted) changed.complete();
+      },
+      ask: (client, sheet) async {
+        questions++;
+        if (silent case final failure?) throw failure;
+        return {
+          for (final MapEntry(key: archive, value: sha256) in served.entries)
+            archive: (
+              url: Uri(path: sheetPath(sheet)),
+              sha256: sha256,
+              size: 1,
+              credits: credits,
+            ),
+        };
+      },
+      fetch: (client, archive, served, dir, {required onGain}) async {
+        final [zoom, column, row] = [
+          for (final part in served.url.pathSegments) int.parse(part),
+        ];
+        asked.add((
+          sheet: (zoom: zoom, column: column, row: row),
+          archive: archive,
+        ));
         gain = onGain;
         answer = Completer();
         await answer.future;
         Directory(dir).createSync(recursive: true);
-        File(p.join('test', 'map', 'osm.pmtiles'))
-            .copySync(p.join(dir, piece.archive.fileName));
+        keepCredits(archive, served, dir: dir);
+        final file = File(p.join(dir, archiveFile(archive, served.sha256)));
+        if (served.sha256 == 'undrawable') {
+          file.writeAsBytesSync(
+            File(p.join('test', 'map', 'osm.pmtiles')).readAsBytesSync()
+              ..[99] = 0,
+          );
+        } else {
+          File(p.join('test', 'map', 'osm.pmtiles')).copySync(file.path);
+        }
       },
     );
     setUp(() {
+      served = {for (final archive in Archive.values) archive: 'old'};
+      credits = const [];
+      silent = null;
+      questions = 0;
       asked = [];
       now = DateTime(2026);
       changed = Completer();
     });
+
+    /// Has [sheets] want [needed], and lets the first fetch begin.
+    Future<void> want(
+      Sheets sheets,
+      Set<Sheet> needed, {
+      Network network = Network.metered,
+    }) async {
+      sheets.want(needed, network: network);
+      await pumpEventQueue();
+    }
 
     /// Ends the fetch under way, and lets the next begin.
     Future<void> end([FetchFailure? failure]) async {
@@ -141,13 +194,27 @@ void main() {
         answer.completeError(failure);
       }
       await changed.future;
+      await pumpEventQueue();
+    }
+
+    /// Sheets holding all there is of [_fine].
+    Future<Sheets> full() async {
+      final sheets = open();
+      await want(sheets, {_fine});
+      for (final _ in Archive.values) {
+        await end();
+      }
+      asked.clear();
+      questions = 0;
+      return sheets;
     }
 
     test(
       'one archive comes at a time, every map before any contours, those '
       'before any elevations, and is there when the app next opens',
       () async {
-        final sheets = open()..want({_fine, beside});
+        final sheets = open();
+        await want(sheets, {_fine, beside});
         expect(asked, [map]);
         await end();
         expect(asked, [map, besideMap]);
@@ -160,7 +227,6 @@ void main() {
         expect(asked.last, elevation);
         await end();
         expect(sheets.hasElevations(_fine), isTrue);
-        changed = Completer();
         final reopened = open();
         await reopened.open();
         expect(reopened.held.keys, {_fine, beside});
@@ -170,8 +236,134 @@ void main() {
       },
     );
 
+    test('the service is asked what it has of a sheet once a day', () async {
+      final sheets = await full();
+      now = now.add(const Duration(hours: 23));
+      await want(sheets, {_fine});
+      expect(questions, 0);
+      now = now.add(const Duration(hours: 1));
+      await want(sheets, {_fine});
+      await want(sheets, {_fine});
+      expect(questions, 1);
+      expect(asked, isEmpty);
+    });
+
+    test('a newer map comes only over an unmetered network, and the one here '
+        'is drawn until then', () async {
+      final sheets = await full();
+      final old = sheets.fileOf(_fine, Archive.map);
+      served[Archive.map] = 'new';
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine});
+      expect(questions, 1);
+      expect(asked, isEmpty);
+      await want(sheets, {_fine}, network: Network.unmetered);
+      expect(asked, [map]);
+      gain(.4);
+      expect(sheets.mapPercent, isNull);
+      expect(sheets.fileOf(_fine, Archive.map), old);
+      await end();
+      expect(asked, [map]);
+      expect(sheets.fileOf(_fine, Archive.map), isNot(old));
+      // The map may still be reading it.
+      expect(File(old).existsSync(), isTrue);
+      final reopened = open();
+      await reopened.open();
+      expect(
+        reopened.fileOf(_fine, Archive.map),
+        sheets.fileOf(_fine, Archive.map),
+      );
+      expect(File(old).existsSync(), isFalse);
+    });
+
+    test('a map the phone lacks comes before a newer one', () async {
+      final sheets = await full();
+      served[Archive.map] = 'new';
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine, beside}, network: Network.unmetered);
+      expect(asked, [besideMap]);
+    });
+
+    test('failing to ask for anything newer is no trouble, and is not tried '
+        'again for an hour', () async {
+      for (final failure in [FetchFailure.noAnswer, FetchFailure.keyRefused]) {
+        final sheets = await full();
+        now = now.add(const Duration(days: 1));
+        silent = failure;
+        await want(sheets, {_fine});
+        expect(sheets.trouble(_fine), isNull);
+        expect(sheets.trouble(beside), isNull);
+        now = now.add(const Duration(minutes: 59));
+        await want(sheets, {_fine});
+        expect(questions, 1);
+        now = now.add(const Duration(minutes: 1));
+        await want(sheets, {_fine});
+        expect(questions, 2);
+        silent = null;
+        dir.listSync().forEach((held) => held.deleteSync(recursive: true));
+      }
+    });
+
+    test('a sheet the service no longer has stays on the phone', () async {
+      final sheets = await full();
+      now = now.add(const Duration(days: 1));
+      silent = FetchFailure.notServed;
+      await want(sheets, {_fine}, network: Network.unmetered);
+      expect(sheets.held, {_fine: MapKind.vector});
+      expect(asked, isEmpty);
+    });
+
+    test('a newer map the app cannot draw comes once, and does not replace the '
+        'one here', () async {
+      final sheets = await full();
+      final old = sheets.fileOf(_fine, Archive.map);
+      served[Archive.map] = 'undrawable';
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine}, network: Network.unmetered);
+      await end();
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine}, network: Network.unmetered);
+      expect(asked, [map]);
+      expect(sheets.fileOf(_fine, Archive.map), old);
+      final reopened = open();
+      await reopened.open();
+      expect(reopened.fileOf(_fine, Archive.map), old);
+    });
+
+    test('a kind of archive the service adds to a sheet comes to a phone that '
+        'has the rest', () async {
+      served.remove(Archive.contours);
+      final sheets = open();
+      await want(sheets, {_fine});
+      await end();
+      await end();
+      expect(asked, [map, elevation]);
+      served[Archive.contours] = 'old';
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine});
+      expect(asked.last, contours);
+    });
+
+    test('whose the data is comes with it, stays with it, and is put right '
+        'without fetching it again', () async {
+      const us = (owner: 'Us', license: 'Free', url: 'us.example');
+      const them = (owner: 'Them', license: 'Free', url: 'them.example');
+      credits = [us];
+      final sheets = await full();
+      expect(sheets.attributions[Archive.map], {us});
+      credits = [us, them];
+      now = now.add(const Duration(days: 1));
+      await want(sheets, {_fine});
+      expect(asked, isEmpty);
+      expect(sheets.attributions[Archive.map], {us, them});
+      final reopened = open();
+      await reopened.open();
+      expect(reopened.attributions[Archive.elevation], {us, them});
+    });
+
     test('an interrupted fetch goes on at once, and is no trouble', () async {
-      final sheets = open()..want({_fine});
+      final sheets = open();
+      await want(sheets, {_fine});
       await end(FetchFailure.interrupted);
       expect(asked, [map, map]);
       expect(sheets.trouble(_fine), isNull);
@@ -180,14 +372,14 @@ void main() {
     test('trouble is over, and how much is here known, once some of a sheet '
         'comes', () async {
       for (final failure in [FetchFailure.noAnswer, FetchFailure.notServed]) {
-        final sheets = open()..want({_fine});
+        final sheets = open();
+        await want(sheets, {_fine});
         await end(failure);
         expect(sheets.trouble(_fine), failure);
         expect(sheets.mapPercent, isNull);
         now = now.add(const Duration(minutes: 1));
-        sheets.want({_fine});
+        await want(sheets, {_fine});
         expect(sheets.mapPercent, isNull);
-        changed = Completer();
         gain(0);
         expect(sheets.mapPercent, 0);
         changed = Completer();
@@ -200,16 +392,17 @@ void main() {
 
     test('no answer troubles every sheet not held, and nothing is asked for '
         'until a while after, longer each time up to a minute', () async {
-      final sheets = open()..want({_fine});
+      final sheets = open();
+      await want(sheets, {_fine});
       for (final seconds in [10, 20, 40, 60, 60]) {
         asked.clear();
         await end(FetchFailure.noAnswer);
         expect(sheets.trouble(beside), FetchFailure.noAnswer);
         now = now.add(Duration(seconds: seconds - 1));
-        sheets.want({beside});
+        await want(sheets, {beside});
         expect(asked, isEmpty);
         now = now.add(const Duration(seconds: 1));
-        sheets.want({beside});
+        await want(sheets, {beside});
         expect(asked, [besideMap]);
       }
     });
@@ -224,16 +417,12 @@ void main() {
         final sheets = Sheets(
           dir: sheetsDir(dir.path),
           onChange: () {},
-          fetch: (client, piece, dir, {required onGain}) => fetchArchive(
+          ask: (client, sheet) => fetchManifest(
             client,
-            Uri.parse(
-              'http://localhost:${server.port}/${sheetPath(piece.sheet)}',
-            ),
-            piece.archive,
+            Uri.parse('http://localhost:${server.port}/${sheetPath(sheet)}'),
             key: 'key',
-            dir: dir,
-            onGain: onGain,
           ),
+          fetch: (_, _, _, _, {required onGain}) async {},
         )..want({_fine});
         await requests.moveNext();
         expect(requests.current.uri.path, '/9/290/122');
@@ -265,17 +454,18 @@ void main() {
 
     test('a sheet refused troubles itself alone, and is asked for again after '
         'a minute', () async {
-      final sheets = open()..want({_fine, beside});
+      final sheets = open();
+      await want(sheets, {_fine, beside});
       await end(FetchFailure.notServed);
       expect(asked, [map, besideMap]);
       expect(sheets.trouble(_fine), FetchFailure.notServed);
       expect(sheets.trouble(beside), isNull);
       await end(FetchFailure.notServed);
       asked.clear();
-      sheets.want({_fine});
+      await want(sheets, {_fine});
       expect(asked, isEmpty);
       now = now.add(const Duration(minutes: 1));
-      sheets.want({_fine});
+      await want(sheets, {_fine});
       expect(asked, [map]);
     });
   });

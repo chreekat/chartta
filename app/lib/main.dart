@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart' show Database;
 
 import 'advisories/advisories.dart';
+import 'credits/credits.dart';
 import 'dev/service_note.dart';
 import 'elevation/elevation.dart';
 import 'map/archive.dart';
@@ -18,6 +19,7 @@ import 'map/fetch.dart';
 import 'map/glyphs.dart';
 import 'map/map_view.dart';
 import 'map/pick.dart';
+import 'map/network.dart';
 import 'map/sheets.dart';
 import 'modes/mode.dart';
 import 'points/waypoint.dart';
@@ -345,6 +347,7 @@ class _MapPageState extends State<MapPage> {
   /// what is shown ages with the clock (the present position window's age of the last fix).
   void _onTick() {
     setState(() {});
+    unawaited(_checkNetwork());
     _wantSheets();
     if (checkDue(_tracking, DateTime.now())) _checkFix();
   }
@@ -423,10 +426,15 @@ class _MapPageState extends State<MapPage> {
 
   Sheets _sheetsIn(String dir) => Sheets(
     dir: dir,
-    fetch: (client, piece, dir, {required onGain}) => fetchArchive(
+    ask: (client, sheet) => fetchManifest(
       client,
-      Uri.parse('$_chart/v1/sheets/${sheetPath(piece.sheet)}.json'),
-      piece.archive,
+      Uri.parse('$_chart/v1/sheets/${sheetPath(sheet)}.json'),
+      key: _chartKey,
+    ),
+    fetch: (client, archive, served, dir, {required onGain}) => fetchArchive(
+      client,
+      archive,
+      served,
       key: _chartKey,
       dir: dir,
       onGain: onGain,
@@ -452,10 +460,21 @@ class _MapPageState extends State<MapPage> {
     unawaited(files.sheets.discard());
   }
 
-  /// Fetches the sheets the map shows and the phone lacks.
+  /// The phone's connection, when last looked at.
+  Network _network = Network.metered;
+
+  Future<void> _checkNetwork() async {
+    _network = await phoneNetwork();
+  }
+
+  /// Fetches the sheets the map shows and the phone lacks, or has older.
   void _wantSheets() {
     if ((_sight, _files) case (final sight?, final files?)) {
-      files.sheets.want(sheetsNeeded(sight), center: centerSheets(sight));
+      files.sheets.want(
+        sheetsNeeded(sight),
+        center: centerSheets(sight),
+        network: _network,
+      );
     }
   }
 
@@ -794,6 +813,11 @@ class _MapPageState extends State<MapPage> {
                 },
                 metersPerPixel: _metersPerPixel,
                 mapPercent: _files?.sheets.mapPercent,
+                credits: creditsFor({
+                  for (final MapEntry(key: archive, value: attributions)
+                      in sheets.attributions.entries)
+                    archive.name.toUpperCase(): attributions,
+                }),
                 presentPosition: presentPositionLines(
                   _mode,
                   _tracking.here,

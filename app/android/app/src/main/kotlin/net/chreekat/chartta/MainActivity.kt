@@ -2,6 +2,7 @@ package net.chreekat.chartta
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,6 +25,16 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    else -> result.notImplemented()
+                }
+            }
+        // See phoneNetwork in lib/map/network.dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chartta/network")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "metered" -> result.success(
+                        getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered,
+                    )
                     else -> result.notImplemented()
                 }
             }

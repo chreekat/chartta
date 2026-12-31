@@ -16,21 +16,36 @@ holds what the app uses of it, and nothing more:
 
 ```json
 {
-  "map":       { "path": "/v1/o/0f22…", "sha256": "0f22…", "size": 145507 },
-  "contours":  { "path": "/v1/o/8a11…", "sha256": "8a11…", "size": 6038294 },
-  "elevation": { "path": "/v1/o/5e4f…", "sha256": "5e4f…", "size": 79939 }
+  "map": {
+    "path": "/v1/o/0f22…", "sha256": "0f22…", "size": 145507,
+    "credits": [
+      {
+        "owner": "© OpenStreetMap contributors. Tiles by Protomaps.",
+        "license": "Open Database License (ODbL) 1.0",
+        "url": "openstreetmap.org/copyright"
+      }
+    ]
+  },
+  "contours":  { "path": "/v1/o/8a11…", "sha256": "8a11…", "size": 6038294, "credits": […] },
+  "elevation": { "path": "/v1/o/5e4f…", "sha256": "5e4f…", "size": 79939, "credits": […] }
 }
 ```
 
 Only a sheet of the finest grid has `contours` or an `elevation`, and maybe
 neither. The app asks for `path`, resumes and shows progress by `size`, and checks
-what it got against `sha256`.
+what it got against `sha256`. It keeps `credits` beside the archive, for its
+LICENSE page.
+
+The app asks for the manifest of a sheet on its display once a day, and when it
+starts. A `sha256` other than that of the archive it holds is a newer one, which
+it fetches over an unmetered network and draws once it is whole.
 
 ## On this machine, and a phone on its adb
 
 ```sh
 cd chart && nix develop path:.
 echo 'KEYS={"me":"secret"}' > .dev.vars
+(cd ../pipeline && dart run bin/credits.dart out/sheets) # in its dev shell
 node publish.js ../pipeline/out/sheets --local
 wrangler dev --no-bundle
 ```
@@ -42,8 +57,9 @@ adb reverse tcp:8787 tcp:8787
 flutter run --dart-define=CHART=http://localhost:8787 --dart-define=CHART_KEY=secret
 ```
 
-`dart run tool/fetch.dart <manifest URL> <key> <directory>` in `app/`
-fetches a sheet with the app's code and no phone. `./test.sh` runs all of
+`dart run tool/fetch.dart <service URL> <key> <directory> <zoom>/<column>/<row>`
+in `app/` fetches a sheet, or what is newer of it, with the app's code and no
+phone. `./test.sh` runs all of
 it on a small sheet; its head says how.
 
 ## On Cloudflare

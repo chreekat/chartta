@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:chartta/map/fetch.dart';
@@ -9,41 +8,25 @@ import 'package:test/test.dart';
 final _from = Uri.parse('https://chart.example/v1/sheets/9/290/122.json');
 
 void main() {
-  test('a manifest names the archives, by paths on its own host; what the '
-      'app does not know is ignored', () {
+  test('a manifest names the archives, by paths on its own host, and whose '
+      'their data is; what the app does not know is ignored', () {
     final archives = archivesIn('''
       {
         "released": "2027-01-01",
-        "map": {"path": "/v1/o/aa", "sha256": "aa", "size": 3, "zoom": 13},
+        "map": {"path": "/v1/o/aa", "sha256": "aa", "size": 3, "credits": [
+          {"owner": "Us", "license": "Free", "url": "us.example", "since": 1},
+          {"trademark": "Them"}
+        ]},
         "contours": {"path": "/v1/o/cc", "sha256": "cc", "size": 4},
-        "elevation": {"path": "/v1/o/bb", "sha256": "bb", "size": 5}
+        "names": {"path": "/v1/o/bb", "sha256": "bb", "size": 5}
       }''', from: _from);
-    expect(archives, (
-      map: (
-        url: Uri.parse('https://chart.example/v1/o/aa'),
-        sha256: 'aa',
-        size: 3,
-      ),
-      contours: (
-        url: Uri.parse('https://chart.example/v1/o/cc'),
-        sha256: 'cc',
-        size: 4,
-      ),
-      elevation: (
-        url: Uri.parse('https://chart.example/v1/o/bb'),
-        sha256: 'bb',
-        size: 5,
-      ),
-    ));
-  });
-
-  test('a sheet may have no contours and no elevations', () {
-    final archives = archivesIn(
-      '{"map": {"path": "/a", "sha256": "a", "size": 1}}',
-      from: _from,
-    );
-    expect(archives.contours, isNull);
-    expect(archives.elevation, isNull);
+    expect(archives.keys, [Archive.map, Archive.contours]);
+    final (:url, :sha256, :size, :credits) = archives[Archive.map]!;
+    expect(url, Uri.parse('https://chart.example/v1/o/aa'));
+    expect(sha256, 'aa');
+    expect(size, 3);
+    expect(credits, [(owner: 'Us', license: 'Free', url: 'us.example')]);
+    expect(archives[Archive.contours]!.credits, isEmpty);
   });
 
   for (final (what, manifest) in [
@@ -67,6 +50,7 @@ void main() {
 
   group('from a service on this machine', () {
     final bytes = List.generate(200000, (i) => i % 251);
+    final hash = '${sha256.convert(bytes)}';
     late Directory dir;
     late HttpServer server;
     late HttpClient client;
@@ -78,18 +62,6 @@ void main() {
       client = fetchClient();
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
-        if (request.uri.path == '/manifest') {
-          request.response.write(
-            jsonEncode({
-              'map': {
-                'path': '/map',
-                'sha256': '${sha256.convert(bytes)}',
-                'size': bytes.length,
-              },
-            }),
-          );
-          return request.response.close();
-        }
         final range = request.headers.value(HttpHeaders.rangeHeader);
         await answer(
           request,
@@ -105,12 +77,17 @@ void main() {
 
     Future<void> fetch() => fetchArchive(
       client,
-      Uri.parse('http://localhost:${server.port}/manifest'),
       Archive.map,
+      (
+        url: Uri.parse('http://localhost:${server.port}/map'),
+        sha256: hash,
+        size: bytes.length,
+        credits: const [],
+      ),
       key: 'key',
       dir: dir.path,
     );
-    File file() => File(p.join(dir.path, Archive.map.fileName));
+    File file() => File(p.join(dir.path, archiveFile(Archive.map, hash)));
 
     /// Sends the archive's bytes [from] up to [to], then hangs up.
     Future<void> cutShort(HttpRequest request, int from, int to) async {

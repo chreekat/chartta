@@ -183,9 +183,8 @@ Demo: the update, on the author's phone.
 - **Map credit.** The two minutes that the credit shows today are more than
   the five seconds that [OpenStreetMap's
   guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
-  ask for, as long as the license stays easy to find. The LICENSE page also
-  needs ESA WorldCover (CC BY 4.0), the source of the OpenStreetMap map's
-  land cover. Today's app lacks it too.
+  ask for, as long as the license stays easy to find. The LICENSE page shows
+  what the service's manifests credit, besides the app's own.
 - **Reloading code.** Threads must end before new code from ghcid takes
   over. A download then resumes from its partial file.
 - **Speed while developing.** Interpreted Haskell was about 9 times slower

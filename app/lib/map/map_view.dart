@@ -148,7 +148,7 @@ class _MapViewState extends State<MapView> {
     for (final MapEntry(key: sheet, value: path) in [..._drawn.entries]) {
       if (widget.sheets[sheet]?.path == path) continue;
       _removeSource(style, sheetPath(sheet));
-      if (_contoured.remove(sheet)) {
+      if (_contoured.remove(sheet) != null) {
         _removeSource(style, contourSource(sheetPath(sheet)));
       }
       _drawn.remove(sheet);
@@ -162,8 +162,8 @@ class _MapViewState extends State<MapView> {
     _syncContours(style);
   }
 
-  /// The sheets whose contours are drawn.
-  final _contoured = <Sheet>{};
+  /// The archive each sheet's contours on the map are drawn from.
+  final _contoured = <Sheet, String>{};
 
   /// Draws the contours [MapView.sheets] names on [style], and no others. The
   /// sheets themselves are drawn; a raster map has contours of its own.
@@ -173,14 +173,15 @@ class _MapViewState extends State<MapView> {
           in widget.sheets.entries)
         if (contours != null && kind == MapKind.vector) sheet: contours,
     };
-    for (final sheet in _contoured.difference({...wanted.keys})) {
+    for (final MapEntry(key: sheet, value: path) in [..._contoured.entries]) {
+      if (wanted[sheet]?.path == path) continue;
       _removeSource(style, contourSource(sheetPath(sheet)));
       _contoured.remove(sheet);
     }
     for (final MapEntry(key: sheet, value: contours) in wanted.entries) {
-      if (_contoured.add(sheet)) {
-        _addContours(style, sheet, contours, widget.brightness);
-      }
+      if (_contoured.containsKey(sheet)) continue;
+      _addContours(style, sheet, contours, widget.brightness);
+      _contoured[sheet] = contours.path;
     }
   }
 

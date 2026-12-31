@@ -533,11 +533,16 @@ void main() {
 
   testWidgets('the LICENSE page lists every credit, a swipe reaching the '
       'last, clear of the keys', (tester) async {
+    final credits = creditsFor({
+      for (var i = 0; i < 9; i++)
+        'USE $i': [(owner: 'Owner $i', license: 'License', url: 'url')],
+    });
     await tester.pumpWidget(
       host(
         Shell(
           mode: const LicenseMode(map: MapMode(subPage: UtilSubPage())),
           map: const ColoredBox(color: Colors.green),
+          credits: credits,
           onKey: (_) {},
         ),
       ),

@@ -56,6 +56,7 @@ class Shell extends StatelessWidget {
     this.commandHeading,
     this.metersPerPixel,
     this.mapPercent,
+    this.credits = const [],
     this.presentPosition,
     this.waypointStatus,
     this.waypointClosingKmh,
@@ -137,6 +138,9 @@ class Shell extends StatelessWidget {
 
   /// How much of the map on its way is here, in percent, while one is.
   final int? mapPercent;
+
+  /// Every credit due, for the LICENSE page.
+  final List<Credit> credits;
 
   /// The present position window's lines, while it shows.
   final List<String>? presentPosition;
@@ -754,7 +758,7 @@ class Shell extends StatelessWidget {
                 right: SoftKey.edgeMargin,
                 top: constraints.maxHeight - _topRowBottom - SoftKey.minHeight,
                 bottom: SoftKey.minHeight,
-                child: const _Credits(),
+                child: _Credits(credits),
               ),
             // YES and NO in place of L3 and L4, as on the TSD.
             if (switch (mode) {
@@ -1618,10 +1622,12 @@ class _PointRowText extends StatelessWidget {
   }
 }
 
-/// The LICENSE page's window: every one of [credits], in a list a swipe
+/// The LICENSE page's window: every one of its credits, in a list a swipe
 /// scrolls.
 class _Credits extends StatelessWidget {
-  const _Credits();
+  const _Credits(this.credits);
+
+  final List<Credit> credits;
 
   @override
   Widget build(BuildContext context) {

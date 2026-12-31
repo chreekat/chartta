@@ -180,7 +180,8 @@ and a Worker's response has none **(verified)**.
   taking all of Finland once costs $4.30 each at 100 and $4.60 each at
   1,000 **(estimate)**.
 - **Licensing.** Each archive's licenses and attribution reach the
-  client with it; where they travel is found with the rest of the API.
+  client with it, in the manifest. Inside the archive, correcting one would
+  change its hash, and every phone would fetch it again.
 - **Privacy.** The service learns which archives a key's holder fetched,
   which can say where they mean to go. Edge logs keep whose key it was
   and the object, nothing finer, and only as long as abuse needs.
@@ -194,6 +195,8 @@ Each ends in something that can be shown with `curl` or the app.
 
 1. **A tracer bullet: one archive, served.** The app, publish and the
    Worker are in the code and work against each other on one machine.
+   A client learns of a newer archive by asking for the manifest again
+   and comparing hashes; nothing else tells it.
    - chart.chartta.fi serves the test area's archives from the edge to
      the app on a phone; a second fetch is a cache hit.
 2. **A release published.** A release's form is fixed by what publish
