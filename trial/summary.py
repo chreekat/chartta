@@ -31,7 +31,8 @@ class Tally:
     def add(self, start, end, frames, flung):
         # A flung map goes on moving for a while after the fingers.
         until = end + (600e6 if flung else 0)
-        shown = sorted(f for f in frames if start <= f <= until)
+        # Android was asked several times a move, and repeats itself.
+        shown = sorted({f for f in frames if start <= f <= until})
         if not shown:
             self.delays.append(float("inf"))
             return

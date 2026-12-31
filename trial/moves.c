@@ -5,6 +5,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/uinput.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,17 +63,46 @@ static void lift(int fingers) {
     emit(EV_SYN, SYN_REPORT, 0);
 }
 
-static void dumpsys(const char *what, const char *layer) {
+static void clear(const char *layer) {
     char command[1024];
     fflush(stdout);
-    snprintf(command, sizeof command, "dumpsys SurfaceFlinger %s '%s'", what, layer);
+    snprintf(command, sizeof command, "dumpsys SurfaceFlinger --latency-clear '%s'", layer);
     if (system(command)) printf("dumpsys failed\n");
+}
+
+/* What Android said of the layer's frames during a move. It remembers about
+   63 of them, a second's worth, so it is asked more often than that, and
+   says most of them more than once. */
+static char said[1 << 20];
+static size_t length;
+static atomic_int moving;
+
+static void ask(const char *layer) {
+    char command[1024];
+    snprintf(command, sizeof command, "dumpsys SurfaceFlinger --latency '%s'", layer);
+    FILE *answer = popen(command, "r");
+    if (!answer) return;
+    size_t got;
+    while ((got = fread(said + length, 1, sizeof said - length, answer)) > 0) length += got;
+    if (pclose(answer)) fprintf(stderr, "dumpsys failed\n");
+}
+
+static void *watch(void *layer) {
+    for (long long next = now() + 400000000; moving; next += 400000000) {
+        until(next);
+        ask(layer);
+    }
+    return NULL;
 }
 
 /* Has the fingers go from one place to the other in so many ms, evenly, and
    then either rest before they lift, so that nothing is flung, or not. */
 static void move(const char *layer, const char *name, int fingers, const Point *from, const Point *to, int ms, int rest) {
-    dumpsys("--latency-clear", layer);
+    clear(layer);
+    length = 0;
+    moving = 1;
+    pthread_t watcher;
+    if (pthread_create(&watcher, NULL, watch, (void *)layer)) exit(1);
     long long start = now() + 50000000, end = start + ms * 1000000LL;
     until(start);
     for (long long t = start; t <= end; t += STEP_NS) {
@@ -87,8 +118,11 @@ static void move(const char *layer, const char *name, int fingers, const Point *
     if (rest) until(end + 150000000);
     lift(fingers);
     until(start + 1900000000);
+    moving = 0;
+    pthread_join(watcher, NULL);
+    ask(layer);
     printf("move %s %lld %lld\n", name, start, end);
-    dumpsys("--latency", layer);
+    fwrite(said, 1, length, stdout);
     /* For what the move brought into sight to be drawn. */
     until(now() + 700000000);
 }
