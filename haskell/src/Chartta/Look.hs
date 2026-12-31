@@ -76,7 +76,9 @@ gridSquare size = min size.width size.height / 3
 gridStatus :: Double -> Text
 gridStatus km
     | km >= 10 = rounded km <> "KM"
-    | km >= 1 = Text.pack (showFFloat (Just 1) km "") <> "KM"
-    | otherwise = rounded (km * 100) <> (if km * 100 < 0.5 then "M" else "0M")
+    | km >= 1 = tenths km <> "KM"
+    | km >= 0.01 = rounded (km * 100) <> "0M"
+    | otherwise = tenths (km * 1000) <> "M"
     where
+        tenths value = Text.pack (showFFloat (Just 1) value "")
         rounded value = Text.pack (show (round value :: Int))
