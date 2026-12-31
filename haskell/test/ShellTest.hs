@@ -14,7 +14,8 @@ import Chartta.Camera (Place (..), Point (..), Size (..))
 import Chartta.Credits
 import Chartta.Drawing
 import Chartta.Mode
-import Chartta.PointPage (PointPage (..), promptOf)
+import Chartta.PointMenu (listing)
+import Chartta.PointPage (Asking (..), Format (..), PointPage (..), promptOf)
 import Chartta.Points (PointType (NightStop), Points, Waypoint (..))
 import Chartta.Shell
 import Chartta.Tracking (Freshness (..))
@@ -35,6 +36,9 @@ shownWith lines' mode =
         , gridStatus = "3.7KM"
         , mapPercent = Just 7
         , advisories = []
+        , listing = case mode of
+            PointMenuMode _ open -> Just (listing (\_ _ -> ["A", "B", "C"]) open 0 reviewable)
+            _ -> Nothing
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
         , positionFreshness = Live
@@ -54,6 +58,9 @@ modes :: [Mode]
 modes =
     [MapMode mapPage{subPage, menu} | subPage <- subPages, menu <- Nothing : (Just <$> [minBound ..])]
         <> [LicenseMode mapPage{subPage = UtilSubPage}]
+        <> [ PointMenuMode mapPage{subPage = PointSubPage PointPage{reviewing = Just 3, format = Reviewing Quiet}} open
+           | open <- [Nothing, Just 3]
+           ]
 
 -- | Every one.
 subPages :: [SubPage]

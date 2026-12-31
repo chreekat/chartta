@@ -14,7 +14,7 @@ module Chartta.Shell
     )
 where
 
-import Data.List (find)
+import Data.List (find, partition)
 import Data.Maybe (catMaybes)
 import Data.Set (Set)
 import Data.Text (Text)
@@ -35,10 +35,14 @@ import Chartta.Mode
     , SoftKeys (..)
     , SubPage (..)
     , Visibility (..)
+    , backMark
     , centerMark
+    , expandMark
     , mapOf
+    , onMark
     , softKeys
     )
+import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (PointAction (..), Prompt (..), TextPrompt (..))
 import Chartta.Points (Points, typeName)
 import Chartta.Tracking (Freshness (..))
@@ -65,8 +69,9 @@ data Screen = Screen
       -- ^ How much of the display is behind the keyboard, from its bottom up.
     , box :: Maybe (Point, Point)
       -- ^ Two opposite corners of what a finger is drawing.
+    , listing :: Maybe Listing
     , scrolled :: Double
-      -- ^ How far the licenses are scrolled, in dp.
+      -- ^ How far the licenses or the point menu are, in dp.
     }
     deriving (Eq, Show)
 
@@ -77,6 +82,8 @@ data Target
       InMenu Menu
     | -- | The list of licenses.
       Scroll
+    | -- | The point menu: a drag scrolls it, and a tap does this.
+      InRows (Maybe Action)
     | ClearAdvisories
     | -- | It does nothing, nor does the map have it.
       Dead
@@ -132,6 +139,9 @@ columnBottom = 1.8 * keyHeight
 topRowBottom :: Double
 topRowBottom = columnBottom + columnHeight
 
+columnTop :: Size -> Double
+columnTop size = size.height - topRowBottom
+
 columnHeight :: Double
 columnHeight = fromIntegral columnSlots * keyHeight
 
@@ -156,7 +166,7 @@ pieces screen
             [ if page.grid == Shown then Just (gridLines size) else Nothing
             , drawnBox ink <$> screen.box
             , if page.grid == Shown then Just (statusWindow size ink 0 screen.gridStatus) else Nothing
-            , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); MapMode _ -> Nothing
+            , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); _ -> Nothing
             ]
             <> [menuPiece menu | MapMode MapPage{menu = Just menu} <- [screen.mode]]
             <> [ question size ink "DEL"
@@ -167,8 +177,10 @@ pieces screen
                | Just (Just yes) <- [lookup 2 (zip [0 :: Int ..] keys.left)]
                , yes.action == OnPoints DeletePoints
                ]
+            <> maybe [] (pointList size ink screen.scrolled) screen.listing
             <> column LeftSide keys.left
             <> column RightSide keys.right
+            <> [topKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.top]
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
             <> [ infoWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
                | Just lines' <- [screen.position]
@@ -227,12 +239,15 @@ keyFace fullInk key against place =
         <> if key.label == centerMark
             then crosshairs ink Point{x = inner + wide / 2, y = first + crosshairsSize / 2}
             else
-                [ label
-                    ink
-                    Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + top}
-                    line
-                | (top, line) <- rows
-                ]
+                if key.label `elem` arrows
+                    then pagingArrow ink key.label Point{x = inner, y = first}
+                    else
+                        [ label
+                            ink
+                            Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + top}
+                            line
+                        | (top, line) <- rows
+                        ]
     where
         rows = labelRows key
         wide = labelWidth key
@@ -252,10 +267,34 @@ keyFace fullInk key against place =
 labelWidth, labelHeight :: SoftKey -> Double
 labelWidth key
     | key.label == centerMark = crosshairsSize
+    | key.label `elem` arrows = pagingWidth key.label
     | otherwise = maximum (0 : (textWidth <$> Text.lines key.label))
 labelHeight key
     | key.label == centerMark = crosshairsSize
+    | key.label `elem` arrows = arrowsHeight
     | otherwise = maximum (0 : ((+ rowHeight) . fst <$> labelRows key))
+
+-- | The labels that are drawn as the MPD's hollow paging arrows.
+arrows :: [Text]
+arrows = [backMark, onMark, expandMark]
+
+-- | The one that expands has a short shaft.
+pagingWidth :: Text -> Double
+pagingWidth mark = if mark == expandMark then 17 else 26
+
+arrowsHeight :: Double
+arrowsHeight = 14
+
+-- | One of these, from its top left corner.
+pagingArrow :: Color -> Text -> Point -> [Shape]
+pagingArrow ink mark at = [Area outline black, Lines (outline <> take 2 outline) (Stroke ink 1.5)]
+    where
+        wide = pagingWidth mark
+        neck = wide - 0.75 * arrowsHeight
+        outline =
+            [ Point{x = at.x + (if mark == onMark then along else wide - along), y = at.y + down * arrowsHeight}
+            | (along, down) <- [(0, 0.3), (neck, 0.3), (neck, 0), (wide, 0.5), (neck, 1), (neck, 0.7), (0, 0.7)]
+            ]
 
 -- | The lines of a key's label, each with how far down it is. A value under a
 -- name that ends in @>@ has room for the box around it.
@@ -314,9 +353,12 @@ pageArrow ink at wide =
 -- | A key of a side column. Its cell is as wide as its label and margins, so
 -- that the map beside a short one takes the touch.
 sideKey :: Size -> Color -> Side -> Int -> SoftKey -> Piece
-sideKey size ink side slot key = Piece (bar <> face) [(cell, pressing key)]
+sideKey size ink side slot = sideKeyAt size ink side (columnTop size + fromIntegral slot * keyHeight)
+
+-- | The same with its cell's top this far down.
+sideKeyAt :: Size -> Color -> Side -> Double -> SoftKey -> Piece
+sideKeyAt size ink side top key = Piece (bar <> face) [(cell, pressing key)]
     where
-        top = size.height - columnBottom - columnHeight + fromIntegral slot * keyHeight
         face = keyFace ink key (if side == LeftSide then -1 else 1) $ \box ->
             Point
                 { x = if side == LeftSide then edgeMargin else size.width - edgeMargin - box.width
@@ -361,6 +403,81 @@ rowKey size ink slot key = Piece face [(cell, pressing key)]
                     _ -> line - box.width / 2
                 , y = size.height - edgeMargin - box.height
                 }
+
+-- | A key of the top row, centered on its line. Its label is where one under an
+-- arrow would be.
+topKey :: Size -> Color -> Int -> SoftKey -> Piece
+topKey size ink slot key = Piece face [(cell, pressing key)]
+    where
+        pitch = rowPitch size.width
+        line = (rowsInset + fromIntegral slot) * pitch
+        bottom = columnTop size
+        cell = Rect{left = line - pitch / 2, top = bottom - keyHeight, right = line + pitch / 2, bottom}
+        face = keyFace ink key 0 $ \box ->
+            Point{x = line - box.width / 2, y = cell.top + edgeMargin + arrowHeight + boxMargin}
+
+-- | PT MENU's page, over the whole display but for the rows of keys: which page
+-- of the points this is, and a row for each point, with its key at the right.
+pointList :: Size -> Color -> Double -> Listing -> [Piece]
+pointList size ink scrolled it =
+    [ Piece
+        ( Box whole 0 (Just black) Nothing
+            : [ Words
+                    Point{x = rowsInset * pitch + pitch / 2 - letterWidth small * fromIntegral (Text.length text) / 2, y}
+                    small
+                    ink
+                    (Just black)
+                    text
+              | (text, y) <- zip ["PAGE", number it.page <> "/" <> number it.pages] (iterate (+ lineHeight small) pageTop)
+              ]
+        )
+        [(whole, Dead), (view, InRows Nothing)]
+    ]
+        <> (clipped <$> (concatMap row plain <> concatMap row expanded))
+    where
+        small = 11.5
+        pitch = rowPitch size.width
+        number = Text.pack . show
+        whole = Rect{left = 0, top = 0, right = size.width, bottom = size.height}
+        view = Rect{left = 0, top = columnTop size, right = size.width, bottom = size.height - columnBottom}
+        pageTop = columnTop size - keyHeight + edgeMargin + arrowHeight + boxMargin
+        (expanded, plain) = partition (.expanded) it.rows
+        clipped (Piece shapes places) =
+            Piece [Inside view shapes] [(cut, target) | (rect, target) <- places, Just cut <- [within rect]]
+        within rect
+            | top < bottom = Just Rect{left = rect.left, top, right = rect.right, bottom}
+            | otherwise = Nothing
+            where
+                top = max view.top rect.top
+                bottom = min view.bottom rect.bottom
+        row its =
+            [ Piece face [(Rect{left = 0, top, right = size.width, bottom = top + keyHeight}, InRows (Just (Acquire its.index)))]
+            , let Piece key places =
+                    sideKeyAt
+                        size
+                        ink
+                        RightSide
+                        top
+                        (SoftKey expandMark Nowhere (if its.expanded then Boxed else Plain) (Expand its.index))
+               in Piece key [(cell, InRows (Just (Expand its.index))) | (cell, _) <- places]
+            ]
+            where
+                top = view.top + fromIntegral its.order * keyHeight - scrolled
+                middle = top + keyHeight / 2
+                face
+                    | its.expanded =
+                        let high = windowHeight (length its.lines)
+                            wide = maximum (0 : (textWidth <$> its.lines)) + 2 * windowInset
+                         in linesIn
+                                ink
+                                Rect
+                                    { left = edgeMargin
+                                    , top = middle - high / 2
+                                    , right = edgeMargin + wide
+                                    , bottom = middle + high / 2
+                                    }
+                                its.lines
+                    | otherwise = [label ink Point{x = edgeMargin, y = middle - rowHeight / 2} line | line <- its.lines]
 
 -- | A menu over a whole side column, open to the display's edge, its title
 -- written down its inner border: what a drag up gives, the value now, and
@@ -447,18 +564,21 @@ statusWindow size ink place text =
 infoWindow :: Size -> Color -> [Text] -> Piece
 infoWindow size ink texts =
     Piece
-        ( Box rect 8 (Just black) (Just (Stroke ink boxWidth))
-            : [ label ink Point{x = rect.left + windowInset, y = first + n * rowHeight} line
-              | (n, line) <- zip [0 ..] texts
-              ]
-        )
+        (linesIn ink rect texts)
         [(rect, Dead)]
     where
         high = windowHeight (length texts)
         wide = maximum (0 : (textWidth <$> texts)) + 2 * windowInset
         bottom = size.height - keyHeight - edgeMargin
         rect = Rect{left = (size.width - wide) / 2, top = bottom - high, right = (size.width + wide) / 2, bottom}
-        first = rect.top + boxWidth + lineRoom
+
+-- | A window with these lines.
+linesIn :: Color -> Rect -> [Text] -> [Shape]
+linesIn ink rect texts =
+    Box rect 8 (Just black) (Just (Stroke ink boxWidth))
+        : [ label ink Point{x = rect.left + windowInset, y = rect.top + boxWidth + lineRoom + n * rowHeight} line
+          | (n, line) <- zip [0 ..] texts
+          ]
 
 -- | Of a window with so many lines. Its padding is what makes its lines look
 -- evenly spaced.

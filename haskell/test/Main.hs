@@ -10,6 +10,7 @@ import ElevationTest qualified
 import FetchTest qualified
 import HandTest qualified
 import ModeTest qualified
+import PointMenuTest qualified
 import PointPageTest qualified
 import PointsTest qualified
 import SheetsTest qualified
@@ -32,6 +33,7 @@ main =
             , FetchTest.tests
             , HandTest.tests
             , ModeTest.tests
+            , PointMenuTest.tests
             , PointPageTest.tests
             , PointsTest.tests
             , SheetsTest.tests

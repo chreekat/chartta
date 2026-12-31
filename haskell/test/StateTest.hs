@@ -1,6 +1,8 @@
 module StateTest (tests) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
+import Data.Fixed (mod')
+import Data.List (find)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -31,6 +33,7 @@ import Chartta.Drawing (Rect (..))
 import Chartta.Fetch (Failure (..), Part (..))
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
+import Chartta.PointMenu (Listing (..), Row (..))
 import Chartta.PointPage (reviewed)
 import Chartta.Points (Waypoint (..))
 import Chartta.Settings (settingsDoc, settingsFrom)
@@ -447,6 +450,54 @@ tests =
             still @?= placing
             fmap (.bottom) (field still) @?= Just (866.3 - 56 - 8 - (2.5 + 14 * 0.95 - 14 * 0.832))
             fmap (.bottom) (field high) @?= Just (866.3 - 300 - 8 - (2.5 + 14 * 0.95 - 14 * 0.832))
+        , testCase "PT MENU lists the points: a swipe rolls onto a row, and a tap on one goes to its point" $ do
+            let points = Map.fromList [(n, object ["lat" .= (68 + fromIntegral n / 10 :: Double), "lon" .= (24 :: Double)]) | n <- [1 .. 8 :: Int]]
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
+                first now = (.index) <$> (find (\row -> fromIntegral row.order * 56 == now.scrolled) . (.rows) =<< (screen now).listing)
+                on now = maybe 0 (\it -> it.page) (screen now).listing
+                swipe from to = [touch 1 (Landed 0) from] <> [touch (1 + n / 100) Moved from{y = from.y + (to - from.y) * n / 10} | n <- [1 .. 10]] <> [touch 1.1 (Lifted 0) from{y = to}]
+                frames = [Framed (1.1 + n / 60) | n <- [1 .. 200]]
+            menu <- press' "PT MENU" =<< press' "POINT" state
+            first menu @?= Just 1
+            on menu @?= 1
+            -- Two rows' way, but slowly: held at the end.
+            let from = Point{x = 150, y = 600}
+                held = fst (after (init (swipe from 480) <> [touch 1.5 (Lifted 0) from{y = 480}] <> [Framed (1.5 + n / 60) | n <- [1 .. 200]]) menu)
+            held.hand @?= Idle
+            held.scrolled @?= 2 * 56
+            first held @?= Just 3
+            let flung = fst (after (swipe from 400 <> frames) menu)
+            flung.hand @?= Idle
+            flung.scrolled @?= 6 * 56
+            on flung @?= 2
+            -- A touch that stops it is for nothing more, and leaves it on a row.
+            let stopped = fst (after (swipe from 540 <> take 3 frames <> tap from <> [Framed (1.1 + n / 60) | n <- [1 .. 200]]) menu)
+            (stopped.mode, stopped.hand) @?= (menu.mode, Idle)
+            stopped.scrolled `mod'` 56 @?= 0
+            row <- labelOf held "W04 WP          N68 24.00 E024 0.00"
+            let (gone, _) = after (tap row) held
+            (reviewed =<< pointPageIn gone.mode) @?= Just 4
+            assertBool "there" (abs (gone.camera.center.lat - 68.4) < 1e-9 && abs (gone.camera.center.lon - 24) < 1e-9)
+        , testCase "each point's elevation is asked for once its sheet is here, and again once the maps are deleted" $ do
+            let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24.1 :: Double)])
+                place = Place{lat = 68, lon = 24.1}
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp] (started noon True (settingsFrom Map.empty) points)
+                sheet elevation = Map.singleton Sheet{zoom = 9, column = 290, row = 122} Held{map = "/sheet", kind = Vector, contours = Nothing, elevation}
+                asks effects = [places | Measure places <- effects]
+                (without, none) = step state (Found 1 (sheet Nothing))
+                (asking, once) = step without (Found 2 (sheet (Just "/heights")))
+                (told, never) = step asking (Measured (Map.singleton place 511.6))
+            asks none @?= []
+            asks once @?= [Map.singleton "/heights" (Set.singleton place)]
+            asks never @?= []
+            asks (snd (step told (Found 3 (sheet (Just "/heights"))))) @?= []
+            open <- (\at -> fst (after (tap at) told)) <$> labelOf told "POINT"
+            (Text.takeEnd 9 . last <$> (screen open).review) @?= Just "    512 M"
+            util <- (\at -> fst (after (tap at) told)) <$> labelOf told "UTIL"
+            asked <- (\at -> fst (after (tap at) util)) <$> labelOf util "DELETE"
+            emptied <- (\at -> fst (after (tap at) asked)) <$> labelOf asked "YES"
+            asks (snd (step emptied (Found 4 (sheet (Just "/again"))))) @?= [Map.singleton "/again" (Set.singleton place)]
         , testCase "a point whose type isn't understood keeps it: TYPE> is off limits" $ do
             let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24 :: Double), "type" .= ("shelter" :: Text)])
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)

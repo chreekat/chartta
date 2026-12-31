@@ -30,6 +30,7 @@ import Chartta.Style (Whereabouts, style)
 import Chartta.Symbols (symbols)
 import Chartta.Tracking (Report (..), Trouble (..))
 import Phone.Clock (clockNow, sinceStart)
+import Phone.Elevation qualified as Elevation
 import Phone.Field (Field (..))
 import Phone.Field qualified as Field
 import Phone.Map (Chart (..))
@@ -265,6 +266,7 @@ perform env app = \case
             (\env' percent -> goOn env' app (State.Came number percent))
             (\env' outcome -> sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome))
     EmptyMaps -> Sheets.emptied app.fetcher
+    Measure places -> Elevation.measure places (\env' found -> goOn env' app (State.Measured found))
     FollowPosition -> onActivity $ \activity -> do
         allowed <- Position.allowed env activity
         followed <- isJust <$> readIORef app.follower

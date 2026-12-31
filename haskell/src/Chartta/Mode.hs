@@ -16,6 +16,9 @@ module Chartta.Mode
     , KeyDisplay (..)
     , SoftKeys (..)
     , centerMark
+    , backMark
+    , onMark
+    , expandMark
     , mapPage
     , mapOf
     , inUtil
@@ -42,6 +45,7 @@ import Chartta.PointPage
     , PointPage (..)
     , pointPage
     , pressPoint
+    , review
     , reviewed
     )
 import Chartta.Points (Points, Waypoint (..), indexText, typeName)
@@ -50,6 +54,9 @@ data Mode
     = MapMode MapPage
     | -- | The licenses, a page of its own over the map that it returns to.
       LicenseMode MapPage
+    | -- | The list of all points, likewise, with the number of the one whose row
+      -- is expanded.
+      PointMenuMode MapPage (Maybe Int)
     deriving (Eq, Show)
 
 data MapPage = MapPage
@@ -105,6 +112,14 @@ data Action
     | ToggleUtil
     | TogglePoint
     | OnPoints PointAction
+    | TogglePointMenu
+    | -- | The arrows of the point menu.
+      NextPage
+    | PageBefore
+    | -- | The key at the row of the point of this number.
+      Expand Int
+    | -- | The row itself.
+      Acquire Int
     | ToggleLicense
     | ToggleFrame
     | ToggleGrid
@@ -148,16 +163,22 @@ data KeyDisplay
       Disabled
     deriving (Eq, Show, Enum, Bounded)
 
--- | The side columns' slots top down, and the bottom row's four left to
--- right. A column can end early.
+-- | The side columns' slots top down, and the rows' four left to right. A column can end early.
 data SoftKeys = SoftKeys
-    { left, right, bottom :: [Maybe SoftKey]
+    { left, right, top, bottom :: [Maybe SoftKey]
     }
     deriving (Eq, Show)
 
 -- | The centering key's label, drawn as crosshairs.
 centerMark :: Text
 centerMark = "⌖"
+
+-- | The labels of the keys that page back and on, and of the one that expands
+-- a row, drawn as arrows.
+backMark, onMark, expandMark :: Text
+backMark = "⇦"
+onMark = "⇨"
+expandMark = "◁"
 
 -- | The map alone, as it is at first.
 mapPage :: MapPage
@@ -177,12 +198,14 @@ mapOf :: Mode -> MapPage
 mapOf = \case
     MapMode page -> page
     LicenseMode page -> page
+    PointMenuMode page _ -> page
 
 -- | Whether the window that says where the phone is has its place.
 showsPosition :: Mode -> Bool
 showsPosition = \case
     MapMode page -> page.position == Shown && page.subPage `elem` [NoSubPage, ShowSubPage]
     LicenseMode _ -> False
+    PointMenuMode _ _ -> False
 
 -- | Whether UTIL is open.
 inUtil :: MapPage -> Bool
@@ -203,7 +226,12 @@ onPointPage change = \case
 -- | A mode's keys, disabled where their action is one of these.
 softKeys :: Set Action -> Points -> Mode -> SoftKeys
 softKeys offLimits points mode =
-    SoftKeys{left = known <$> keys.left, right = known <$> keys.right, bottom = known <$> keys.bottom}
+    SoftKeys
+        { left = known <$> keys.left
+        , right = known <$> keys.right
+        , top = known <$> keys.top
+        , bottom = known <$> keys.bottom
+        }
     where
         keys = case mode of
             MapMode page -> mapKeys points page
@@ -211,11 +239,27 @@ softKeys offLimits points mode =
                 SoftKeys
                     { left = []
                     , right = []
+                    , top = []
                     , bottom =
                         [ Nothing
                         , Just (SoftKey "LICENSE" SubPage Boxed ToggleLicense)
                         , Nothing
                         , Just (SoftKey "UTIL" SubPage Partial ToggleUtil)
+                        ]
+                    }
+            PointMenuMode _ _ ->
+                SoftKeys
+                    { left = []
+                    , right = []
+                    , top =
+                        [ Just (SoftKey backMark Nowhere Plain PageBefore)
+                        , Just (SoftKey onMark Nowhere Plain NextPage)
+                        ]
+                    , bottom =
+                        [ Nothing
+                        , Just (SoftKey "POINT" SubPage Partial TogglePoint)
+                        , Nothing
+                        , Just (SoftKey "PT MENU" SubPage Boxed TogglePointMenu)
                         ]
                     }
         known = fmap (\key -> if key.action `Set.member` offLimits then key{display = Disabled} else key)
@@ -262,6 +306,7 @@ mapKeys points page =
                                 , Just (SoftKey "FRAME" Nowhere (boxedIf (page.frame == Shown)) ToggleFrame)
                                 ]
                            ]
+        , top = []
         , bottom =
             [ Nothing
             , Just $
@@ -269,7 +314,10 @@ mapKeys points page =
                     then SoftKey "LICENSE" SubPage Plain ToggleLicense
                     else SoftKey "POINT" SubPage (boxedIf inPoint) TogglePoint
             , Nothing
-            , Just (SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil)
+            , Just $
+                if inPoint
+                    then SoftKey "PT MENU" SubPage Plain TogglePointMenu
+                    else SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil
             ]
         }
     where
@@ -325,7 +373,6 @@ press action (points, mode) = case (mode, action) of
 -- | What a key that leaves the points alone does.
 pressed :: Action -> Mode -> Mode
 pressed action mode = case (mode, action) of
-    (MapMode _, OnPoints _) -> mode
     (MapMode page, ToggleNorthUp) ->
         MapMode page{orientation = case page.orientation of NorthUp -> Free; Free -> NorthUp}
     (MapMode page, ToggleCenter) ->
@@ -340,6 +387,7 @@ pressed action mode = case (mode, action) of
                 { subPage = case page.subPage of PointSubPage _ -> NoSubPage; _ -> PointSubPage pointPage
                 , menu = Nothing
                 }
+    (MapMode page, TogglePointMenu) -> PointMenuMode page{menu = Nothing} Nothing
     (MapMode page, AskToDeleteMaps) -> MapMode page{subPage = DeletingMaps}
     (MapMode page, DeleteMaps) -> MapMode page{subPage = UtilSubPage}
     (MapMode page, KeepMaps) -> MapMode page{subPage = UtilSubPage}
@@ -350,8 +398,20 @@ pressed action mode = case (mode, action) of
     (MapMode page, CloseMenu) -> MapMode page{menu = Nothing}
     (LicenseMode page, ToggleLicense) -> MapMode page
     (LicenseMode page, ToggleUtil) -> MapMode page{subPage = NoSubPage}
-    -- Not on this page.
+    (PointMenuMode page _, TogglePointMenu) -> MapMode page{subPage = PointSubPage pointPage}
+    (PointMenuMode page _, TogglePoint) -> MapMode page{subPage = NoSubPage}
+    (PointMenuMode page expanded, Expand index) ->
+        PointMenuMode page (if expanded == Just index then Nothing else Just index)
+    (PointMenuMode page _, Acquire index) ->
+        MapMode page{subPage = PointSubPage (review index pointPage), centering = Loose}
+    -- Not on these pages.
+    (MapMode _, OnPoints _) -> mode
+    (MapMode _, NextPage) -> mode
+    (MapMode _, PageBefore) -> mode
+    (MapMode _, Expand _) -> mode
+    (MapMode _, Acquire _) -> mode
     (LicenseMode _, _) -> mode
+    (PointMenuMode _ _, _) -> mode
     where
         toggled subPage page = page{subPage = if page.subPage == subPage then NoSubPage else subPage, menu = Nothing}
         other = \case Shown -> Hidden; Hidden -> Shown

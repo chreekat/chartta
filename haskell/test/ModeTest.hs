@@ -119,6 +119,26 @@ tests =
             left (Deleting AskingPoint)
                 @?= [(1, "POINT>\nW03", Entering), (3, "YES", Disabled), (4, "NO", Plain), (5, "MULTIPLE", Plain)]
             left (DeletingMany Set.empty) @?= [(3, "YES", Plain), (4, "NO", Plain), (5, "MULTIPLE", Boxed)]
+        , testCase "PT MENU, in place of UTIL on the POINT sub-page, opens a page of its own with two arrows" $ do
+            let point = MapMode mapPage{orientation = Free, subPage = PointSubPage pointPage}
+                listed = press TogglePointMenu point
+                keys = keysOf listed
+                known = map (fmap (\key -> (key.label, key.display, key.action)))
+            drop 3 (known (keysOf point).bottom) @?= [Just ("PT MENU", Plain, TogglePointMenu)]
+            known keys.top @?= [Just (backMark, Plain, PageBefore), Just (onMark, Plain, NextPage)]
+            known keys.bottom
+                @?= [Nothing, Just ("POINT", Partial, TogglePoint), Nothing, Just ("PT MENU", Boxed, TogglePointMenu)]
+            (keys.left, keys.right) @?= ([], [])
+            press TogglePointMenu listed @?= point
+            press TogglePoint listed @?= MapMode mapPage{orientation = Free}
+        , testCase "a row of PT MENU expands alone, and gives its point to review, the map its own again" $ do
+            let page = mapPage{centering = OnPosition, subPage = PointSubPage pointPage}
+                listed = PointMenuMode page Nothing
+            press (Expand 7) listed @?= PointMenuMode page (Just 7)
+            press (Expand 8) (press (Expand 7) listed) @?= PointMenuMode page (Just 8)
+            press (Expand 7) (press (Expand 7) listed) @?= listed
+            press (Acquire 7) listed
+                @?= MapMode page{centering = Loose, subPage = PointSubPage PointPage{reviewing = Just 7, format = Reviewing Quiet}}
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}
                 page = pressed util [ToggleLicense]
