@@ -285,8 +285,9 @@ class Sheets {
     }
   }
 
-  /// The next piece to ask for now, if any: every map before any contours, and
-  /// those before any elevations, both only for the maps held.
+  /// The next piece to ask for now, if any: every map before any contours, the
+  /// finest first, and those before any elevations, both only for the maps
+  /// held.
   Piece? _next() {
     final now = clock();
     if (_silence case (pause: _, :final until) when now.isBefore(until)) {
@@ -299,15 +300,17 @@ class Sheets {
     return [
       for (final sheet in _needed)
         if (!_held.containsKey(sheet)) (sheet: sheet, archive: Archive.map),
-      for (final (archive, has) in [
-        (Archive.contours, _contours.containsKey),
-        (Archive.elevation, hasElevations),
-      ])
+      for (final zoom in sheetZooms.reversed)
         for (final sheet in _needed)
-          if (sheet.zoom == sheetZooms.last &&
+          if (sheet.zoom == zoom &&
               _held.containsKey(sheet) &&
-              !has(sheet))
-            (sheet: sheet, archive: archive),
+              !_contours.containsKey(sheet))
+            (sheet: sheet, archive: Archive.contours),
+      for (final sheet in _needed)
+        if (sheet.zoom == sheetZooms.last &&
+            _held.containsKey(sheet) &&
+            !hasElevations(sheet))
+          (sheet: sheet, archive: Archive.elevation),
     ].where(due).firstOrNull;
   }
 

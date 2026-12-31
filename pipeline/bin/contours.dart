@@ -7,13 +7,19 @@ import 'package:pipeline/contours.dart';
 import 'package:pipeline/tiles.dart';
 import 'package:pmtiles/pmtiles.dart' hide Tile;
 
-/// Traces the contours of each finest sheet from an elevation archive, into
+/// Traces the contours of each sheet of a grid from an elevation archive, into
 /// `<out>/<zoom>/<column>/<row>/contours.pmtiles`.
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addOption('out', help: 'Directory of the sheets', mandatory: true)
     ..addOption('elevation', help: 'The elevation archive', mandatory: true)
     ..addOption('bbox', help: 'west,south,east,north', defaultsTo: testAreaBBox)
+    ..addOption(
+      'grid',
+      help: 'Zoom of the grid of the sheets',
+      allowed: gridZooms.map((zoom) => '$zoom'),
+      defaultsTo: '${gridZooms.last}',
+    )
     ..addFlag('help', abbr: 'h', negatable: false);
   final args = parser.parse(arguments);
   if (args.flag('help')) {
@@ -26,7 +32,7 @@ Future<void> main(List<String> arguments) async {
   try {
     for (final sheet in tilesCovering(
       parseBBox(args.option('bbox')!),
-      zoom: sheetZooms.last,
+      zoom: int.parse(args.option('grid')!),
     )) {
       final dir = p.join(
         args.option('out')!,
@@ -80,7 +86,7 @@ Future<_Traced> _trace(
 
   await _run('gdal_contour', [
     '-a', 'ele', //
-    '-i', '${contourSteps.values.last}',
+    '-i', '${contourStepAt(deepestContoursIn(sheet.zoom))}',
     '-f', 'GeoJSONSeq',
     raster,
     traced,
@@ -91,7 +97,7 @@ Future<_Traced> _trace(
         .openRead()
         .transform(utf8.decoder)
         .transform(const LineSplitter())
-        .map(tiledFrom)
+        .map((line) => tiledFrom(line, sheetZoom: sheet.zoom))
         .where((line) => line != null)
         .map((line) => '$line\n')
         .transform(utf8.encoder),
@@ -105,8 +111,8 @@ Future<_Traced> _trace(
       '--force',
       '--output=${archive.path}',
       '--layer=contour',
-      '--minimum-zoom=${contourSteps.keys.first}',
-      '--maximum-zoom=${contourSteps.keys.last}',
+      '--minimum-zoom=${sheet.zoom}',
+      '--maximum-zoom=${deepestContoursIn(sheet.zoom)}',
       '--clip-bounding-box=${boundsMetadata(inset(boundsOf(sheet)))}',
       '--read-parallel',
       // No line may go missing where they are many.

@@ -175,7 +175,16 @@ String aboveContours(String map) => '$map/water';
 
 /// How far apart the contours are drawn, in meters, from each zoom on. The
 /// pipeline's `contourSteps` are the same.
-const contourSteps = {11: 50, 12: 20, 13: 10, 14: 5};
+const contourSteps = {
+  0: 1000,
+  4: 500,
+  6: 200,
+  8: 100,
+  10: 50,
+  12: 20,
+  13: 10,
+  14: 5,
+};
 
 /// A filter for contours on every [nth] step of the zoom.
 List<Object?> _everyContour(int nth) => [

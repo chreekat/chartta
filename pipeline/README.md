@@ -18,9 +18,11 @@ Each covers every fine sheet its bounding box touches, whole; only the
 crawl covers the coarse sheets too. `bin/sheets.dart` cuts the archives
 into the sheets that `chart/` publishes.
 
-`bin/contours.dart` traces the contours of each fine sheet from the
-elevation archive, into the sheet's directory beside what `bin/sheets.dart`
-cut. It runs `gdal_contour` and `tippecanoe`.
+`bin/contours.dart` traces the contours of each sheet of a grid from an
+elevation archive, into the sheet's directory beside its map. `--grid 0`, for
+both it and `bin/elevation.dart`, is the overview, and `--grid 6` the coarse
+sheets, which want their elevations whole: the fine sheets' archive has only
+the ground of those. It runs `gdal_contour` and `tippecanoe`.
 
 `bin/overview.dart` cuts the world's zooms 0 to 5 out of the same build of
 Protomaps', into the overview, the sheet `0/0/0`. It needs no key.

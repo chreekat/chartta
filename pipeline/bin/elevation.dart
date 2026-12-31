@@ -17,6 +17,12 @@ Future<void> main(List<String> arguments) async {
       help: 'west,south,east,north, widened to whole sheets',
       defaultsTo: testAreaBBox,
     )
+    ..addOption(
+      'grid',
+      help: 'Zoom of the grid of the sheets, none finer being cut',
+      allowed: gridZooms.map((zoom) => '$zoom'),
+      defaultsTo: '${gridZooms.last}',
+    )
     ..addFlag('help', abbr: 'h', negatable: false);
   final args = parser.parse(arguments);
   if (args.flag('help')) {
@@ -29,12 +35,14 @@ Future<void> main(List<String> arguments) async {
     args.option('out')!,
     '${args.option('name')}-elevation.pmtiles',
   );
+  final grid = int.parse(args.option('grid')!);
   // Fetches only the tiles of the bounding box, by range requests.
   final extract = await Process.start('pmtiles', [
     'extract',
     planet,
     path,
-    '--bbox=${boundsMetadata(wholeSheets(parseBBox(args.option('bbox')!), sheetZoom: sheetZooms.last))}',
+    '--bbox=${boundsMetadata(wholeSheets(parseBBox(args.option('bbox')!), sheetZoom: grid))}',
+    if (deepestIn(grid) case final zoom?) '--maxzoom=$zoom',
   ], mode: ProcessStartMode.inheritStdio);
   exitCode = await extract.exitCode;
 }

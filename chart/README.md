@@ -22,8 +22,8 @@ holds what the app uses of it, and nothing more:
 }
 ```
 
-Only a sheet of the finest grid has `contours` or an `elevation`, and maybe
-neither. The app asks for `path`, resumes and shows progress by `size`, and checks
+Only a sheet of the finest grid has an `elevation`, and `contours` are missing
+where there is no ground. The app asks for `path`, resumes and shows progress by `size`, and checks
 what it got against `sha256`.
 
 ## On this machine, and a phone on its adb

@@ -47,20 +47,26 @@ void main() {
       },
     });
 
-    test('is tiled from the first zoom whose step it is on', () {
-      int from(num height) =>
-          ((jsonDecode(tiledFrom(traced(height))!) as Map)['tippecanoe']
+    test('is tiled from the first zoom of its grid whose step it is on', () {
+      int from(num height, {int sheetZoom = 9}) =>
+          ((jsonDecode(tiledFrom(traced(height), sheetZoom: sheetZoom)!)
+                      as Map)['tippecanoe']
                   as Map)['minzoom']
               as int;
-      expect([500, 550, 520, 510, 505].map(from), [11, 11, 12, 13, 14]);
+      expect([500, 550, 520, 510, 505].map(from), [9, 10, 12, 13, 14]);
+      expect(from(1000, sheetZoom: 0), 0);
+      expect(from(500, sheetZoom: 0), 4);
+      expect(from(1000, sheetZoom: 6), 6);
     });
 
     test('keeps its height, and none at sea level or below is kept', () {
-      expect((jsonDecode(tiledFrom(traced(505.0))!) as Map)['properties'], {
-        'ele': 505,
-      });
-      expect(tiledFrom(traced(0)), isNull);
-      expect(tiledFrom(traced(-5)), isNull);
+      expect(
+        (jsonDecode(tiledFrom(traced(505.0), sheetZoom: 9)!)
+            as Map)['properties'],
+        {'ele': 505},
+      );
+      expect(tiledFrom(traced(0), sheetZoom: 9), isNull);
+      expect(tiledFrom(traced(-5), sheetZoom: 9), isNull);
     });
   });
 }

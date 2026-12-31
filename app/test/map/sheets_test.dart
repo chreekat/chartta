@@ -169,6 +169,19 @@ void main() {
       },
     );
 
+    test('contours come for every grid, the finest first', () async {
+      const coarse = (zoom: 6, column: 36, row: 15);
+      const world = (zoom: 0, column: 0, row: 0);
+      open().want({world, coarse, _fine});
+      for (var i = 0; i < 5; i++) {
+        await end();
+      }
+      expect(asked.sublist(3), [
+        for (final sheet in [_fine, coarse, world])
+          (sheet: sheet, archive: Archive.contours),
+      ]);
+    });
+
     test('an interrupted fetch goes on at once, and is no trouble', () async {
       final sheets = open()..want({_fine});
       await end(FetchFailure.interrupted);

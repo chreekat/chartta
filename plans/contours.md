@@ -18,6 +18,7 @@ only as numbers at waypoints.
 - A hiker looking at a hill can find it on the map by its shape.
 - The steepness of a climb ahead reads from the spacing of the lines.
 - Routes can be planned around the ground, zoomed out as well as in.
+- With all of France on the display, the Alps show.
 - The lines never make the rest of the map harder to read.
 
 ## Non-goals
@@ -29,19 +30,25 @@ only as numbers at waypoints.
 ## Design
 
 **The pipeline traces the lines, and they are a third archive of a sheet,**
-beside the map and the elevations, for the finest grid only. They are traced
-from the elevation archive we already cut, lightly smoothed, with GDAL, and
+beside the map and the elevations, on every grid. They are traced from the
+elevations of the deepest zoom the sheet is drawn from, lightly smoothed, with GDAL, and
 tiled with tippecanoe. Each sheet is traced with a margin of its neighbors'
 ground, so that lines meet at its edges. A trial sheet over Dartmoor, 2,400
-km², took under a minute and came to 9 MB **(measured)**.
+km², took under a minute and came to 9 MB, and
+the overview of the whole world to 7.5 MB **(measured)**.
 
 **Spacing goes by zoom.** Every fifth line is heavier. The steps are chosen
-so that lines on a 25% slope stay about 7 px or more apart **(estimate)**,
-and are there to be changed after a look at the phone.
+so that, from zoom 11 in, lines on a 25% slope stay about 7 px or more apart
+**(estimate)**; zoomed out they run closer in high mountains, which then stand
+out from hills. They are there to be changed after a look at the phone.
 
 | zoom | a line every | a heavier one every |
 |---|---|---|
-| 11 | 50 m | 250 m |
+| 0 | 1000 m | 5000 m |
+| 4 | 500 m | 2500 m |
+| 6 | 200 m | 1000 m |
+| 8 | 100 m | 500 m |
+| 10 | 50 m | 250 m |
 | 12 | 20 m | 100 m |
 | 13 | 10 m | 50 m |
 | 14 and in | 5 m | 25 m |
@@ -90,7 +97,7 @@ boxed while they are on, and goes away once they have proven themselves.
 
 **A phone that has the map gets the contours by itself.** The app already
 fetches elevations for a map it holds; contours follow by the same rule,
-after the map and before the elevations.
+after the maps, the finest first, and before the elevations.
 
 ## Is the elevation data good enough?
 
@@ -132,9 +139,7 @@ without the phone carrying finer elevations.
 
 ## Milestone: contours on the phone, southwest England
 
-The pipeline, the service and the app have them; none of it has run on a
-phone yet. What is left is to trace southwest England from Mapterhorn's
-elevations, publish it, and look.
+The pipeline, the service and the app have them. What is left is to look.
 
 Demo: at Wincanton, zoom from the county in to one hill, and match it to the
 hill out of the window. What it looks like there sets the spacing, weight and color.

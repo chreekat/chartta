@@ -13,7 +13,24 @@ import 'tiles.dart';
 
 /// How far apart the contours are, in meters, from each zoom on. The app's
 /// `contourSteps` are the same.
-const contourSteps = {11: 50, 12: 20, 13: 10, 14: 5};
+const contourSteps = {
+  0: 1000,
+  4: 500,
+  6: 200,
+  8: 100,
+  10: 50,
+  12: 20,
+  13: 10,
+  14: 5,
+};
+
+/// How far apart the contours are at [zoom].
+int contourStepAt(int zoom) =>
+    contourSteps.entries.lastWhere((step) => step.key <= zoom).value;
+
+/// The deepest zoom of the contours of the sheets of the grid at [sheetZoom].
+int deepestContoursIn(int sheetZoom) =>
+    deepestIn(sheetZoom) ?? contourSteps.keys.last;
 
 /// Heights in meters on a grid in Web Mercator, the north row first; NaN where
 /// there are none. [west] and [north] are of its corner and [pixel] its pixels'
@@ -30,11 +47,15 @@ typedef Ground = ({
 /// Half the width of the world in Web Mercator's meters.
 const _edge = 20037508.342789244;
 
-/// The heights [archive], of Terrarium tiles, has at its deepest zoom of
-/// [sheet] and of one tile all around it, so that the lines of sheets side by
-/// side meet; null when it has none.
+/// The heights [archive], of Terrarium tiles, has of [sheet] and of one tile
+/// all around it, so that the lines of sheets side by side meet; null when it
+/// has none. They are of the deepest zoom the sheet is drawn from, or the
+/// archive's if that is less.
 Future<Ground?> groundAround(PmTilesArchive archive, Tile sheet) async {
-  final zoom = archive.header.maxZoom.toInt();
+  final zoom = math.min(
+    archive.header.maxZoom.toInt(),
+    deepestContoursIn(sheet.zoom),
+  );
   final across = 1 << (zoom - sheet.zoom);
   final column = sheet.column * across - 1;
   final row = sheet.row * across - 1;
@@ -160,18 +181,19 @@ String virtualRaster(Ground ground, {required String heights}) =>
 ''';
 
 /// The GeoJSON [line] that gdal_contour wrote, as tippecanoe is to tile it: from
-/// the first zoom whose step it is on, with its height as a whole number. Null
-/// for one at sea level or below: those are mostly false lines out at sea.
-String? tiledFrom(String line) {
+/// the first zoom of the grid at [sheetZoom] whose step it is on, with its
+/// height as a whole number. Null for one at sea level or below: those are
+/// mostly false lines out at sea.
+String? tiledFrom(String line, {required int sheetZoom}) {
   final feature = jsonDecode(line) as Map<String, Object?>;
   final height = ((feature['properties']! as Map)['ele'] as num).round();
   if (height <= 0) return null;
   return jsonEncode({
     'type': 'Feature',
     'tippecanoe': {
-      'minzoom': contourSteps.entries
-          .firstWhere((step) => height % step.value == 0)
-          .key,
+      'minzoom': [
+        for (var z = sheetZoom; z <= deepestContoursIn(sheetZoom); z++) z,
+      ].firstWhere((zoom) => height % contourStepAt(zoom) == 0),
     },
     'properties': {'ele': height},
     'geometry': feature['geometry'],

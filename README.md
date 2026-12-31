@@ -37,6 +37,9 @@ dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
 dart run bin/elevation.dart --out out     # the area's elevations; needs no key
 dart run bin/overview.dart                # the overview of the world; needs no key
 dart run bin/sheets.dart --out out/sheets --map out/pallas.pmtiles --elevation out/pallas-elevation.pmtiles
+# The overview's contours:
+dart run bin/elevation.dart --out out --name world --grid 0
+dart run bin/contours.dart --out out/sheets --elevation out/world-elevation.pmtiles --grid 0
 # Where the map is OpenStreetMap's, which has none, its contours too:
 # dart run bin/contours.dart --out out/sheets --elevation out/<name>-elevation.pmtiles --bbox=<its bbox>
 ```
@@ -96,7 +99,7 @@ Two more prototypes, both run on the phone, picked the map engine on
 | | flutter_map, raster `maastokartta` | MapLibre, MML vector tiles |
 |---|---|---|
 | Test area on disk | 331 MB for zoom 8 to 15 (8 to 14: 113 MB); zoom 16 would add ~830 MB | 75 MB for zoom 8 to 14, the source's maximum, plus 1.5 MB glyphs |
-| Map look | the printed map, as is | MML's style for its topographic database; contours from zoom 11 |
+| Map look | the printed map, as is | MML's style for its topographic database; contours |
 | Rotation gesture off, pinch kept | yes, pure Dart; pinch zoom anchors to the pinch point only with two-finger pan also on | yes, gestures recognised in Dart |
 | Labels when rotated | rotate with the map | point labels stay upright |
 | Tap to identify a hut | impossible | yes |
