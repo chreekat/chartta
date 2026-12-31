@@ -6,6 +6,7 @@ guide trainees. Nothing of that exists yet.
 [VISION.md](VISION.md) says what chartta is for, [DESIGN.md](DESIGN.md)
 the principles it looks and handles by, [ARCHITECTURE.md](ARCHITECTURE.md) how it is
 built.
+[PLAN.md](PLAN.md) is the plan to build the app anew in Haskell.
 
 ## Status
 
