@@ -18,14 +18,13 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera)
-import Chartta.Mode (MapPage (..), Visibility, mapOf)
 import Chartta.Settings (settingsFrom)
 import Chartta.Sheets (Held (..), Sheet, sheetsUnder)
 import Chartta.Shell (Screen, drawing)
 import Chartta.State (State (..), moving, screen, started, step)
 import Chartta.State qualified as State
 import Chartta.Store (Store, closeStore, openStore, readSettings, writeSettings)
-import Chartta.Style (contourLayers, style)
+import Chartta.Style (style)
 import Phone.Map (Chart (..))
 import Phone.Map qualified as Chart
 import Phone.Overlay (Overlay (..))
@@ -57,7 +56,6 @@ data Shows = Shows
     { drawn :: Maybe Screen
     , camera :: Maybe Camera
     , brightness :: Maybe Double
-    , contours :: Maybe Visibility
     , awaiting :: Bool
       -- ^ The overlay is to tell of the next frame.
     }
@@ -162,7 +160,7 @@ open env app activity = do
         (Just Window{activity = kept, chart, overlay, ready = Nothing, styled = Nothing, shows = nothing})
     JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L frame]
     where
-        nothing = Shows{drawn = Nothing, camera = Nothing, brightness = Nothing, contours = Nothing, awaiting = False}
+        nothing = Shows{drawn = Nothing, camera = Nothing, brightness = Nothing, awaiting = False}
 
 -- | Lets go of the window there is, if any.
 leave :: Env -> App -> IO ()
@@ -199,17 +197,11 @@ present env app = do
         unless (shows.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
         camera <- telling window.ready shows.camera state.camera (Chart.look env)
         brightness <- telling window.styled shows.brightness state.brightness (Chart.dim env)
-        contours <-
-            telling
-                window.styled
-                shows.contours
-                (mapOf state.mode).contours
-                (\styled -> Chart.reveal env styled (contourLayers app.sheets))
         when (moving state && not shows.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window
                 { shows =
-                    Shows{drawn = Just now, camera, brightness, contours, awaiting = moving state || shows.awaiting}
+                    Shows{drawn = Just now, camera, brightness, awaiting = moving state || shows.awaiting}
                 }
     where
         telling (Just to) known value act | known /= Just value = Just value <$ act to value

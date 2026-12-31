@@ -1,6 +1,6 @@
 -- | The map's style, as MapLibre reads it: local files and nothing else
 -- (ARCHITECTURE.md, decision 4).
-module Chartta.Style (style, dimLayer, dimness, contourLayers) where
+module Chartta.Style (style, dimLayer, dimness) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Aeson.Types (Pair)
@@ -53,14 +53,6 @@ style sheets brightness =
 
 contourSource :: Text -> Text
 contourSource = (<> "/contours")
-
--- | The ids of the layers that draw contours.
-contourLayers :: Map Sheet Held -> [Text]
-contourLayers sheets =
-    [ contourSource (sheetName sheet) <> "/" <> part
-    | (sheet, Held{contours = Just _}) <- Map.toList sheets
-    , (part, _) <- contourLines
-    ]
 
 -- | The id of the layer that dims the sheets: black, as opaque as 'dimness'.
 dimLayer :: Text

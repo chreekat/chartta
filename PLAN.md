@@ -161,11 +161,11 @@ Demo: a walk with the phone in a pocket.
 
 1. Sheets are fetched as the map is zoomed in, resumed after a lost
    connection, and checked against their hash: every map first, then the
-   contours, then the elevations.
+   contours, the finest first, then the elevations.
 2. Progress, the download advisories and DELETE MAPS work.
-3. The OpenStreetMap map has its contours, and CONTOURS on UTIL turns them
-   off. The Flutter app got them after this plan was written, on the branch
-   `contours`. Drawing them comes already with milestone 2.
+3. The OpenStreetMap map has its contours, always on. The Flutter app got
+   them after this plan was written. Drawing them comes already with
+   milestone 2.
 
 The phone check uses the chart service on the workstation, as
 chart.chartta.fi isn't deployed.

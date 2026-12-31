@@ -96,7 +96,6 @@ startingPage settings =
         { orientation = valueOr mapPage.orientation settings.orientation
         , subPage = mapPage.subPage
         , menu = mapPage.menu
-        , contours = mapPage.contours
         , frame = valueOr mapPage.frame settings.frame
         , grid = valueOr mapPage.grid settings.grid
         }
