@@ -198,7 +198,7 @@ tests =
             gridSquare Size{width = 390, height = 800} @?= 130
             gridSquare Size{width = 800, height = 390} @?= 130
         , testCase "the grid status is the square's side in kilometers, or meters under one" $
-            map gridStatus [12.4, 3.74, 1, 0.853, 0.04] @?= ["12KM", "3.7KM", "1.0KM", "850M", "40M"]
+            map gridStatus [12.4, 3.74, 1, 0.853, 0.04, 0.0037, 0.00012] @?= ["12KM", "3.7KM", "1.0KM", "850M", "40M", "3.7M", "0.1M"]
         ]
     where
         for2 = flip mapM_
