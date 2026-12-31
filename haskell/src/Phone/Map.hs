@@ -1,6 +1,6 @@
 -- | MapLibre's map view. The core has the camera and takes the gestures; this
 -- only shows what it is told.
-module Phone.Map (Chart (..), Heard (..), prepare, create, heard, begin, lifecycle, look, dim) where
+module Phone.Map (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim) where
 
 import Application (note)
 import Data.Aeson (Value, encode)
@@ -64,14 +64,18 @@ heard env number told = case number of
     12 -> Nothing <$ (note env . ("the map failed: " <>) =<< JNI.text env told)
     _ -> pure Nothing
 
--- | Gives the map its camera and then its style.
-begin :: Env -> Chart -> Object -> Camera -> Data.Aeson.Value -> IO ()
-begin env chart ready camera style = do
+-- | Leaves nothing to MapLibre but to show the map.
+begin :: Env -> Object -> IO ()
+begin env ready = do
     settings <- JNI.call env ready "getUiSettings" "()Lorg/maplibre/android/maps/UiSettings;" [] :: IO Object
     JNI.run env settings "setAllGesturesEnabled" "(Z)V" [Z False]
     for_ ["Compass", "Logo", "Attribution"] $ \part ->
         JNI.run env settings ("set" <> part <> "Enabled") "(Z)V" [Z False]
-    look env ready camera
+
+-- | Has a MapLibreMap show this style. Its Style is 'heard' once that is
+-- loaded.
+restyle :: Env -> Chart -> Object -> Data.Aeson.Value -> IO ()
+restyle env chart ready style = do
     json <- JNI.string env (decodeUtf8 (Lazy.toStrict (encode style)))
     builder <- JNI.new env "org/maplibre/android/maps/Style$Builder" "()V" []
     JNI.run env builder "fromJson" "(Ljava/lang/String;)Lorg/maplibre/android/maps/Style$Builder;" [L json]
