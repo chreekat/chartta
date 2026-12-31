@@ -411,11 +411,15 @@ tests =
                 pointsIn effects = [changes.points.patches | Save changes <- effects]
             labeling <- press' "BREAK" . fst . after (tap Point{x = 206, y = 433.5}) =<< press' "ADD" =<< press' "POINT" (fresh Map.empty)
             let (made, first) = step labeling (Entered "lunch")
+                told state = "SAVE FAILED" `elem` (screen state).advisories
+                failed = fst (step made SaveFailed)
                 (later, second) = failing made [WentAway]
                 (kept, _) = storing later WentAway
             Map.keys <$> pointsIn first @?= [[1]]
             pointsIn second @?= pointsIn first
             snd (storing kept WentAway) @?= []
+            map told [made, failed, fst (step failed (Ticked 2 noon)), fst (storing failed CameUp)] @?= [False, True, True, False]
+            snd (step made SaveFailed) @?= []
         , testCase "a tap that strays a little picks its point and leaves the map where it was" $ do
             let points = Map.singleton 1 (object ["lat" .= beginning.center.lat, "lon" .= beginning.center.lon])
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)

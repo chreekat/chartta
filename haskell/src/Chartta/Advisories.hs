@@ -11,7 +11,9 @@ import Chartta.Tracking (Tracking (..), Trouble (..), lost)
 
 -- | In the order they show in.
 data Advisory
-    = Position Trouble
+    = -- | The user's points or settings are not in the store.
+      NotSaved
+    | Position Trouble
     | NoFix
     | -- | The place at the display's center has no detailed map to fetch.
       NoDetail
@@ -21,18 +23,20 @@ data Advisory
       Credit Kind
     deriving (Eq, Ord, Show)
 
--- | Those in force at a time, with this trouble with the map there, and these
+-- | Those in force at a time, given whether something couldn't be saved, with this trouble with the map there, and these
 -- credits still to be shown.
-advisories :: Double -> Tracking -> Maybe Failure -> Set Kind -> Set Advisory
-advisories now tracking missing credits =
+advisories :: Bool -> Double -> Tracking -> Maybe Failure -> Set Kind -> Set Advisory
+advisories unsaved now tracking missing credits =
     Set.fromList $
-        [Position trouble | Just trouble <- [tracking.trouble]]
+        [NotSaved | unsaved]
+            <> [Position trouble | Just trouble <- [tracking.trouble]]
             <> [NoFix | lost now tracking]
             <> [if why == NotServed then NoDetail else DetailNotReached | Just why <- [missing]]
             <> (Credit <$> Set.toList credits)
 
 advisoryText :: Advisory -> Text
 advisoryText = \case
+    NotSaved -> "SAVE FAILED"
     Position Off -> "LOCATION OFF"
     Position Refused -> "LOCATION REFUSED"
     NoFix -> "NO GPS FIX"
