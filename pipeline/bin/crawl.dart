@@ -63,8 +63,6 @@ Future<void> main(List<String> arguments) async {
     'bounds': boundsMetadata(bbox),
     'center':
         '${(bbox.west + bbox.east) / 2},${(bbox.south + bbox.north) / 2},${zooms.first}',
-    'minzoom': '${zooms.first}',
-    'maxzoom': '${zooms.last}',
   });
 
   final total = Stopwatch()..start();
