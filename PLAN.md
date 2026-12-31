@@ -18,9 +18,9 @@ katdroid can now build what chartta needs: SQLite, GPS in a foreground
 service, a MapLibre map, and saved edits running on the phone in about a
 second.
 
-What isn't known is the map's speed. On a tiny map, MapLibre's Android
+What wasn't known was the map's speed. On a tiny map, MapLibre's Android
 library took 12 to 16 ms per frame at the median, and the Pixel allows 16.7
-ms.
+ms. Milestone 1 has since shown that it is fast enough.
 
 ## Goals
 
@@ -79,7 +79,7 @@ the Flutter app is deleted.
 Each ends in something to see on the phone. Phone checks are gathered into
 one run per milestone.
 
-### 1. The map is fast enough
+### 1. The map is fast enough (passed 2026-12-31)
 
 A throwaway trial, made from katdroid's map app.
 
@@ -98,17 +98,47 @@ A throwaway trial, made from katdroid's map app.
 comes MapLibre's C API, which today's app is built on. That is another
 choice of map library, for the author to make.
 
+**It passed.** Three runs of ten moves in each app, on the Pixel 6a:
+
+| Map | App | Frames on time | Refreshes missed | Longest frame |
+|---|---|---|---|---|
+| OpenStreetMap | today's | 99.2% | 0.8% | 34 ms |
+| OpenStreetMap | Haskell | 99.5% | 0.6% | 50 ms |
+| MML | today's | 99.1% | 1.4% | 150 ms |
+| MML | Haskell | 99.8% | 0.2% | 33 ms |
+
+Differences this small may be chance. In single moves, either app was ahead
+by a few frames. Drags and pinches took the map equally far in both. Fast
+swipes took it about 40% further in the Haskell app, so it had more to draw.
+None of its late frames had a garbage collection in it.
+
+The Haskell app did its own panning, pinching and gliding. MapLibre's
+Android library ignores a pinch slower than a set speed, and it ignored the
+trial's.
+
+The trial doesn't show:
+
+- how it feels under a real finger;
+- the map while sheets download, or with soft keys and windows over it;
+- long use, with a warm phone, or how much battery it takes;
+- other places, long routes or other phones.
+
+The trial is on the branch `map-trial`, in `trial/`.
+
 ### 2. chartta opens
 
 1. katdroid lets an app set its signing key and version.
 2. `haskell/` has the core, its tests and the ghcid loop, and builds an APK
    that installs beside the Flutter app.
 3. The map draws the sheets already on the phone, takes only chartta's
-   gestures, and reopens where it was left.
+   gestures, and reopens where it was left. Haskell does the gestures, as in
+   the trial, and a swipe glides as far as in today's app.
 4. The soft keys work for the map itself: N-UP, ZOOM, and SHOW with GRID,
    BRIGHT and HUE. They stay clear of Android's bars.
 5. The map credit shows in the advisory strip, and UTIL opens the LICENSE
    page.
+6. The trial's moves are repeated with the soft keys on the screen, and the
+   map is still as smooth.
 
 Demo: open it, move the map, turn the hue, then change a label in the code
 and see it change on the phone.
@@ -170,8 +200,8 @@ Demo: the update, on the author's phone.
 
 ## Cross-cutting
 
-- **The Flutter app meanwhile.** It gets new features until milestone 1
-  passes, and only fixes after that, so that no feature is built twice.
+- **The Flutter app meanwhile.** Milestone 1 has passed, so it gets only
+  fixes from now on, and no feature is built twice.
 - **Signing.** Android accepts the update only if it is signed with the
   installed app's key. The Flutter app's build file uses the debug key of
   the machine that built it. `apksigner` can hand over from that key to one
