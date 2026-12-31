@@ -92,8 +92,7 @@ that is untried, and the first version does without.
 **Brown, dimmed with the rest of the map.** USGS's browns to start: 0xb38659,
 and 0x915828 for the heavier lines.
 
-**Always on, with a temporary key to turn them off.** CONTOURS is on UTIL,
-boxed while they are on, and goes away once they have proven themselves.
+**Always on.** There is no key to turn them off.
 
 **A phone that has the map gets the contours by itself.** The app already
 fetches elevations for a map it holds; contours follow by the same rule,
@@ -132,7 +131,7 @@ without the phone carrying finer elevations.
 
 - **The Haskell app.** [PLAN.md](../PLAN.md) replaces the app but not the
   pipeline or the service, so the archives carry over, and the style does as
-  data. Only the fetching and the key are written twice.
+  data. Only the fetching is written twice.
 - **Credit.** The elevation sources are already on the LICENSE page. Drawn
   contours make them visible map data, so their wording needs a check before
   the app reaches others.

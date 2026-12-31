@@ -645,15 +645,12 @@ class _MapPageState extends State<MapPage> {
                       sheet: (
                         path: sheets.fileOf(sheet, Archive.map),
                         tiles: tiles,
-                        contours: switch ((
-                          mapOf(_mode).contours,
-                          sheets.contours[sheet],
-                        )) {
-                          (Contours.shown, final deepest?) => (
+                        contours: switch (sheets.contours[sheet]) {
+                          final deepest? => (
                             path: sheets.fileOf(sheet, Archive.contours),
                             deepest: deepest,
                           ),
-                          _ => null,
+                          null => null,
                         },
                       ),
                   },
