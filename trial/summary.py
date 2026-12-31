@@ -44,6 +44,17 @@ def drawn(log):
     return sorted(found)
 
 
+def collections_of(path):
+    """GHC's garbage collections: when each began and ended, in ns, with the
+    wait before it, its generation, and the bytes copied and live."""
+    found = []
+    if path.exists():
+        for line in path.read_text().splitlines():
+            end, took, waited, generation, copied, live, _ = map(int, line.split())
+            found.append((end - took - waited, end, generation, copied, live))
+    return found
+
+
 class Tally:
     def __init__(self):
         self.stays, self.delays, self.went_on = [], [], []
@@ -92,16 +103,31 @@ def main():
         print(path.stem, "; ".join(text.splitlines()[:2]))
         of_map, frames_of_trial = images(log), drawn(log)
         ends = [end for end, _ in frames_of_trial]
+        gcs = collections_of(path.with_suffix(".gc"))
+        moving = gcs_moving = gaps = gaps_with_gc = 0
         for name, start, end, frames in moves(text):
+            moving += end - start
+            gcs_moving += sum(start <= g[0] <= end for g in gcs)
             for a, b in whole[maps, app].add(start, end, frames, "fling" in name):
+                during = [g for g in gcs if g[0] < b and g[1] > a]
+                gaps += 1
+                gaps_with_gc += bool(during)
                 # Those Haskell heard of from the frame before the gap to just after it.
                 near = frames_of_trial[max(0, bisect.bisect(ends, a - 40e6)) : bisect.bisect(ends, b + 20e6)]
                 said = " ".join(f"{(t - start) / 1e6:.0f}:{'+'.join(f'{p:.0f}' for p in took)}" for t, took in near)
-                late.append(f"{path.stem} {name} at {(a - start) / 1e6:.0f} for {(b - a) / 1e6:.0f} ms | {said}")
+                gc = "".join(f" GC {(g[0] - start) / 1e6:.0f} for {(g[1] - g[0]) / 1e6:.1f}" for g in during)
+                late.append(f"{path.stem} {name} at {(a - start) / 1e6:.0f} for {(b - a) / 1e6:.0f} ms | {said}{gc}")
             parts[maps, name, app].add(start, end, frames, "fling" in name)
             if of_map:
                 whole[maps, app + "'s map"].add(start, end, of_map, "fling" in name)
                 parts[maps, name, app + "'s map"].add(start, end, of_map, "fling" in name)
+        if gcs:
+            took = sorted((g[1] - g[0]) / 1e6 for g in gcs)
+            print(
+                f"  GC: {len(gcs)}, {sum(g[2] > 0 for g in gcs)} of them major, median {took[len(took) // 2]:.2f} ms, "
+                f"longest {took[-1]:.2f} ms, most live {max(g[4] for g in gcs) / 1e6:.1f} MB; "
+                f"{gcs_moving} during {moving / 1e9:.0f} s of moves; {gaps_with_gc} of {gaps} late frames had one"
+            )
     for tallies in whole, parts:
         print()
         for key, tally in sorted(tallies.items()):

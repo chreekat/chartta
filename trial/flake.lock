@@ -5,15 +5,16 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1798696312,
-        "narHash": "sha256-IMrLqBTw4VdzvKwNvCLaNi/mHWIVxUTtRCOLrGHV+uI=",
+        "lastModified": 1798703345,
+        "narHash": "sha256-GKMc4QarQdvImkLtAgu/pX7G13BnaTycPsHiF7kiJ5g=",
         "owner": "chreekat",
         "repo": "katdroid",
-        "rev": "f461d9d3f5f1583a2ca70c53cd3e901f627ec311",
+        "rev": "44a8fb544b2926d81e82b691b18a16fdd650f6b6",
         "type": "github"
       },
       "original": {
         "owner": "chreekat",
+        "ref": "trial-rts",
         "repo": "katdroid",
         "type": "github"
       }

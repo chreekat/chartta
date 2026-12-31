@@ -7,7 +7,7 @@
     extra-trusted-public-keys = [ "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w=" ];
   };
 
-  inputs.katdroid.url = "github:chreekat/katdroid";
+  inputs.katdroid.url = "github:chreekat/katdroid/trial-rts";
   inputs.nixpkgs.follows = "katdroid/nixpkgs";
 
   outputs =

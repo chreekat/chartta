@@ -9,7 +9,7 @@
 # measured, and each SHEETS a directory of sheets, as pipeline/bin/sheets.dart
 # cuts them, to compare the apps on. REPEATS says how many times, MOVES_KIND
 # may be "pinches", and APPS lists the apps: today, trial, and trial+WORD for
-# the trial tuned as App.hs's `begin` has it.
+# the trial tuned as App.hs's `begin` or `rts` below has it.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 trial_apk=$1 today_apk=$2 moves=$3 out=$4
@@ -24,7 +24,7 @@ activity() { if [[ $1 = trial* ]]; then echo "$(package trial)/.MainActivity"; e
 files() { echo "/sdcard/Android/data/$(package "$1")/files"; }
 
 adb shell "rm -rf $on_phone; mkdir -p $on_phone"
-trap 'adb shell "rm -rf $on_phone; am force-stop $(package trial); am force-stop $(package today)"' EXIT
+trap 'adb shell "rm -rf $on_phone; setprop debug.katdroid.rts \"\"; setprop debug.katdroid.gc \"\"; am force-stop $(package trial); am force-stop $(package today)"' EXIT
 adb push "$moves" $on_phone/moves
 adb shell chmod 755 $on_phone/moves
 timeout 180 adb install -r -g "$trial_apk"
@@ -51,10 +51,22 @@ lay() {
     fi
 }
 
+# The options of GHC's RTS for the app $1.
+rts() {
+    case $1 in
+        *+noidle*) echo "-I0" ;;
+        *+nursery*) echo "-I0 -A64m" ;;
+        *+nonmoving*) echo "--nonmoving-gc" ;;
+        # A collection many times a second, to see what they can do.
+        *+tiny*) echo "-A256k" ;;
+    esac
+}
+
 run() {
     local app=$1 set=$2 name=$out/$2-$1-$3 layer
     lay "$app" "$set"
     adb logcat -c
+    adb shell "setprop debug.katdroid.rts '$(rts "$app")'; setprop debug.katdroid.gc $(files trial)/gc.txt; rm -f $(files trial)/gc.txt"
     adb shell am start -S -W -n "$(activity "$app")" --es tune "$app" > /dev/null
     sleep 12
     adb exec-out screencap -p > "$name-before.png"
@@ -64,6 +76,7 @@ run() {
     adb shell "$on_phone/moves '$layer' ${MOVES_KIND:-all}" >> "$name.txt"
     adb exec-out screencap -p > "$name-after.png"
     adb logcat -d -v monotonic -v usec -s katdroid:I flutter:I AndroidRuntime:E Mbgl:W > "$name.log"
+    if [[ $app = trial* ]]; then adb exec-out cat "$(files trial)/gc.txt" > "$name.gc"; fi
     adb shell am force-stop "$(package "$app")"
     if [ "$(grep -c '^move' "$name.txt")" != 10 ]; then echo "$name: not every move was made"; tail -5 "$name.txt"; return 1; fi
 }
