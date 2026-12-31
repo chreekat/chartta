@@ -49,6 +49,8 @@ void main() {
     setMetadata(db, {'format': 'pbf', 'minzoom': '8'});
     setMetadata(db, {'minzoom': '9'});
     expect(metadata(db), {'format': 'pbf', 'minzoom': '9'});
+    removeMetadata(db, ['minzoom', 'maxzoom']);
+    expect(metadata(db), {'format': 'pbf'});
     db.close();
   });
 

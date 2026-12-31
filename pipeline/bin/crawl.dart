@@ -52,6 +52,8 @@ Future<void> main(List<String> arguments) async {
   final mbtilesPath = p.join(outDir.path, '$name.mbtiles');
   final resume = args.flag('resume');
   final db = resume ? openMbtiles(mbtilesPath) : createMbtiles(mbtilesPath);
+  // An older crawl to resume may say its zooms, which would then be wrong.
+  removeMetadata(db, ['minzoom', 'maxzoom']);
   setMetadata(db, {
     'name': 'maastokartta',
     'format': 'png',
