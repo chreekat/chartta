@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Publishes a small sheet to a Worker on this machine and fetches them
-# with curl and with the app's own code. Needs app/'s dev shell for `dart`,
-# besides this one's: `nix develop path:../app -c nix develop path:. -c ./test.sh`.
+# with curl and with either app's own code. Needs app/'s dev shell for `dart`
+# and haskell/'s for `cabal`, besides this one's: `nix develop path:../app -c
+# nix develop ../haskell -c nix develop path:. -c ./test.sh`.
+# APPS=haskell leaves the first of them out.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -59,13 +61,19 @@ for archive in "$map" "$elevation"; do
     cmp - <(tail -c +1001 "$archive") || fail 'a range is served'
 done
 
-# The app, its map already begun.
-mkdir "$tmp/phone"
-head -c 5000 "$map" >"$tmp/phone/${object##*/}.part"
-(cd ../app && dart run tool/fetch.dart "$manifest" secret "$tmp/phone")
-cmp "$tmp/phone/map.pmtiles" "$map" || fail 'the app has the map'
-cmp "$tmp/phone/contours.pmtiles" "$contours" || fail 'the app has the contours'
-cmp "$tmp/phone/elevation.pmtiles" "$elevation" || fail 'the app has the elevation'
-[ "$(ls "$tmp/phone" | wc -l)" = 3 ] || fail 'the app leaves no parts behind'
-grep -q '"status":206' "$tmp/log" || fail 'the app resumes'
+# Either app, its map already begun.
+flutter() { (cd ../app && dart run tool/fetch.dart "$manifest" secret "$1"); }
+haskell() { (cd ../haskell && cabal run --offline -v0 fetch -- "http://localhost:$port" secret 6 36 15 "$1"); }
+for app in ${APPS:-flutter haskell}; do
+  resumed() { grep -c '"status":206' "$tmp/log" || true; }
+  before=$(resumed)
+  mkdir "$tmp/$app"
+  head -c 5000 "$map" >"$tmp/$app/${object##*/}.part"
+  "$app" "$tmp/$app"
+  cmp "$tmp/$app/map.pmtiles" "$map" || fail "the $app app has the map"
+  cmp "$tmp/$app/contours.pmtiles" "$contours" || fail "the $app app has the contours"
+  cmp "$tmp/$app/elevation.pmtiles" "$elevation" || fail "the $app app has the elevation"
+  [ "$(ls "$tmp/$app" | wc -l)" = 3 ] || fail "the $app app leaves no parts behind"
+  [ "$(resumed)" -gt "$before" ] || fail "the $app app resumes"
+done
 echo PASS

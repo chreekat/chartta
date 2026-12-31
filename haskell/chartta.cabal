@@ -55,6 +55,12 @@ library
         Chartta.Symbols
         Chartta.Tracking
 
+executable fetch
+    import: shared
+    hs-source-dirs: tool
+    main-is: Fetch.hs
+    build-depends: chartta
+
 -- What flake.nix builds for the phone, with katdroid. It is here for tilia,
 -- which formats only what a component has.
 library phone

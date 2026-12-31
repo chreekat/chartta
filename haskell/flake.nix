@@ -113,6 +113,7 @@
           ./tilia.toml
           ./src
           ./test
+          ./tool
         ];
       };
     in
