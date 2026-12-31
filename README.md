@@ -54,7 +54,7 @@ Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 ### The Haskell app
 
 `haskell/` is the new app, as far as [PLAN.md](PLAN.md) has come: it draws
-the map, works the map's own keys and follows the phone's position. It installs beside `app/`, as
+the map, fetches it, works the map's own keys and follows the phone's position. It installs beside `app/`, as
 "chartta hs", and shares nothing with it. In that directory:
 
 ```sh
@@ -66,8 +66,20 @@ nix flake check                        # the same, the format and the typeface's
 git config core.hooksPath .githooks    # has git check the format too
 ```
 
-It doesn't fetch sheets yet. Until it does, put some, as `chart/` has them,
-where it looks once it has been opened, and open it again:
+It fetches sheets from the service that a file on the phone names, with the
+key to show there. The key is its holder's own, so it stays out of the APK.
+For the service on this machine ([chart/](chart/README.md)), once the app has
+been opened:
+
+```sh
+echo '{"url": "http://localhost:8787", "key": "secret"}' > chart.json
+adb push chart.json /sdcard/Android/data/net.chreekat.chartta.haskell/files/
+adb reverse tcp:8787 tcp:8787
+adb shell am force-stop net.chreekat.chartta.haskell    # it reads the file as it starts
+```
+
+Without that file it fetches nothing, and draws the sheets that adb puts
+beside it:
 
 ```sh
 adb push out/sheets /sdcard/Android/data/net.chreekat.chartta.haskell/files/maps/1

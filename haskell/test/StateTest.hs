@@ -22,6 +22,8 @@ import Test.Tasty.QuickCheck
 import CameraTest (AnyCamera (..), AnyPoint (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
+import Chartta.Downloads (Piece (..))
+import Chartta.Fetch (Failure (..), Part (..))
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
 import Chartta.Settings (settingsDoc, settingsFrom)
@@ -35,10 +37,17 @@ import ShellTest (middleOf, shownIn)
 -- | The app as it opens on this display with these settings, at 0 s.
 fresh :: Map Text Value -> State
 fresh stored =
-    fst (after [Resized Size{width = 411.4, height = 866.3}, Found 0 (sheetOf Vector)] (started (settingsFrom stored)))
+    fst
+        ( after
+            [Resized Size{width = 411.4, height = 866.3}, Found 0 (sheetOf Vector)]
+            (started True (settingsFrom stored))
+        )
 
 sheetOf :: Kind -> Map Sheet Held
-sheetOf kind = Map.singleton Sheet{zoom = 0, column = 0, row = 0} Held{map = "/sheet", kind, contours = Nothing}
+sheetOf kind =
+    Map.singleton
+        Sheet{zoom = 0, column = 0, row = 0}
+        Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing}
 
 -- | The state after these events, and all that was saved on the way.
 after :: [Event] -> State -> (State, [Map Text Value])
@@ -207,12 +216,62 @@ tests =
             credit (fst (after (tap clr) state)) @?= Nothing
         , testCase "sheets are looked for whenever the app comes up, and drawn when they are others" $ do
             let state = fresh Map.empty
-            snd (step state CameUp) @?= [FindSheets]
+            take 1 (snd (step state CameUp)) @?= [FindSheets]
             snd (step state (Found 5 (sheetOf Vector))) @?= []
             let (other, effects) = step state (Found 5 (sheetOf Raster))
             effects @?= [DrawSheets]
             assertBool "whose they are" (shownIn (screen other) "MAP © MAANMITTAUSLAITOS" /= Nothing)
             shownIn (screen other) "MAP © OPENSTREETMAP" @?= Nothing
+        , testCase "what the display lacks is fetched, one after another, and drawn once it is there" $ do
+            let (up, effects) = step (fresh Map.empty) CameUp
+                world = Sheet{zoom = 0, column = 0, row = 0}
+                coarse = Sheet{zoom = 6, column = 36, row = 15}
+                came = sheetOf Vector Map.! world
+            effects @?= [FindSheets, Fetch 1 Piece{sheet = coarse, part = MapPart}]
+            let (some, none) = step up (Came 1 42)
+            none @?= []
+            assertBool "how much" (shownIn (screen some) "MAP 42%" /= Nothing)
+            let (next, more) = step some (Fetched 9 1 (Right came))
+            more @?= [DrawSheets, Fetch 2 Piece{sheet = Sheet{zoom = 9, column = 290, row = 122}, part = MapPart}]
+            shownIn (screen next) "MAP 42%" @?= Nothing
+            -- Late news of what is no longer asked for.
+            step next (Fetched 9 1 (Left NotServed)) @?= (next, [])
+            step next (Came 1 50) @?= (next, [])
+        , testCase "out of sight what comes is followed by the next, but no failure by another try" $ do
+            let (away, _) = after [CameUp, WentAway] (fresh Map.empty)
+                (failed, effects) = step away (Fetched 9 1 (Left NoAnswer))
+            effects @?= []
+            snd (step away (Fetched 9 1 (Left Interrupted))) @?= [Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
+            snd (step failed (Reported (fixed 100 here))) @?= []
+            snd (step failed CameUp) @?= [FindSheets, Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
+        , testCase "nothing is fetched where there is no service, or before the phone's sheets are known" $ do
+            let first = started True (settingsFrom Map.empty)
+                without = started False (settingsFrom Map.empty)
+                sized = Resized Size{width = 411.4, height = 866.3}
+                fetches state = [() | Fetch _ _ <- snd (after' [sized, CameUp] state)]
+                after' events state = foldl (\(now, all') event -> (all' <>) <$> step now event) (state, []) events
+            fetches first @?= []
+            fetches without @?= []
+            snd (step (fst (after [sized, CameUp] without)) (Found 1 Map.empty)) @?= []
+        , testCase "NO MAP DETAIL HERE shows where the service has none, MAP DOWNLOAD FAILED where it gives no answer" $ do
+            let told why = (screen (fst (after [CameUp, Fetched 9 1 (Left why)] (fresh Map.empty)))).advisories
+            told NotServed @?= ["NO MAP DETAIL HERE", "MAP © OPENSTREETMAP"]
+            told NoAnswer @?= ["MAP DOWNLOAD FAILED", "MAP © OPENSTREETMAP"]
+            told Interrupted @?= ["MAP © OPENSTREETMAP"]
+        , testCase "DELETE MAPS asks first; then all go, and those of the display come anew" $ do
+            let press' label state = do
+                    at <- labelOf state label
+                    pure (step (fst (step state (touch 1 (Landed 0) at))) (touch 1.05 (Lifted 0) at))
+                (up, _) = after [CameUp] (fresh Map.empty)
+            (util, _) <- press' "UTIL" up
+            (asking, none) <- press' "DELETE" util
+            none @?= []
+            (kept, nothing) <- press' "NO" asking
+            nothing @?= []
+            kept.sheets @?= up.sheets
+            (emptied', effects) <- press' "YES" asking
+            emptied'.sheets @?= Map.empty
+            effects @?= [EmptyMaps, DrawSheets, Fetch 2 Piece{sheet = Sheet{zoom = 0, column = 0, row = 0}, part = MapPart}]
         , testCase "the phone's position is asked for once, and only a second refusal is told" $ do
             let refused = Reported (Unavailable Refused)
                 (once, effects) = step (fresh Map.empty) refused

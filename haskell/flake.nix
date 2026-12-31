@@ -34,6 +34,10 @@
         packages.direct-sqlite
         packages.directory
         packages.filepath
+        packages.crypton
+        packages.http-client
+        packages.http-client-tls
+        packages.http-types
       ];
 
       app = haskellApp {
@@ -44,7 +48,19 @@
         manifest = ./AndroidManifest.xml;
         java = ./java;
         haskell = ./src;
-        inherit packages;
+        # http-client's zlib is the C library, which would come as a shared one
+        # with a name that an APK can't carry.
+        packages =
+          these:
+          packages (
+            these.extend (
+              _: before: {
+                zlib = pkgs.haskell.lib.compose.addBuildDepend before.zlib-clib (
+                  pkgs.haskell.lib.compose.enableCabalFlag "bundled-c-zlib" before.zlib
+                );
+              }
+            )
+          );
         # As chartta.cabal has them.
         ghcFlags = [
           "-Wall"
@@ -79,6 +95,7 @@
         these:
         packages these
         ++ [
+          these.network
           these.tasty
           these.tasty-hunit
           these.tasty-quickcheck

@@ -3,6 +3,8 @@ module Main (main) where
 import Test.Tasty (defaultMain, testGroup)
 
 import CameraTest qualified
+import DownloadsTest qualified
+import FetchTest qualified
 import HandTest qualified
 import ModeTest qualified
 import SheetsTest qualified
@@ -17,6 +19,8 @@ main =
         testGroup
             "chartta"
             [ CameraTest.tests
+            , DownloadsTest.tests
+            , FetchTest.tests
             , HandTest.tests
             , ModeTest.tests
             , SheetsTest.tests

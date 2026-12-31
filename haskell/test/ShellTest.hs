@@ -29,6 +29,7 @@ shownWith lines' mode =
         , hue = 120
         , brightness = 0.7
         , gridStatus = "3.7KM"
+        , mapPercent = Just 7
         , advisories = []
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
@@ -57,8 +58,9 @@ written = concatMap $ \case
     Inside _ inside -> written inside
     _ -> []
 
+-- | Where a text is shown, or its first line.
 shownIn :: Screen -> Text -> Maybe Rect
-shownIn screen text = snd <$> find ((== text) . fst) (written (drawing screen))
+shownIn screen text = snd <$> find ((`elem` take 1 (Text.lines text)) . fst) (written (drawing screen))
 
 middleOf :: Rect -> Point
 middleOf rect = Point{x = (rect.left + rect.right) / 2, y = (rect.top + rect.bottom) / 2}

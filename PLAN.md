@@ -164,7 +164,8 @@ Demo: a walk with the phone in a pocket.
    contours, the finest first, then the elevations.
    They go where the Flutter app keeps them, in `files/maps` of the app's
    internal storage, so that milestone 7's update finds them. External
-   storage, where adb can put sheets meanwhile, is then no longer read.
+   storage, where adb can put sheets meanwhile, is then read only on a phone
+   that has been given no service.
 2. Progress, the download advisories and DELETE MAPS work.
 3. The OpenStreetMap map has its contours, always on. The Flutter app got
    them after this plan was written. Drawing them comes already with
@@ -199,8 +200,9 @@ Demo: draw a route and walk its first legs.
 
 1. The Haskell app installs as an update over the Flutter one, and the
    points, routes and settings are still there.
-2. The author uses it for real for a while, and what turns up is fixed.
-3. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
+2. How the phone is given its service and key without adb is settled.
+3. The author uses it for real for a while, and what turns up is fixed.
+4. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
    the Haskell one.
 
 Demo: the update, on the author's phone.

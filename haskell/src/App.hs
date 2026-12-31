@@ -3,12 +3,12 @@
 module App (handler) where
 
 import Application (Event (..), Handler, application)
-import Control.Exception (onException)
+import Control.Exception (IOException, onException, try)
 import Control.Monad (unless, when)
+import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int32)
-import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as Text
 import Data.Traversable (for)
@@ -16,8 +16,8 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera)
+import Chartta.Fetch (serviceIn)
 import Chartta.Settings (settingsFrom)
-import Chartta.Sheets (sheetsUnder)
 import Chartta.Shell (Screen, drawing)
 import Chartta.State (Effect (..), State (..), moving, screen, started, step, whereabouts)
 import Chartta.State qualified as State
@@ -29,11 +29,11 @@ import Phone.Map qualified as Chart
 import Phone.Overlay (Overlay (..))
 import Phone.Overlay qualified as Overlay
 import Phone.Position qualified as Position
+import Phone.Sheets qualified as Sheets
 
 data App = App
     { store :: Store
-    , maps :: [FilePath]
-      -- ^ Where to look for sheets, until there are some.
+    , fetcher :: Sheets.Fetcher
     , state :: IORef State
     , window :: IORef (Maybe Window)
     , follower :: IORef (Maybe Position.Follower)
@@ -75,11 +75,15 @@ opened env context = do
     outside <- path =<< JNI.call env context "getExternalFilesDir" "(Ljava/lang/String;)Ljava/io/File;" [L JNI.none]
     store <- openStore (inside <> "/chartta.sqlite")
     settings <- settingsFrom <$> readSettings store
-    state <- newIORef (started settings)
+    -- Only adb can write there: README.md.
+    service <- (serviceIn =<<) <$> optional (ByteString.readFile (Text.unpack outside <> "/chart.json"))
+    fetcher <- Sheets.fetcher service (Text.unpack (if isJust service then inside else outside) <> "/maps")
+    state <- newIORef (started (isJust service) settings)
     window <- newIORef Nothing
     follower <- newIORef Nothing
-    pure App{store, maps = [Text.unpack place <> "/maps" | place <- [inside, outside]], state, window, follower}
+    pure App{store, fetcher, state, window, follower}
     where
+        optional act = either (\(_ :: IOException) -> Nothing) Just <$> try act
         path file = JNI.text env =<< JNI.call env file "getPath" "()Ljava/lang/String;" []
 
 closed :: Env -> App -> IO ()
@@ -87,6 +91,7 @@ closed env app = do
     goOn env app State.WentAway
     leave env app
     unfollow env app
+    Sheets.stop app.fetcher
     closeStore app.store
 
 unfollow :: Env -> App -> IO ()
@@ -223,10 +228,17 @@ perform :: Env -> App -> Effect -> IO ()
 perform env app = \case
     Save settings -> writeSettings app.store settings
     FindSheets -> do
-        found <- foldr orElse (pure Map.empty) (sheetsUnder <$> app.maps)
+        found <- Sheets.sheetsNow app.fetcher
         now <- Position.sinceStart env
         goOn env app (State.Found now found)
     DrawSheets -> restyled env app
+    Fetch number piece ->
+        Sheets.fetch
+            app.fetcher
+            piece
+            (\env' percent -> goOn env' app (State.Came number percent))
+            (\env' outcome -> Position.sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome))
+    EmptyMaps -> Sheets.emptied app.fetcher
     FollowPosition -> onActivity $ \activity -> do
         allowed <- Position.allowed env activity
         followed <- isJust <$> readIORef app.follower
@@ -236,7 +248,6 @@ perform env app = \case
     AskForPosition -> onActivity (Position.ask env)
     where
         onActivity act = readIORef app.window >>= traverse_ (act . (.activity))
-        orElse first next = first >>= \sheets -> if Map.null sheets then next else pure sheets
 
 -- | Tells the window what it doesn't show yet, if anyone can see it: a phone
 -- in a pocket has nothing to draw.

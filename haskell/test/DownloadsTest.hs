@@ -1,0 +1,168 @@
+module DownloadsTest (tests) where
+
+import Data.List (sort)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Test.Tasty (TestTree, testGroup)
+import Test.Tasty.HUnit (testCase, (@?=))
+import Test.Tasty.QuickCheck (counterexample, testProperty, (===), (==>))
+
+import CameraTest (AnyCamera (..))
+import Chartta.Archive (Kind (..))
+import Chartta.Camera
+import Chartta.Downloads
+import Chartta.Fetch (Failure (..), Part (..))
+import Chartta.Sheets (Held (..), Sheet (..))
+
+world, coarse, fine, beside :: Sheet
+world = Sheet{zoom = 0, column = 0, row = 0}
+coarse = Sheet{zoom = 6, column = 36, row = 15}
+fine = Sheet{zoom = 9, column = 290, row = 122}
+beside = Sheet{zoom = 9, column = 291, row = 122}
+
+phone :: Size
+phone = Size{width = 411, height = 866}
+
+at :: Double -> Double -> Double -> Camera
+at lat lon zoom = Camera{center = Place{lat, lon}, zoom, bearing = 0}
+
+needs :: [Sheet] -> Needed
+needs sheets = Needed{center = [], all = sheets}
+
+-- | What is asked for at a time, having the next come, or fail, each time.
+data Phone = Phone
+    { now :: Double
+    , held :: Map Sheet Held
+    , downloads :: Downloads
+    }
+
+empty :: Phone
+empty = Phone{now = 0, held = Map.empty, downloads = noDownloads}
+
+wanting :: Needed -> Phone -> Phone
+wanting needed phone' = phone'{downloads = want phone'.now phone'.held needed phone'.downloads}
+
+arrives :: Kind -> Phone -> Phone
+arrives kind phone' = case phone'.downloads.coming of
+    Nothing -> phone'
+    Just coming ->
+        phone'
+            { downloads = ended phone'.now Nothing phone'.downloads
+            , held = Map.alter (Just . with coming.piece.part) coming.piece.sheet phone'.held
+            }
+    where
+        with part before =
+            let there = maybe Held{map = "map", kind, contours = Nothing, elevation = Nothing} id before
+             in case part of
+                    MapPart -> there
+                    ContoursPart -> there{contours = Just "contours"}
+                    ElevationPart -> there{elevation = Just "elevation"}
+
+fails :: Failure -> Phone -> Phone
+fails why phone' = phone'{downloads = ended phone'.now (Just why) phone'.downloads}
+
+later :: Double -> Phone -> Phone
+later seconds phone' = phone'{now = phone'.now + seconds}
+
+asked :: Phone -> Maybe Piece
+asked phone' = (.piece) <$> phone'.downloads.coming
+
+-- | All that is asked for while each arrives.
+order :: Kind -> Needed -> Phone -> [Piece]
+order kind needed phone' = case asked next of
+    Nothing -> []
+    Just piece -> piece : order kind needed (arrives kind next)
+    where
+        next = wanting needed phone'
+
+tests :: TestTree
+tests =
+    testGroup
+        "Downloads"
+        [ testCase "each grid is needed from its own zoom on, the sheets at the center first" $ do
+            (neededBy phone (at 68 24.1 5.9)).all @?= [world]
+            (neededBy phone (at 68 24.1 6)).center @?= [world, coarse]
+            (neededBy phone (at 68 24.1 9)).center @?= [world, coarse, fine]
+            take 3 (neededBy phone (at 68 24.1 9)).all @?= [world, coarse, fine]
+            let columns = [sheet.column | sheet <- (neededBy phone{width = 1100} (at 68 24.1 9)).all, sheet.zoom == 9]
+            (minimum columns, maximum columns) @?= (289, 291)
+        , testCase "a display across the antimeridian needs the sheets on both sides" $
+            sort [sheet.column | sheet <- (neededBy phone{height = 100} (at (-17) 179.95 9)).all, sheet.zoom == 9]
+                @?= [0, 511]
+        , testCase "a display that isn't laid out yet needs nothing" $
+            (neededBy Size{width = 0, height = 0} (at 68 24.1 9)).all @?= []
+        , testProperty "whatever the display shows, what it needs is on the grids, and each once"
+            $ \(AnyCamera camera) ->
+                let needed = (neededBy phone (within phone camera)).all
+                    onGrid sheet = all (\n -> n >= 0 && n < 2 ^ sheet.zoom) [sheet.column, sheet.row]
+                 in counterexample (show needed) $
+                        (filter (not . onGrid) needed, Map.size (Map.fromList [(sheet, ()) | sheet <- needed]))
+                            === ([], length needed)
+        , testProperty "turning the map needs no other sheets at the center" $ \(AnyCamera camera) ->
+            camera.zoom >= 9 ==>
+                (neededBy phone camera).center === (neededBy phone camera{bearing = 0}).center
+        , testCase "every map comes before any contours, the finest first, and those before the elevations" $
+            order Vector (needs [world, coarse, fine]) empty
+                @?= (Piece <$> [world, coarse, fine] <*> [MapPart])
+                    <> (Piece <$> [fine, coarse, world] <*> [ContoursPart])
+                    <> [Piece fine ElevationPart]
+        , testCase "a raster map wants no contours" $
+            order Raster (needs [fine]) empty @?= [Piece fine MapPart, Piece fine ElevationPart]
+        , testCase "an interrupted fetch goes on at once, and is no trouble" $ do
+            let again = wanting (needs [fine]) (fails Interrupted (wanting (needs [fine]) empty))
+            asked again @?= Just (Piece fine MapPart)
+            trouble again.held Needed{center = [fine], all = [fine]} again.downloads @?= Nothing
+        , testCase "trouble is over, and how much is here known, once some of a sheet comes" $
+            for2 [NoAnswer, NotServed] $ \why -> do
+                let needed = Needed{center = [fine], all = [fine]}
+                    failed = fails why (wanting needed empty)
+                    again = wanting needed (later 600 failed)
+                    some = comes 42 again.downloads
+                trouble Map.empty needed failed.downloads @?= Just why
+                trouble Map.empty needed again.downloads @?= Just why
+                mapPercent again.downloads @?= Nothing
+                trouble Map.empty needed some @?= Nothing
+                mapPercent some @?= Just 42
+        , testCase "without an answer nothing is asked for until a while after, longer each time up to a minute" $ do
+            let go _ [] = pure ()
+                go phone' (seconds : rest) = do
+                    let failed = fails NoAnswer phone'
+                        early = wanting (needs [beside]) (later (seconds - 1) failed)
+                        next = wanting (needs [beside]) (later 1 early)
+                    asked early @?= Nothing
+                    asked next @?= Just (Piece beside MapPart)
+                    go next rest
+            go (wanting (needs [fine]) empty) [10, 20, 40, 60, 60]
+        , testCase "a sheet refused troubles itself alone, and is asked for again after ten minutes, or anew" $ do
+            let both = needs [fine, beside]
+                refused = wanting both (fails NotServed (wanting both empty))
+                troubled sheet = trouble Map.empty Needed{center = [sheet], all = []} refused.downloads
+            asked refused @?= Just (Piece beside MapPart)
+            (troubled fine, troubled beside) @?= (Just NotServed, Nothing)
+            let none = fails NotServed refused
+            asked (wanting both (later 599 none)) @?= Nothing
+            asked (wanting both (later 600 none)) @?= Just (Piece fine MapPart)
+            asked (wanting both none{downloads = askAnew none.downloads}) @?= Just (Piece fine MapPart)
+        , testCase "the trouble told is the finest sheet's at the center" $ do
+            let needed = Needed{center = [coarse, fine], all = [coarse, fine]}
+                failed = fails NotServed (wanting needed (fails Damaged (wanting needed empty)))
+            trouble Map.empty needed failed.downloads @?= Just NotServed
+            trouble (Map.singleton fine Held{map = "", kind = Vector, contours = Nothing, elevation = Nothing}) needed failed.downloads
+                @?= Just Damaged
+        , testCase "a sheet on its way is put off for one needed in its place or at the center, but not for one elsewhere" $ do
+            let first = wanting (needs [fine]) empty
+                moved = wanting (needs [beside]) first
+                number = (.downloads.number)
+            asked moved @?= Just (Piece beside MapPart)
+            let back = wanting Needed{center = [fine], all = [fine, beside]} moved
+            asked back @?= Just (Piece fine MapPart)
+            number back @?= 3
+            number (wanting Needed{center = [fine], all = [fine, beside]} back) @?= 3
+            number (wanting (needs [beside, fine]) back) @?= 3
+        , testCase "contours are put off for a map" $ do
+            let contours = wanting (needs [fine]) (arrives Vector (wanting (needs [fine]) empty))
+            asked contours @?= Just (Piece fine ContoursPart)
+            asked (wanting (needs [fine, beside]) contours) @?= Just (Piece beside MapPart)
+        ]
+    where
+        for2 = flip mapM_

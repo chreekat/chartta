@@ -32,6 +32,7 @@ import Chartta.Mode
     , Opens (..)
     , SoftKey (..)
     , SoftKeys (..)
+    , SubPage (..)
     , Visibility (..)
     , centerMark
     , mapOf
@@ -47,6 +48,8 @@ data Screen = Screen
     , hue :: Double
     , brightness :: Double
     , gridStatus :: Text
+    , mapPercent :: Maybe Int
+      -- ^ How much of the map on its way is here.
     , advisories :: [Text]
     , position :: Maybe [Text]
       -- ^ The lines of the window that says where the phone is.
@@ -140,10 +143,14 @@ pieces screen
     | otherwise =
         catMaybes
             [ if page.grid == Shown then Just (gridLines size) else Nothing
-            , if page.grid == Shown then Just (statusWindow size ink screen.gridStatus) else Nothing
+            , if page.grid == Shown then Just (statusWindow size ink 0 screen.gridStatus) else Nothing
             , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); MapMode _ -> Nothing
             ]
             <> [menuPiece menu | MapMode MapPage{menu = Just menu} <- [screen.mode]]
+            <> [ question size ink "DEL"
+               | MapMode MapPage{subPage = DeletingMaps, menu} <- [screen.mode]
+               , menu `notElem` [Just BrightnessMenu, Just HueMenu]
+               ]
             <> column LeftSide keys.left
             <> column RightSide keys.right
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
@@ -152,6 +159,12 @@ pieces screen
                ]
             <> [strip size ink screen.advisories | not (null screen.advisories)]
             <> [bezel size | page.frame == Shown]
+            -- The bezel's frame would cross it.
+            <> [ statusWindow size ink 1 ("MAP " <> Text.justifyRight 2 ' ' (Text.pack (show part)) <> "%")
+               | MapMode _ <- [screen.mode]
+               , Just part <- [screen.mapPercent]
+               , part < 100
+               ]
     where
         size = screen.size
         page = mapOf screen.mode
@@ -318,30 +331,44 @@ dragMenu size ink menu side name high now low = Piece shapes [(rect, InMenu menu
         rect = case side of
             LeftSide -> Rect{left = 0, top, right = wide, bottom}
             RightSide -> Rect{left = size.width - wide, top, right = size.width, bottom}
-        inner = case side of
-            LeftSide -> rect.right - boxWidth / 2
-            RightSide -> rect.left + boxWidth / 2
-        outer = case side of
-            LeftSide -> rect.left
-            RightSide -> rect.right
         middle = (rect.left + rect.right) / 2
         centered at y text = label ink Point{x = at - textWidth text / 2, y} text
-        letters = Text.chunksOf 1 name
-        firstLetter = (top + bottom - rowHeight * fromIntegral (length letters)) / 2
         shapes =
-            [ Box rect 0 (Just black) Nothing
-            , Lines
-                [ Point{x = outer, y = top + boxWidth / 2}
-                , Point{x = inner, y = top + boxWidth / 2}
-                , Point{x = inner, y = bottom - boxWidth / 2}
-                , Point{x = outer, y = bottom - boxWidth / 2}
-                ]
-                (Stroke ink boxWidth)
-            ]
-                <> [centered inner (firstLetter + n * rowHeight) letter | (n, letter) <- zip [0 ..] letters]
+            sideBox ink side rect name
                 <> [centered middle (top + edgeMargin) high | not (Text.null high)]
                 <> [centered middle ((top + bottom - rowHeight) / 2) value | Just value <- [now]]
                 <> [centered middle (bottom - edgeMargin - rowHeight) low | not (Text.null low)]
+
+-- | What goes behind YES and NO at L3 and L4: a box like a menu's.
+question :: Size -> Color -> Text -> Piece
+question size ink name = Piece (sideBox ink LeftSide rect name) [(rect, Dead)]
+    where
+        top = size.height - columnBottom - columnHeight + 2 * keyHeight
+        wide = textWidth "YES" + 2 * (textInset + edgeMargin)
+        rect = Rect{left = 0, top, right = wide, bottom = top + 2 * keyHeight}
+
+-- | A box at a side of the display and open to it, with a name written down
+-- its inner border.
+sideBox :: Color -> Side -> Rect -> Text -> [Shape]
+sideBox ink side rect name =
+    [ Box rect 0 (Just black) Nothing
+    , Lines
+        [ Point{x = outer, y = rect.top + boxWidth / 2}
+        , Point{x = inner, y = rect.top + boxWidth / 2}
+        , Point{x = inner, y = rect.bottom - boxWidth / 2}
+        , Point{x = outer, y = rect.bottom - boxWidth / 2}
+        ]
+        (Stroke ink boxWidth)
+    ]
+        <> [ label ink Point{x = inner - textWidth letter / 2, y = firstLetter + n * rowHeight} letter
+           | (n, letter) <- zip [0 ..] letters
+           ]
+    where
+        (inner, outer) = case side of
+            LeftSide -> (rect.right - boxWidth / 2, rect.left)
+            RightSide -> (rect.left + boxWidth / 2, rect.right)
+        letters = Text.chunksOf 1 name
+        firstLetter = (rect.top + rect.bottom - rowHeight * fromIntegral (length letters)) / 2
 
 -- | The display's grid, one crossing at the center, thin and dark over the
 -- map.
@@ -355,10 +382,11 @@ gridLines size = Piece (across <> down) []
         down = [Lines [Point{x, y = 0}, Point{x, y = size.height}] thin | x <- along size.width]
         across = [Lines [Point{x = 0, y}, Point{x = size.width, y}] thin | y <- along size.height]
 
--- | How large the grid's squares are, at the top row's right end, its line
--- resting on where that row's labels do.
-statusWindow :: Size -> Color -> Text -> Piece
-statusWindow size ink text =
+-- | A small window at the top row's right end. The first's line, how large the
+-- grid's squares are, rests on where that row's labels do; the next is over
+-- it.
+statusWindow :: Size -> Color -> Double -> Text -> Piece
+statusWindow size ink place text =
     Piece [Box rect (high / 2) (Just black) (Just (Stroke ink boxWidth)), Words at small ink (Just black) text] []
     where
         small = 11.5
@@ -366,7 +394,7 @@ statusWindow size ink text =
         wide = letterWidth small * fromIntegral (Text.length text) + 2 * (6 + boxWidth)
         right = size.width - edgeMargin
         labelBaseline = edgeMargin + arrowHeight + boxMargin + textInset + lineAscent letterSize
-        bottom = size.height - topRowBottom - keyHeight + labelBaseline
+        bottom = size.height - topRowBottom - keyHeight + labelBaseline - place * (high + 2)
         rect = Rect{left = right - wide, top = bottom - high, right, bottom}
         at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
 

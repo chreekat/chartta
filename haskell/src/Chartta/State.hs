@@ -23,6 +23,21 @@ import Chartta.Camera
     , within
     , zoomBy
     )
+import Chartta.Downloads
+    ( Coming (..)
+    , Downloads (..)
+    , Needed
+    , Piece (..)
+    , askAnew
+    , comes
+    , ended
+    , mapPercent
+    , neededBy
+    , noDownloads
+    , trouble
+    , want
+    )
+import Chartta.Fetch (Failure)
 import Chartta.Hand (Change (..), Glide (..), Hold, Touch (..), drag, glideOn, grab, speedOf, wheel)
 import Chartta.Look (adjustBrightness, adjustHue, gridSquare, gridStatus, initialBrightness, initialHue)
 import Chartta.Mode
@@ -64,6 +79,13 @@ data State = State
     , sheets :: Map Sheet Held
     , credits :: Map Kind Double
       -- ^ Whose the map is, each until it has been shown for long enough.
+    , downloads :: Downloads
+    , served :: Bool
+      -- ^ There is a service to fetch from.
+    , found :: Bool
+      -- ^ The sheets have been looked for.
+    , emptied :: Int
+      -- ^ How often the maps were deleted.
     , tracking :: Tracking
     , asked :: Bool
       -- ^ The user has been asked for the phone's position.
@@ -115,6 +137,11 @@ data Event
       WentAway
     | -- | The sheets there are, and when they were looked for.
       Found Double (Map Sheet Held)
+    | -- | So much of the piece asked for is here, in percent. Pieces are known
+      -- by their number: one that was put off can still be heard of.
+      Came Int Int
+    | -- | It ended at this time, and that is now there of its sheet.
+      Fetched Double Int (Either Failure Held)
     | -- | The app has the user's attention, as also after a question of
       -- Android's.
       CameToFront
@@ -129,6 +156,10 @@ data Effect
       FindSheets
     | -- | Draw the map anew: it has other sheets than before.
       DrawSheets
+    | -- | Fetch this piece and no other, telling of it by this number.
+      Fetch Int Piece
+    | -- | Fetch nothing, delete all sheets, and keep new ones elsewhere.
+      EmptyMaps
     | -- | Follow the phone's position from now on, also out of sight, unless
       -- it is followed already.
       FollowPosition
@@ -136,9 +167,10 @@ data Effect
       AskForPosition
     deriving (Eq, Show)
 
--- | The app as it opens, with these settings.
-started :: Settings -> State
-started settings = state{saved = document state}
+-- | The app as it opens, with these settings, and whether there is a service
+-- to fetch sheets from.
+started :: Bool -> Settings -> State
+started served settings = state{saved = document state}
     where
         state =
             State
@@ -151,6 +183,10 @@ started settings = state{saved = document state}
                 , scrolled = 0
                 , sheets = Map.empty
                 , credits = Map.empty
+                , downloads = noDownloads
+                , served
+                , found = False
+                , emptied = 0
                 , tracking = untracked
                 , asked = False
                 , cleared = Set.empty
@@ -174,14 +210,34 @@ step before event
         (after{saved = now}, others <> [Save changed | not (Map.null changed)])
     | otherwise = (after, others)
     where
-        after = settled (happened event before)
+        after = settled (wanting (happened event before))
+        wanting state =
+            if fetching state
+                then state{downloads = want state.now state.sheets (needs state) state.downloads}
+                else state
+        -- Out of sight, what was begun goes on, but nothing is tried again.
+        fetching state =
+            state.served && state.found && state.hand `elem` [Idle, Spent] && case event of
+                Fetched _ _ _ -> True
+                _ -> state.inSight
         settled state = state{cleared = state.cleared `Set.intersection` active state}
-        passing = case event of Reported _ -> True; Ticked _ -> True; _ -> False
+        passing = case event of
+            Reported _ -> True
+            Ticked _ -> True
+            Came _ _ -> True
+            Fetched _ _ _ -> True
+            _ -> False
         now = document after
+        drawn state = Map.map (\held -> (held.map, held.kind, held.contours)) state.sheets
         changed = settingsChanged after.asRead after.saved now
         others =
             [FindSheets | CameUp <- [event]]
-                <> [DrawSheets | after.sheets /= before.sheets, Found{} <- [event]]
+                <> [EmptyMaps | after.emptied /= before.emptied]
+                <> [DrawSheets | drawn after /= drawn before]
+                <> [ Fetch after.downloads.number coming.piece
+                   | after.downloads.number /= before.downloads.number
+                   , Just coming <- [after.downloads.coming]
+                   ]
                 <> [FollowPosition | CameToFront <- [event]]
                 <> [AskForPosition | after.asked && not before.asked]
 
@@ -194,16 +250,23 @@ happened event state = case event of
             , scrolled = min (scrollEnd size) state.scrolled
             , hand = Idle
             }
-    CameUp -> state{inSight = True}
+    CameUp -> state{inSight = True, downloads = askAnew state.downloads}
     CameToFront -> state
     WentAway -> state{hand = Idle, inSight = False}
     Ticked now -> state{now, credits = Map.filter (> now) state.credits}
     Reported (Unavailable Refused) | not state.asked -> state{asked = True}
     Reported report -> centered state{tracking = track report state.tracking, now = max state.now (heardAt report)}
-    Found now sheets ->
-        let kinds held = Map.fromList [(sheet.kind, now + 120) | sheet <- Map.elems held]
-            new = kinds sheets `Map.difference` kinds state.sheets
-         in state{sheets, credits = new <> (state.credits `Map.intersection` kinds sheets)}
+    Found now sheets -> having now sheets state{found = True}
+    Came number percent | number == state.downloads.number -> state{downloads = comes percent state.downloads}
+    Came _ _ -> state
+    Fetched now number outcome
+        | number == state.downloads.number
+        , Just coming <- state.downloads.coming ->
+            having
+                now
+                (either (const id) (Map.insert coming.piece.sheet) outcome state.sheets)
+                state{downloads = ended now (either Just (const Nothing) outcome) state.downloads}
+        | otherwise -> state
     Framed now -> case state.hand of
         MapGlides glide ->
             let (way, next) = glideOn now glide
@@ -213,6 +276,22 @@ happened event state = case event of
              in (scrollBy way.y state){hand = maybe Idle ListGlides next}
         _ -> state
     Touched touch -> touched touch state
+
+-- | With these sheets, whose credits show from this time on.
+having :: Double -> Map Sheet Held -> State -> State
+having now sheets state =
+    state
+        { sheets
+        , now = max now state.now
+        , credits = new <> (state.credits `Map.intersection` kinds sheets)
+        }
+    where
+        kinds held = Map.fromList [(sheet.kind, now + 120) | sheet <- Map.elems held]
+        new = kinds sheets `Map.difference` kinds state.sheets
+
+-- | The sheets that the display needs.
+needs :: State -> Needed
+needs state = neededBy state.size state.camera
 
 heardAt :: Report -> Double
 heardAt = \case
@@ -228,7 +307,8 @@ centered state = case ((mapOf state.mode).centering, state.tracking.fix) of
 
 -- | The advisories in force.
 active :: State -> Set Advisory
-active state = advisories state.now state.tracking (Map.keysSet state.credits)
+active state =
+    advisories state.now state.tracking (trouble state.sheets (needs state) state.downloads) (Map.keysSet state.credits)
 
 -- | The map as MapLibre has it, in whole dp.
 mapSize :: Size -> Size
@@ -312,7 +392,7 @@ tapped = \case
 
 pressed :: Action -> State -> State
 pressed action state =
-    (if action == ToggleCenter then centered else id)
+    (case action of ToggleCenter -> centered; DeleteMaps -> emptying; _ -> id)
         state
             { mode
             , camera = case (mapOf mode).orientation of
@@ -322,6 +402,13 @@ pressed action state =
             }
     where
         mode = press action state.mode
+        emptying now =
+            now
+                { sheets = Map.empty
+                , credits = Map.empty
+                , emptied = now.emptied + 1
+                , downloads = noDownloads{number = now.downloads.number}
+                }
 
 -- | A drag up in a menu by these dp.
 dragMenu :: Menu -> Double -> State -> State
@@ -352,6 +439,7 @@ screen state =
         , Shell.hue = state.hue
         , Shell.brightness = state.brightness
         , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)
+        , Shell.mapPercent = mapPercent state.downloads
         , Shell.advisories = advisoryText <$> Set.toList (active state `Set.difference` state.cleared)
         , Shell.scrolled = state.scrolled
         , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing

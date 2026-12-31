@@ -9,8 +9,14 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
-import System.Directory (createDirectory, createDirectoryIfMissing, getTemporaryDirectory, removePathForcibly)
-import System.FilePath (takeDirectory, (</>))
+import System.Directory
+    ( createDirectory
+    , createDirectoryIfMissing
+    , getTemporaryDirectory
+    , listDirectory
+    , removePathForcibly
+    )
+import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO (hClose, openTempFile)
 import Test.Tasty (TestTree, testGroup, withResource)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
@@ -51,16 +57,29 @@ tests =
                 put "10/9/290/122/contours.pmtiles" (header 1)
                 put "10/9/290/125/map.pmtiles" (header 1)
                 put "10/9/290/125/contours.pmtiles" (header 1)
+                put "10/9/290/125/elevation.pmtiles" (header 2)
                 put "10/9/290/123/elevation.pmtiles" (header 2)
                 put "10/9/290/124/map.pmtiles" "half"
                 put "10/notes/1/1/map.pmtiles" (header 1)
                 found <- sheetsUnder root
                 found
                     @?= Map.fromList
-                        [ (world, Held{map = root </> "10/0/0/0/map.pmtiles", kind = Vector, contours = Nothing})
-                        , (fine, Held{map = root </> "10/9/290/122/map.pmtiles", kind = Raster, contours = Nothing})
-                        , (fine{row = 125}, Held{map = root </> "10/9/290/125/map.pmtiles", kind = Vector, contours = Just (root </> "10/9/290/125/contours.pmtiles")})
+                        [ (world, Held{map = root </> "10/0/0/0/map.pmtiles", kind = Vector, contours = Nothing, elevation = Nothing})
+                        , (fine, Held{map = root </> "10/9/290/122/map.pmtiles", kind = Raster, contours = Nothing, elevation = Nothing})
+                        , (fine{row = 125}, Held{map = root </> "10/9/290/125/map.pmtiles", kind = Vector, contours = Just (root </> "10/9/290/125/contours.pmtiles"), elevation = Just (root </> "10/9/290/125/elevation.pmtiles")})
                         ]
+        , withResource temporary removePathForcibly $ \directory ->
+            testCase "a new directory of sheets is the newest, empty and the only one left, whatever the clock says" $ do
+                root <- (</> "maps") <$> directory
+                first <- startAnew root 100
+                newest root >>= (@?= Just first)
+                ByteString.writeFile (first </> "file") ""
+                second <- startAnew root 90
+                assertBool "another" (second /= first)
+                newest root >>= (@?= Just second)
+                deleteOld root
+                listDirectory root >>= (@?= [takeFileName second])
+                listDirectory second >>= (@?= [])
         , testCase "a raster sheet is one layer, between the background and what dims it" $
             layerIds (Map.singleton world (held Raster)) @?= ["background", "0/0/0", dimLayer, "here/accuracy", "here/ownpos"]
         , testCase "the finer sheets are over the coarser" $
@@ -103,7 +122,7 @@ tests =
 
 -- | A sheet of a kind, without contours.
 held :: Kind -> Held
-held kind = Held{map = "/sheet", kind, contours = Nothing}
+held kind = Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing}
 
 layersOf :: Map Sheet Held -> [KeyMap.KeyMap Value]
 layersOf sheets = case decode (encode (style sheets 0.5)) of

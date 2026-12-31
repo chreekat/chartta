@@ -21,9 +21,13 @@ common shared
         , base
         , bytestring
         , containers
+        , crypton
         , direct-sqlite
         , directory
         , filepath
+        , http-client
+        , http-client-tls
+        , http-types
         , text
 
 -- All but what needs Android.
@@ -35,7 +39,9 @@ library
         Chartta.Archive
         Chartta.Camera
         Chartta.Credits
+        Chartta.Downloads
         Chartta.Drawing
+        Chartta.Fetch
         Chartta.Geo
         Chartta.Hand
         Chartta.Look
@@ -61,6 +67,7 @@ library phone
         Phone.Map
         Phone.Overlay
         Phone.Position
+        Phone.Sheets
 
 test-suite tests
     import: shared
@@ -69,6 +76,8 @@ test-suite tests
     main-is: Main.hs
     other-modules:
         CameraTest
+        DownloadsTest
+        FetchTest
         HandTest
         ModeTest
         SheetsTest
@@ -78,6 +87,7 @@ test-suite tests
         TrackingTest
     build-depends:
         , chartta
+        , network
         , tasty
         , tasty-hunit
         , tasty-quickcheck
