@@ -72,6 +72,16 @@ tests =
                 (land, rest) = span (`notElem` lines') (layerIds sheets)
             last land @?= "9/290/122/military"
             take 4 rest @?= lines' <> ["9/290/122/water"]
+        , testCase "contours come no closer together than the sheet has them" $ do
+            let closest sheet =
+                    [ last (toList steps)
+                    | layer <- layersOf (Map.singleton sheet (held Vector :: Held){contours = Just "/contours"})
+                    , KeyMap.lookup "id" layer == Just (String (sheetName sheet <> "/contours/contour"))
+                    , Just (Array filter') <- [KeyMap.lookup "filter" layer]
+                    , [_, Array remainder, _] <- [toList filter']
+                    , [_, _, Array steps] <- [toList remainder]
+                    ]
+            map closest [world, coarse, fine] @?= [[Number 500], [Number 100], [Number 5]]
         , testCase "the style reaches no network" $ do
             let json = show (encode (style (Map.fromList [(world, held Vector), (fine, held Raster)]) 1))
             assertBool json (not ("http" `isInfixOf` json))
