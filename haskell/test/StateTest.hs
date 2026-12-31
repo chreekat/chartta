@@ -426,6 +426,9 @@ tests =
             snd (storing kept WentAway) @?= []
             map told [made, failed, fst (step failed (Ticked 2 noon)), fst (storing failed CameUp)] @?= [False, True, True, False]
             snd (step made SaveFailed) @?= []
+            -- With the phone in a pocket, nothing else comes.
+            [changes | Save changes <- snd (step failed (Reported (fixed 1 here)))] @?= [changes | Save changes <- snd (step failed WentAway)]
+            [changes | Save changes <- snd (step failed (Reported (fixed 1 here)))] == [] @?= False
         , testCase "a tap that strays a little picks its point and leaves the map where it was" $ do
             let points = Map.singleton 1 (object ["lat" .= beginning.center.lat, "lon" .= beginning.center.lon])
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points Map.empty)
