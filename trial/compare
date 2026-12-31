@@ -55,6 +55,10 @@ lay() {
     if [[ $1 = haskell ]]; then
         # It opens where it was left, so every run starts it afresh.
         adb shell pm clear "$(package haskell)" > /dev/null
+        # That takes back what the app was allowed too, and it would ask.
+        for permission in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
+            adb shell pm grant "$(package haskell)" android.permission.$permission
+        done
         adb shell am start -W -n "$(activity haskell)" > /dev/null
         sleep 4
         adb shell am force-stop "$(package haskell)"
