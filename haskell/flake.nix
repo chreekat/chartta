@@ -42,6 +42,7 @@
         packages.http-client
         packages.http-client-tls
         packages.http-types
+        packages.zlib
       ];
 
       app = haskellApp {
@@ -111,6 +112,7 @@
         root = ./..;
         fileset = pkgs.lib.fileset.unions [
           ../LICENSE
+          ../app/test/elevation/taivaskero.pmtiles
           ../app/test/store/corpus
           ./LICENSE
           ./chartta.cabal
