@@ -7,7 +7,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
-import Test.Tasty.QuickCheck (Property, choose, elements, forAll, testProperty, (===))
+import Test.Tasty.QuickCheck (Gen, Property, choose, elements, forAll, listOf, testProperty, (===))
 
 import Chartta.Camera (Place (..))
 import Chartta.Documents
@@ -48,7 +48,15 @@ tests =
                 (documents [(1, [("type", String "waypoint"), ("label", String "A")])])
                 (documents [(1, [("type", String "parking"), ("label", String "B")]), (2, [("type", String "parking")])])
                 @?= Edits{patches = documents [(1, [("label", String "B")]), (2, [("type", String "parking")])], deleted = Set.empty}
+        , testProperty "once a save is made there is nothing left to save" $
+            forAll someDocuments $ \before -> forAll someDocuments $ \after ->
+                forAll (Map.fromList <$> listOf ((,Set.singleton "type") <$> choose (1, 3))) $ \foreign' ->
+                    editsOf foreign' (edited (editsOf foreign' before after) before) after === unchanged
         ]
+    where
+        someDocuments :: Gen (Map Int Document)
+        someDocuments = Map.fromList <$> listOf ((,) <$> choose (1, 3) <*> (Map.fromList <$> listOf member))
+        member = (,) <$> elements ["type", "label"] <*> elements [String "A", String "B", Null]
 
 pointReadBack :: Property
 pointReadBack =

@@ -2,16 +2,18 @@
 -- shows and saves what comes of them, all on Android's main thread.
 module App (handler) where
 
-import Application (Event (..), Handler, application)
+import Application (Event (..), Handler, application, note)
 import Control.Exception (IOException, onException, try)
 import Control.Monad (unless, when, (<=<))
 import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int32)
+import Data.List (partition)
 import Data.Maybe (isJust)
 import Data.Text qualified as Text
 import Data.Traversable (for)
+import Database.SQLite3 (SQLError)
 import JNI (Env, Object, Value (..))
 import JNI qualified
 
@@ -213,8 +215,11 @@ goOn env app event = do
         awaited = case event of State.Framed _ -> True; _ -> False
     writeIORef app.state after
     when awaited (changing app (\window -> pure window{shows = window.shows{awaiting = False}}))
+    -- Whatever fails after it, a save is made.
+    let (saves, others) = partition (\case Save _ -> True; _ -> False) effects
+    traverse_ (perform env app) saves
     present env app
-    traverse_ (perform env app) effects
+    traverse_ (perform env app) others
 
 -- | Has the map draw the sheets there are now.
 restyled :: Env -> App -> IO ()
@@ -232,7 +237,10 @@ restyled env app =
 
 perform :: Env -> App -> Effect -> IO ()
 perform env app = \case
-    Save changes -> write app.store changes
+    Save changes ->
+        try (write app.store changes) >>= \case
+            Left (failure :: SQLError) -> note env ("Not saved: " <> Text.pack (show failure))
+            Right () -> goOn env app (State.Saved changes)
     FindSheets -> do
         found <- Sheets.sheetsNow app.fetcher
         now <- sinceStart env

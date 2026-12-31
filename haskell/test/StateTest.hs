@@ -32,7 +32,7 @@ import Chartta.Settings (settingsDoc, settingsFrom)
 import Chartta.Sheets (Held (..), Sheet (..))
 import Chartta.Shell (Screen (..))
 import Chartta.State
-import Chartta.Store (Changes (..))
+import Chartta.Documents (Changes (..))
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tracking (Fix (..), Freshness (..), Report (..), Trouble (..))
 import ShellTest (middleOf, shownIn)
@@ -61,7 +61,14 @@ after :: [Event] -> State -> (State, [Map Text Value])
 after events state = foldl next (state, []) events
     where
         next (now, saved) event =
-            let (then', effects) = step now event in (then', saved <> [changes.settings | Save changes <- effects])
+            let (then', changes) = storing now event in (then', saved <> map (.settings) changes)
+
+-- | The state after this event and the saves it asks for, which all succeed.
+storing :: State -> Event -> (State, [Changes])
+storing state event = (foldl (\now it -> fst (step now (Saved it))) next changes, changes)
+    where
+        (next, effects) = step state event
+        changes = [it | Save it <- effects]
 
 touch :: Double -> Change -> Point -> Event
 touch time change at = Touched Touch{time, change, fingers = Map.singleton 0 at}
