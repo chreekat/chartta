@@ -37,8 +37,9 @@ The first regions of interest are Finland, Britain and mainland Portugal.
 
 - Elevation finer than about 10 m on the ground. The format leaves room
   for it; 3D terrain would be the reason to add it.
-- Hillshade, contours of our own, and a tilted or 3D map. They draw from
-  the same elevation data and can follow; none is planned here.
+- Hillshade and a tilted or 3D map. They draw from the same elevation data
+  and can follow; neither is planned here.
+- Contours of our own: [contours.md](contours.md).
 - Where the sheets are hosted: [chart-chartta-fi.md](chart-chartta-fi.md).
 - Nonfree elevation data. Open data covers the three regions; the gap is
   the Scottish Highlands, which Scotland's own LiDAR program is flying
@@ -113,8 +114,6 @@ before it is shown beside these.
 
 ## Open questions
 
-- **Contours outside Finland.** The OpenStreetMap map has none. Making
-  them from the elevation data in the pipeline is the likely way.
 - **The sheet's size.** Whether the grids at zooms 6 and 9 are the right
   ones.
 - **Scotland beyond the LiDAR.** Whether Mapterhorn's entry covers more
