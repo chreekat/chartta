@@ -1,6 +1,8 @@
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
-module Chartta.State (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts) where
+module Chartta.State
+    (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts, pointMarks)
+where
 
 import Data.Aeson (Value)
 import Data.Map.Strict (Map)
@@ -19,10 +21,13 @@ import Chartta.Camera
     , centerOn
     , faceNorth
     , metersPerDp
+    , onDisplay
     , pan
     , within
     , zoomBy
     )
+import Chartta.Clock (Clock)
+import Chartta.Documents (Document, Edits (..), editsOf, pointDocument, pointFrom, unchanged)
 import Chartta.Downloads
     ( Coming (..)
     , Downloads (..)
@@ -39,7 +44,8 @@ import Chartta.Downloads
     )
 import Chartta.Fetch (Failure)
 import Chartta.Hand (Change (..), Glide (..), Hold, Touch (..), drag, glideOn, grab, speedOf, wheel)
-import Chartta.Look (adjustBrightness, adjustHue, gridSquare, gridStatus, initialBrightness, initialHue)
+import Chartta.Look (adjustBrightness, adjustHue, chromeInk, gridSquare, gridStatus, initialBrightness, initialHue)
+import Chartta.Marks (Mark, marks, pick)
 import Chartta.Mode
     ( Action (..)
     , Centering (..)
@@ -47,15 +53,22 @@ import Chartta.Mode
     , Menu (..)
     , Mode (..)
     , Orientation (..)
+    , SubPage (..)
+    , keepReviewing
     , mapOf
     , press
+    , review
+    , reviewed
     , showsPosition
     )
+import Chartta.Points (Points)
+import Chartta.Review (reviewLines)
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
 import Chartta.Sheets (Held (..), Sheet)
 import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
 import Chartta.Shell qualified as Shell
+import Chartta.Store (Changes (..))
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tracking
     ( Fix (..)
@@ -76,6 +89,7 @@ data State = State
     , camera :: Camera
     , hand :: Hand
     , scrolled :: Double
+    , points :: Points
     , sheets :: Map Sheet Held
     , credits :: Map Kind Double
       -- ^ Whose the map is, each until it has been shown for long enough.
@@ -93,16 +107,21 @@ data State = State
       -- ^ Those in force that the user has cleared.
     , now :: Double
       -- ^ The time as last heard: see 'Event'.
+    , clock :: Clock
     , inSight :: Bool
     , asRead :: Settings
-    , saved :: Map Text Value
+    , notUnderstood :: Map Int (Set Text)
+      -- ^ The members of the points' documents that this build must leave alone.
+    , saved :: Document
+    , savedPoints :: Map Int Document
     }
     deriving (Eq, Show)
 
 -- | What the fingers are at, or what a swipe left moving.
 data Hand
     = Idle
-    | OnMap Hold
+    | -- | With where the finger landed, while it may be for a tap.
+      OnMap Hold (Maybe Point)
     | OnTarget Pressing
     | -- | The touch has nothing more to do.
       Spent
@@ -130,7 +149,7 @@ data Event
     | -- | The display is about to be drawn; heard while something moves.
       Framed Double
     | -- | Every second or so, while the app can be seen.
-      Ticked Double
+      Ticked Double Clock
     | -- | The app can be seen from now on.
       CameUp
     | -- | The app is no longer to be seen.
@@ -150,8 +169,8 @@ data Event
 
 -- | What an event has the phone do, besides showing what the state is.
 data Effect
-    = -- | Write these settings to the store.
-      Save (Map Text Value)
+    = -- | Write these to the store.
+      Save Changes
     | -- | Look for the sheets on the phone, and tell what was 'Found'.
       FindSheets
     | -- | Draw the map anew: it has other sheets than before.
@@ -167,10 +186,10 @@ data Effect
       AskForPosition
     deriving (Eq, Show)
 
--- | The app as it opens, with these settings, and whether there is a service
--- to fetch sheets from.
-started :: Bool -> Settings -> State
-started served settings = state{saved = document state}
+-- | The app as it opens at this time, with these settings and points'
+-- documents, and whether there is a service to fetch sheets from.
+started :: Clock -> Bool -> Settings -> Map Int Value -> State
+started clock served settings documents = state{saved = document state, savedPoints = pointDocument <$> state.points}
     where
         state =
             State
@@ -181,6 +200,7 @@ started served settings = state{saved = document state}
                 , camera
                 , hand = Idle
                 , scrolled = 0
+                , points = fst <$> found
                 , sheets = Map.empty
                 , credits = Map.empty
                 , downloads = noDownloads
@@ -191,13 +211,17 @@ started served settings = state{saved = document state}
                 , asked = False
                 , cleared = Set.empty
                 , now = 0
+                , clock
                 , inSight = False
                 , asRead = settings
+                , notUnderstood = snd <$> found
                 , saved = Map.empty
+                , savedPoints = Map.empty
                 }
         camera = valueOr beginning settings.camera
+        found = Map.mapMaybe pointFrom documents
 
-document :: State -> Map Text Value
+document :: State -> Document
 document state = settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
 
 -- | The state after an event, and what the phone is to do. Settings are saved
@@ -207,7 +231,13 @@ step :: State -> Event -> (State, [Effect])
 step before event
     | after.hand `elem` [Idle, Spent]
     , not passing =
-        (after{saved = now}, others <> [Save changed | not (Map.null changed)])
+        ( after
+            { saved = now
+            , savedPoints = nowPoints
+            , notUnderstood = after.notUnderstood `Map.withoutKeys` edits.deleted
+            }
+        , others <> [Save Changes{settings = changed, points = edits} | not (Map.null changed && edits == unchanged)]
+        )
     | otherwise = (after, others)
     where
         after = settled (wanting (happened event before))
@@ -220,16 +250,22 @@ step before event
             state.served && state.found && state.hand `elem` [Idle, Spent] && case event of
                 Fetched _ _ _ -> True
                 _ -> state.inSight
-        settled state = state{cleared = state.cleared `Set.intersection` active state}
+        settled state =
+            state
+                { cleared = state.cleared `Set.intersection` active state
+                , mode = keepReviewing state.points state.mode
+                }
         passing = case event of
             Reported _ -> True
-            Ticked _ -> True
+            Ticked _ _ -> True
             Came _ _ -> True
             Fetched _ _ _ -> True
             _ -> False
         now = document after
         drawn state = Map.map (\held -> (held.map, held.kind, held.contours)) state.sheets
         changed = settingsChanged after.asRead after.saved now
+        nowPoints = pointDocument <$> after.points
+        edits = editsOf after.notUnderstood after.savedPoints nowPoints
         others =
             [FindSheets | CameUp <- [event]]
                 <> [EmptyMaps | after.emptied /= before.emptied]
@@ -253,7 +289,7 @@ happened event state = case event of
     CameUp -> state{inSight = True, downloads = askAnew state.downloads}
     CameToFront -> state
     WentAway -> state{hand = Idle, inSight = False}
-    Ticked now -> state{now, credits = Map.filter (> now) state.credits}
+    Ticked now clock -> state{now, clock, credits = Map.filter (> now) state.credits}
     Reported (Unavailable Refused) | not state.asked -> state{asked = True}
     Reported report -> centered state{tracking = track report state.tracking, now = max state.now (heardAt report)}
     Found now sheets -> having now sheets state{found = True}
@@ -324,18 +360,37 @@ touched touch state = case (touch.change, state.hand) of
         , Just at <- Map.lookup finger touch.fingers ->
             state
                 { hand = case targetAt (screen state) at of
-                    Nothing -> OnMap (grab touch)
+                    -- One that stops a glide is for nothing more.
+                    Nothing -> OnMap (grab touch) (if moving state then Nothing else Just at)
                     Just target ->
                         OnTarget Pressing{target, finger, from = at, trail = [(touch.time, at)], dragging = False}
                 }
-    (_, OnMap hold) ->
-        let act = case (mapOf state.mode).centering of Loose -> drag; OnPosition -> wheel
-            (next, camera) = act (mapSize state.size) (mapOf state.mode).orientation touch hold state.camera
-         in state{camera, hand = either (maybe Idle MapGlides) OnMap next}
+    (_, OnMap hold landed)
+        | Lifted finger <- touch.change
+        , Just at <- Map.lookup finger touch.fingers
+        , Just _ <- still landed
+        , Just act <- mapTap state.mode ->
+            (act at state){hand = Idle}
+        | otherwise ->
+            let act = case (mapOf state.mode).centering of Loose -> drag; OnPosition -> wheel
+                (next, camera) = act (mapSize state.size) (mapOf state.mode).orientation touch hold state.camera
+             in state{camera, hand = either (maybe Idle MapGlides) (`OnMap` still landed) next}
     (_, OnTarget pressing) -> onTarget touch pressing state
     (Lifted _, Spent) | Map.size touch.fingers <= 1 -> state{hand = Idle}
     (Cancelled, Spent) -> state{hand = Idle}
     _ -> state
+    where
+        -- Where the finger landed, while it is alone and has not gone far.
+        still landed = case (landed, Map.elems touch.fingers) of
+            (Just from, [at]) | not (strayed from at) -> Just from
+            _ -> Nothing
+
+-- | What a tap on the map does, if anything, by where it is.
+mapTap :: Mode -> Maybe (Point -> State -> State)
+mapTap = \case
+    MapMode MapPage{subPage = PointSubPage _} -> Just $ \at state ->
+        state{mode = maybe id review (pick (onDisplay (mapSize state.size) state.camera) state.points at) state.mode}
+    _ -> Nothing
 
 -- | What the finger that landed on a target does.
 onTarget :: Touch -> Pressing -> State -> State
@@ -354,7 +409,7 @@ onTarget touch pressing state = case touch.change of
                 state{hand = OnTarget pressing{trail = (touch.time, at) : take 20 pressing.trail, dragging}}
             where
                 dragging = pressing.dragging || far
-                far = max (abs (at.x - pressing.from.x)) (abs (at.y - pressing.from.y)) > slop
+                far = strayed pressing.from at
                 up point = pressing.from.y - point.y
                 upTo = if dragging then up at else 0
                 upFrom
@@ -377,6 +432,11 @@ onTarget touch pressing state = case touch.change of
             _ -> after
             where
                 lifted = after{hand = if Map.size touch.fingers <= 1 then Idle else Spent}
+
+-- | Whether a finger that landed at the first point and is at the second has
+-- gone too far for a tap.
+strayed :: Point -> Point -> Bool
+strayed from at = max (abs (at.x - from.x)) (abs (at.y - from.y)) > slop
 
 -- | How far a finger may stray in a tap, in dp.
 slop :: Double
@@ -446,7 +506,14 @@ screen state =
         , Shell.scrolled = state.scrolled
         , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing
         , Shell.positionFreshness = freshness state.now state.tracking
+        , Shell.review = do
+            index <- reviewed state.mode
+            reviewLines state.clock ((.place) <$> state.tracking.fix) Nothing index <$> Map.lookup index state.points
         }
+
+-- | The user's points as the map shows them.
+pointMarks :: State -> [Mark]
+pointMarks state = marks (chromeInk state.hue) (foldMap Set.singleton (reviewed state.mode)) state.points
 
 -- | The phone's position as the map shows it: its accuracy only beside the
 -- window that has the number, and only while it says anything.

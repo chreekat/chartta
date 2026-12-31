@@ -66,6 +66,8 @@ tests =
                     a = turned * pi / 180
                  in pixel display after camera.center
                         `close` Point{x = to.x + x * cos a - y * sin a, y = to.y + x * sin a + y * cos a}
+        , testProperty "a place is where the camera shows it" $ \(AnyCamera camera) (AnyCamera other) ->
+            onDisplay display camera other.center `close` pixel display camera other.center
         , testCase "a twist turns the display's top the other way" $
             (follow display (Grip middle 100) (Grip middle 100) 30 beginning).bearing @?= 330
         , testProperty "zooming keeps the center" $ \(AnyCamera camera) -> (zoomBy display 1 camera).center === camera.center

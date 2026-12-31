@@ -1,6 +1,6 @@
 -- | Following the phone's position, from one source at a time, in a service
 -- that goes on out of sight: Following.java.
-module Phone.Position (Follower, isFollower, allowed, ask, start, follow, unfollow, heard, sinceStart) where
+module Phone.Position (Follower, isFollower, allowed, ask, start, follow, unfollow, heard) where
 
 import Data.Foldable (traverse_)
 import Data.Int (Int32, Int64)
@@ -10,6 +10,7 @@ import JNI qualified
 
 import Chartta.Camera (Place (..))
 import Chartta.Tracking (Fix (..), Report (..), Trouble (..))
+import Phone.Clock (sinceStart)
 
 -- | The service, and what Android tells positions to.
 data Follower = Follower{service, listener :: Object}
@@ -80,20 +81,17 @@ heard env number told = case number of
         lon <- JNI.call env told "getLongitude" "()D" []
         known <- JNI.call env told "hasAccuracy" "()Z" []
         accuracy <- JNI.call env told "getAccuracy" "()F" [] :: IO Float
-        at <- seconds <$> JNI.call env told "getElapsedRealtimeNanos" "()J" []
+        at <- JNI.call env told "getElapsedRealtimeNanos" "()J" [] :: IO Int64
         pure
             ( Just
                 ( Fixed
-                    Fix{place = Place{lat, lon}, accuracy = if known then Just (realToFrac accuracy) else Nothing, at}
+                    Fix
+                        { place = Place{lat, lon}
+                        , accuracy = if known then Just (realToFrac accuracy) else Nothing
+                        , at = fromIntegral at / 1e9
+                        }
                 )
             )
     21 -> Just . Following <$> sinceStart env
     22 -> pure (Just (Unavailable Off))
     _ -> pure Nothing
-
--- | In seconds, the phone's sleep included.
-sinceStart :: Env -> IO Double
-sinceStart env = seconds <$> JNI.callStatic env "android/os/SystemClock" "elapsedRealtimeNanos" "()J" []
-
-seconds :: Int64 -> Double
-seconds nanoseconds = fromIntegral nanoseconds / 1e9

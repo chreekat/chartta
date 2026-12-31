@@ -4,7 +4,7 @@ module App (handler) where
 
 import Application (Event (..), Handler, application)
 import Control.Exception (IOException, onException, try)
-import Control.Monad (unless, when)
+import Control.Monad (unless, when, (<=<))
 import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -17,13 +17,16 @@ import JNI qualified
 
 import Chartta.Camera (Camera)
 import Chartta.Fetch (serviceIn)
+import Chartta.Marks (Mark)
 import Chartta.Settings (settingsFrom)
 import Chartta.Shell (Screen, drawing)
-import Chartta.State (Effect (..), State (..), moving, screen, started, step, whereabouts)
+import Chartta.State (Effect (..), State (..), moving, pointMarks, screen, started, step, whereabouts)
 import Chartta.State qualified as State
-import Chartta.Store (Store, closeStore, openStore, readSettings, writeSettings)
+import Chartta.Store (Store, closeStore, openStore, readPoints, readSettings, write)
 import Chartta.Style (Whereabouts, style)
+import Chartta.Symbols (symbols)
 import Chartta.Tracking (Report (..), Trouble (..))
+import Phone.Clock (clockNow, sinceStart)
 import Phone.Map (Chart (..))
 import Phone.Map qualified as Chart
 import Phone.Overlay (Overlay (..))
@@ -55,6 +58,7 @@ data Styled = Styled
     { object :: Object
     , brightness :: Maybe Double
     , here :: Maybe Whereabouts
+    , marks :: [Mark]
     }
 
 -- | What of the state a window has been told, once it has been.
@@ -75,10 +79,12 @@ opened env context = do
     outside <- path =<< JNI.call env context "getExternalFilesDir" "(Ljava/lang/String;)Ljava/io/File;" [L JNI.none]
     store <- openStore (inside <> "/chartta.sqlite")
     settings <- settingsFrom <$> readSettings store
+    points <- readPoints store
+    clock <- clockNow env
     -- Only adb can write there: README.md.
     service <- (serviceIn =<<) <$> optional (ByteString.readFile (Text.unpack outside <> "/chart.json"))
     fetcher <- Sheets.fetcher service (Text.unpack (if isJust service then inside else outside) <> "/maps")
-    state <- newIORef (started (isJust service) settings)
+    state <- newIORef (started clock (isJust service) settings points)
     window <- newIORef Nothing
     follower <- newIORef Nothing
     pure App{store, fetcher, state, window, follower}
@@ -140,11 +146,11 @@ toldBy :: Env -> App -> Int32 -> Object -> IO ()
 toldBy env app number told = do
     Overlay.heard env number told
         >>= traverse_
-            ( goOn env app . \case
-                Overlay.Sized size -> State.Resized size
-                Overlay.Touches touch -> State.Touched touch
-                Overlay.Frame time -> State.Framed time
-                Overlay.Second time -> State.Ticked time
+            ( goOn env app <=< \case
+                Overlay.Sized size -> pure (State.Resized size)
+                Overlay.Touches touch -> pure (State.Touched touch)
+                Overlay.Frame time -> pure (State.Framed time)
+                Overlay.Second time -> State.Ticked time <$> clockNow env
             )
     Chart.heard env number told
         >>= traverse_
@@ -158,9 +164,9 @@ toldBy env app number told = do
                     restyled env app
                 Chart.Styled styled -> do
                     changing app $ \window -> do
-                        Chart.addSymbols env window.chart styled
+                        Chart.addSymbols env window.chart styled symbols
                         object <- JNI.keep env styled
-                        pure window{styled = Just Styled{object, brightness = Nothing, here = Nothing}}
+                        pure window{styled = Just Styled{object, brightness = Nothing, here = Nothing, marks = []}}
                     present env app
             )
 
@@ -226,10 +232,10 @@ restyled env app =
 
 perform :: Env -> App -> Effect -> IO ()
 perform env app = \case
-    Save settings -> writeSettings app.store settings
+    Save changes -> write app.store changes
     FindSheets -> do
         found <- Sheets.sheetsNow app.fetcher
-        now <- Position.sinceStart env
+        now <- sinceStart env
         goOn env app (State.Found now found)
     DrawSheets -> restyled env app
     Fetch number piece ->
@@ -237,7 +243,7 @@ perform env app = \case
             app.fetcher
             piece
             (\env' percent -> goOn env' app (State.Came number percent))
-            (\env' outcome -> Position.sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome))
+            (\env' outcome -> sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome))
     EmptyMaps -> Sheets.emptied app.fetcher
     FollowPosition -> onActivity $ \activity -> do
         allowed <- Position.allowed env activity
@@ -263,7 +269,9 @@ present env app = do
             brightness <- telling (Just it.object) it.brightness state.brightness (Chart.dim env)
             let here = whereabouts state
             unless (here == it.here) (Chart.showHere env it.object here)
-            pure Styled{object = it.object, brightness, here}
+            let marks = pointMarks state
+            unless (marks == it.marks) (Chart.showPoints env window.chart it.object it.marks marks)
+            pure Styled{object = it.object, brightness, here, marks}
         when (moving state && not known.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window

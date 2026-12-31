@@ -1,22 +1,25 @@
 -- | MapLibre's map view. The core has the camera and takes the gestures; this
 -- only shows what it is told.
 module Phone.Map
-    (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim, addSymbols, showHere)
+    (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim, addSymbols, showHere, showPoints)
 where
 
 import Application (note)
+import Control.Monad (unless)
 import Data.Aeson (Value, encode)
 import Data.ByteString.Lazy qualified as Lazy
 import Data.Foldable (for_)
 import Data.Int (Int32)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding (decodeUtf8)
 import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera (..), Place (..), Size (..))
-import Chartta.Style (Whereabouts, dimLayer, dimness, hereData, hereSource)
-import Chartta.Symbols (Symbol (..), symbols)
+import Chartta.Marks (Mark (..))
+import Chartta.Style (Whereabouts, dimLayer, dimness, hereData, hereSource, pointData, pointSource)
+import Chartta.Symbols (Symbol (..))
 import Phone.Drawing (drawingFor)
 
 data Chart = Chart
@@ -133,9 +136,10 @@ dim env styled brightness = do
             :: IO Object
     change env styled dimLayer property
 
--- | Gives a Style the pictures that its layers ask for.
-addSymbols :: Env -> Chart -> Object -> IO ()
-addSymbols env chart styled = for_ symbols $ \symbol -> do
+-- | Gives a Style the pictures of these symbols, in place of any with their
+-- names.
+addSymbols :: Env -> Chart -> Object -> [Symbol] -> IO ()
+addSymbols env chart styled symbols = for_ symbols $ \symbol -> do
     drawing <- drawingFor env chart.view symbol.shapes
     picture <-
         JNI.call env drawing "picture" "(DD)Landroid/graphics/Bitmap;" [D symbol.size.width, D symbol.size.height]
@@ -145,12 +149,28 @@ addSymbols env chart styled = for_ symbols $ \symbol -> do
 
 -- | Shows where the phone is.
 showHere :: Env -> Object -> Maybe Whereabouts -> IO ()
-showHere env styled whereabouts = do
-    name <- JNI.string env hereSource
+showHere env styled whereabouts = give env styled hereSource (hereData whereabouts)
+
+-- | Shows these of the user's points in a Style that shows those.
+showPoints :: Env -> Chart -> Object -> [Mark] -> [Mark] -> IO ()
+showPoints env chart styled before now = do
+    let named marks = Map.fromList [(mark.symbol.name, mark.symbol) | mark <- marks]
+        had = named before
+        needed = named now
+    addSymbols env chart styled [symbol | (name, symbol) <- Map.toList needed, Map.lookup name had /= Just symbol]
+    unless (pointData before == pointData now) (give env styled pointSource (pointData now))
+    for_ (Map.keys (had `Map.difference` needed)) $ \name -> do
+        name' <- JNI.string env name
+        JNI.run env styled "removeImage" "(Ljava/lang/String;)V" [L name']
+
+-- | Gives a source of a Style this GeoJSON to draw from.
+give :: Env -> Object -> Text -> Data.Aeson.Value -> IO ()
+give env styled sourceName places = do
+    name <- JNI.string env sourceName
     source <-
         JNI.call env styled "getSource" "(Ljava/lang/String;)Lorg/maplibre/android/style/sources/Source;" [L name]
             :: IO Object
-    json <- JNI.string env (decodeUtf8 (Lazy.toStrict (encode (hereData whereabouts))))
+    json <- JNI.string env (decodeUtf8 (Lazy.toStrict (encode places)))
     JNI.run env source "setGeoJson" "(Ljava/lang/String;)V" [L json]
 
 -- | Gives the layer of a Style with this id a PropertyValue.

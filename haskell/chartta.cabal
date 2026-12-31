@@ -33,6 +33,7 @@ common shared
         , http-client-tls
         , http-types
         , text
+        , time
 
 -- All but what needs Android.
 library
@@ -43,14 +44,21 @@ library
         Chartta.Archive
         Chartta.Camera
         Chartta.Certificates
+        Chartta.Clock
         Chartta.Credits
+        Chartta.Declination
+        Chartta.Documents
         Chartta.Downloads
         Chartta.Drawing
         Chartta.Fetch
         Chartta.Geo
         Chartta.Hand
         Chartta.Look
+        Chartta.MagneticModel
+        Chartta.Marks
         Chartta.Mode
+        Chartta.Points
+        Chartta.Review
         Chartta.Settings
         Chartta.Sheets
         Chartta.Shell
@@ -74,6 +82,7 @@ library phone
     hs-source-dirs: src
     other-modules:
         App
+        Phone.Clock
         Phone.Drawing
         Phone.Map
         Phone.Overlay
@@ -88,10 +97,12 @@ test-suite tests
     other-modules:
         CameraTest
         CertificatesTest
+        DocumentsTest
         DownloadsTest
         FetchTest
         HandTest
         ModeTest
+        PointsTest
         SheetsTest
         ShellTest
         StateTest

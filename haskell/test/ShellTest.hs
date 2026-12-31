@@ -34,13 +34,18 @@ shownWith lines' mode =
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
         , positionFreshness = Live
+        , review = Nothing
         }
 
 -- | Every page and sub-page, with each menu that can be open there.
 modes :: [Mode]
 modes =
-    [MapMode mapPage{subPage, menu} | subPage <- [minBound ..], menu <- Nothing : (Just <$> [minBound ..])]
+    [MapMode mapPage{subPage, menu} | subPage <- subPages, menu <- Nothing : (Just <$> [minBound ..])]
         <> [LicenseMode mapPage{subPage = UtilSubPage}]
+
+-- | Every one, with nothing under review where a page can have that.
+subPages :: [SubPage]
+subPages = [NoSubPage, ShowSubPage, UtilSubPage, DeletingMaps, PointSubPage pointPage]
 
 -- | Each line of text and where it is.
 written :: [Shape] -> [(Text, Rect)]

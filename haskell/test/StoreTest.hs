@@ -17,7 +17,9 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
 import Chartta.Camera (Camera (..), Place (..))
+import Chartta.Documents (Edits (..), pointFrom, unchanged)
 import Chartta.Mode
+import Chartta.Points (PointType (..), Waypoint (..))
 import Chartta.Settings hiding (Settings (..))
 import Chartta.Settings qualified as Settings
 import Chartta.Store
@@ -35,6 +37,9 @@ withFile' = bracket create (removeFile . Text.unpack)
             (path, handle) <- (`openTempFile` "chartta.sqlite") =<< getTemporaryDirectory
             Text.pack path <$ hClose handle
 
+writeSettings' :: Store -> Map Text Value -> IO ()
+writeSettings' store settings = write store Changes{settings, points = unchanged}
+
 table :: Text
 table = "CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
 
@@ -49,19 +54,19 @@ tests =
             bracket (openStore path) closeStore $ \store -> do
                 read' <- settingsFrom <$> readSettings store
                 read'.hue @?= Absent
-                writeSettings store (Map.singleton "hue" (number 200))
+                writeSettings' store (Map.singleton "hue" (number 200))
             bracket (openStore path) closeStore $ \store -> do
                 read' <- settingsFrom <$> readSettings store
                 read'.hue @?= Known 200
         , testCase "a save keeps what this build doesn't write: other keys, and an object's other members" $
             withStore (table <> "INSERT INTO setting VALUES ('later', '1'), ('camera', '{\"zoom\": 9, \"tilt\": 30}')") $ \store -> do
-                writeSettings store (Map.fromList [("hue", number 50), ("camera", object ["zoom" .= number 12])])
+                writeSettings' store (Map.fromList [("hue", number 50), ("camera", object ["zoom" .= number 12])])
                 readSettings store
                     >>= (@?= Map.fromList [("later", number 1), ("camera", object ["zoom" .= number 12, "tilt" .= number 30]), ("hue", number 50)])
         , testCase "a value that is not JSON is skipped on reading and replaced on saving" $
             withStore (table <> "INSERT INTO setting VALUES ('hue', 'green')") $ \store -> do
                 readSettings store >>= (@?= Map.empty)
-                writeSettings store (Map.singleton "hue" (number 10))
+                writeSettings' store (Map.singleton "hue" (number 10))
                 readSettings store >>= (@?= Map.singleton "hue" (number 10))
         , testCase "opening keeps tables and rows this build doesn't know" $
             withStore "CREATE TABLE later (x); INSERT INTO later VALUES ('kept')" $ \store ->
@@ -82,7 +87,7 @@ tests =
         , testCase "the options, brightness and camera saved are the ones read back, on the main page" $
             withStore "" $ \store -> do
                 let page = mapPage{orientation = Free, centering = OnPosition, position = Shown, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
-                writeSettings store (settingsDoc 10 0.5 page camera)
+                writeSettings' store (settingsDoc 10 0.5 page camera)
                 read' <- settingsFrom <$> readSettings store
                 startingPage read' @?= page{subPage = NoSubPage}
                 read'.brightness @?= Known 0.5
@@ -115,10 +120,23 @@ tests =
             settings.camera @?= Known camera
             nav <- corpus "003-nav.sql"
             nav.hue @?= Known 200
+            points <- (`withStore` readPoints) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
+            fmap pointFrom points
+                @?= Map.fromList
+                    [ (index, Just (Waypoint{place = Place{lat, lon}, label, kind}, Set.empty))
+                    | (index, lat, lon, label, kind) <-
+                        [(1, 68, 24.1, Nothing, Start), (2, 68.05, 24.15, Just "LUNCH", Break), (4, 68.1, 24.2, Nothing, NightStop)]
+                    ]
+        , testCase "a save of points merges what changed, takes out what is null, and deletes" $
+            withStore "" $ \store -> do
+                let save edits = write store Changes{settings = Map.empty, points = edits}
+                save Edits{patches = Map.fromList [(1, Map.fromList [("lat", number 68), ("label", String "A"), ("later", number 1)]), (2, Map.empty)], deleted = Set.empty}
+                save Edits{patches = Map.fromList [(1, Map.fromList [("lat", number 69), ("label", Null)])], deleted = Set.fromList [2]}
+                readPoints store >>= (@?= Map.singleton 1 (object ["lat" .= number 69, "later" .= number 1]))
         , testCase "a save leaves a newer build's store as it was" $
             withStore (table <> "CREATE TABLE waypoint (id INTEGER PRIMARY KEY, doc TEXT NOT NULL); INSERT INTO waypoint VALUES (1, '{\"later\":1}'); INSERT INTO setting VALUES ('orientation', '\"track-up\"'), ('hue', '1')") $ \store -> do
                 asRead <- settingsFrom <$> readSettings store
-                writeSettings store (settingsChanged asRead Map.empty (settingsDoc 10 0.5 mapPage camera))
+                writeSettings' store (settingsChanged asRead Map.empty (settingsDoc 10 0.5 mapPage camera))
                 saved <- readSettings store :: IO (Map Text Value)
                 Map.lookup "orientation" saved @?= Just (String "track-up")
                 Map.lookup "hue" saved @?= Just (number 10)
