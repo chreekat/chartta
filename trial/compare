@@ -92,6 +92,7 @@ run() {
     { echo "load $(cut -d' ' -f1 /proc/loadavg)"; echo "thermal $(adb shell dumpsys thermalservice | grep -m1 'Thermal Status')"; } > "$name.txt"
     adb shell "$on_phone/moves '$layer' ${MOVES_KIND:-all}" >> "$name.txt"
     adb exec-out screencap -p > "$name-after.png"
+    adb pull $on_phone/closer.png "$name-closer.png" > /dev/null
     adb logcat -d -v monotonic -v usec -s katdroid:I flutter:I AndroidRuntime:E Mbgl:W > "$name.log"
     if [[ $app = trial* ]]; then adb exec-out cat "$(files trial)/gc.txt" > "$name.gc"; fi
     adb shell am force-stop "$(package "$app")"

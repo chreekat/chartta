@@ -10,7 +10,7 @@ module App (handler) where
 import Control.Concurrent (ThreadId, forkIO, killThread, threadDelay)
 import Control.Concurrent.MVar (MVar, newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate, finally)
-import Control.Monad (forM, forever)
+import Control.Monad (forM, forever, join)
 import Data.ByteString qualified as ByteString
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
@@ -32,8 +32,8 @@ import Marks (Ink (..), Mark (..), letters, picture, symbols)
 data App = App
     { shown :: IORef (Maybe Screen)
     , frames :: IORef [(Word64, [Double])]
-    -- ^ When Haskell heard of each, and how long its encoding and its drawing
-    -- took, in seconds, the last first.
+    -- ^ When Haskell heard of each, how long its encoding and its drawing
+    -- took, in seconds, and the zoom by then, the last first.
     , clock :: ThreadId
     , stopped :: MVar ()
     }
@@ -44,7 +44,7 @@ data Screen = Screen
     , here :: IORef (Maybe (Object, Object))
     -- ^ The sources of the position and of the disc around it.
     , ours :: IORef (Maybe Object)
-    -- ^ The map, where Haskell follows the fingers.
+    -- ^ The map, once there is one.
     , fingers :: Fingers
     }
 
@@ -210,11 +210,13 @@ happened :: Env -> App -> Event -> IO ()
 happened env app = \case
     Created activity -> do
         view' <- JNI.new env mapView "(Landroid/content/Context;)V" [L activity]
-        -- Clear of Android's bars, as in today's app.
-        JNI.run env view' "setFitsSystemWindows" "(Z)V" [Z True]
         JNI.run env view' "onCreate" "(Landroid/os/Bundle;)V" [L JNI.none]
         JNI.run env view' "setKeepScreenOn" "(Z)V" [Z True]
-        JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L view']
+        -- Keeps the map clear of Android's bars, as in today's app.
+        frame <- JNI.new env "android/widget/FrameLayout" "(Landroid/content/Context;)V" [L activity]
+        JNI.run env frame "setFitsSystemWindows" "(Z)V" [Z True]
+        JNI.run env frame "addView" "(Landroid/view/View;)V" [L view']
+        JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L frame]
         events' <- JNI.new env "net/chreekat/chartta/maptrial/MapEvents" "(Landroid/content/Context;)V" [L activity]
         screen <- Screen <$> JNI.keep env view' <*> JNI.keep env events' <*> newIORef Nothing <*> newIORef Nothing <*> still
         writeIORef (shown app) (Just screen)
@@ -234,7 +236,8 @@ happened env app = \case
     Told _ 4 times -> do
         took <- JNI.fromDoubles env times
         now <- getMonotonicTimeNSec
-        modifyIORef' (frames app) ((now, took) :)
+        zoom <- readIORef (shown app) >>= traverse (readIORef . ours) >>= traverse (\chart -> JNI.call env chart "getZoom" "()D" []) . join
+        modifyIORef' (frames app) ((now, took <> [sum zoom]) :)
     Told _ 5 touched -> onScreen (\screen -> readIORef (ours screen) >>= traverse_ (\chart -> follow env chart (fingers screen) touched))
     Told _ 6 _ -> scaled "begins"
     Told _ 7 _ -> scaled "goes on"
@@ -278,10 +281,9 @@ begin env activity screen chart = do
             mode <- JNI.callStatic env refresh "valueOf" ("(Ljava/lang/String;)L" <> refresh <> ";") [L name'] :: IO Object
             JNI.run env (view screen) "setRenderingRefreshMode" ("(L" <> refresh <> ";)V") [L mode]
         else pure ()
+    writeIORef (ours screen) . Just =<< JNI.keep env chart
     if "own" `Text.isInfixOf` tune
-        then do
-            writeIORef (ours screen) . Just =<< JNI.keep env chart
-            JNI.run env (view screen) "setOnTouchListener" "(Landroid/view/View$OnTouchListener;)V" [L (events screen)]
+        then JNI.run env (view screen) "setOnTouchListener" "(Landroid/view/View$OnTouchListener;)V" [L (events screen)]
         else JNI.run env chart "addOnScaleListener" "(Lorg/maplibre/android/maps/MapLibreMap$OnScaleListener;)V" [L (events screen)]
     -- For a swipe to go on for 1.2 s, about as today's app has it.
     JNI.run env settings "setFlingAnimationBaseTime" "(J)V" [J 950]

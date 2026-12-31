@@ -39,13 +39,13 @@ def pinches(log):
 
 
 def drawn(log):
-    """The trial's frames: when Haskell heard of each, in ns, and the times
-    its encoding and drawing took, in ms."""
+    """The trial's frames: when Haskell heard of each, in ns, the times its
+    encoding and drawing took, in ms, and then the map's zoom, if logged."""
     found = []
     for line in re.findall(r"frames (\d[\d: ]*)", log):
         for frame in line.split():
             end, *took = map(int, frame.split(":"))
-            found.append((end * 1000, [t / 1000 for t in took]))
+            found.append((end * 1000, [t / 1000 for t in took[:2]], took[2] / 1e6 if len(took) > 2 else None))
     return sorted(found)
 
 
@@ -107,7 +107,7 @@ def main():
         text, log = path.read_text(), path.with_suffix(".log").read_text(errors="replace")
         print(path.stem, "; ".join(text.splitlines()[:2]))
         of_map, frames_of_trial = images(log), drawn(log)
-        ends = [end for end, _ in frames_of_trial]
+        ends = [end for end, _, _ in frames_of_trial]
         pinched = pinches(log)
         gcs = collections_of(path.with_suffix(".gc"))
         moving = gcs_moving = gaps = gaps_with_gc = 0
@@ -120,13 +120,19 @@ def main():
                 bounds = " ".join(f"{what} {t:.0f}" for t, what in mine if what != "goes on")
                 print(f"  {name}: {bounds}; {len(ons)} steps, with gaps {' '.join(rests) or 'none'}")
             gcs_moving += sum(start <= g[0] <= end for g in gcs)
+            zooms = [(t, z) for t, _, z in frames_of_trial if z is not None and start <= t <= end + 100e6]
+            if zooms and "pinch" in name:
+                # A frame may be drawn while the map does not move.
+                steps = [(t, z) for (_, before), (t, z) in zip(zooms, zooms[1:]) if z != before]
+                waits = [(b - a) / 1e6 for (a, _), (b, _) in zip(steps, steps[1:])]
+                print(f"  {name}: zoom {zooms[0][1]:.2f} to {zooms[-1][1]:.2f} in {len(steps)} steps, at most {max(waits, default=0):.0f} ms apart")
             for a, b in whole[maps, app].add(start, end, frames, "fling" in name):
                 during = [g for g in gcs if g[0] < b and g[1] > a]
                 gaps += 1
                 gaps_with_gc += bool(during)
                 # Those Haskell heard of from the frame before the gap to just after it.
                 near = frames_of_trial[max(0, bisect.bisect(ends, a - 40e6)) : bisect.bisect(ends, b + 20e6)]
-                said = " ".join(f"{(t - start) / 1e6:.0f}:{'+'.join(f'{p:.0f}' for p in took)}" for t, took in near)
+                said = " ".join(f"{(t - start) / 1e6:.0f}:{'+'.join(f'{p:.0f}' for p in took)}" for t, took, _ in near)
                 gc = "".join(f" GC {(g[0] - start) / 1e6:.0f} for {(g[1] - g[0]) / 1e6:.1f}" for g in during)
                 late.append(f"{path.stem} {name} at {(a - start) / 1e6:.0f} for {(b - a) / 1e6:.0f} ms | {said}{gc}")
             parts[maps, name, app].add(start, end, frames, "fling" in name)

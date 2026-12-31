@@ -125,6 +125,11 @@ static void move(const char *layer, const char *name, int fingers, const Point *
     fwrite(said, 1, length, stdout);
     /* For what the move brought into sight to be drawn. */
     until(now() + 700000000);
+    if (!strcmp(name, "pinch-in-closer")) {
+        /* Did the map come closer, and is it the same place in both apps? */
+        if (system("screencap -p /data/local/tmp/chartta-trial/closer.png")) printf("screencap failed\n");
+        until(now() + 300000000);
+    }
 }
 
 int main(int count, char **arguments) {

@@ -62,15 +62,22 @@ follow env chart fingers event = do
             x = mean (map fst places)
             y = mean (map snd places)
         pure (Hold (fromIntegral n) x y (mean [sqrt ((px - x) ^ (2 :: Int) + (py - y) ^ (2 :: Int)) | (px, py) <- places]))
+    -- The place under the middle of the fingers stays there, at the new
+    -- scale. MapLibre's own zoomBy, given a point, centers on it instead.
     move from now = do
-        let x = middleX now - middleX from
-            y = middleY now - middleY from
-        unless (x == 0 && y == 0) $ JNI.run env chart "scrollBy" "(FF)V" [F x, F y]
-        when (count now > 1 && apart from > 1 && apart now > 1 && apart now /= apart from) $ do
-            middle <- JNI.new env "android/graphics/Point" "(II)V" [I (round (middleX now)), I (round (middleY now))]
-            nearer <-
-                JNI.callStatic env "org/maplibre/android/camera/CameraUpdateFactory" "zoomBy" "(DLandroid/graphics/Point;)Lorg/maplibre/android/camera/CameraUpdate;" [D (realToFrac (logBase 2 (apart now / apart from))), L middle] :: IO Object
-            JNI.run env chart "moveCamera" "(Lorg/maplibre/android/camera/CameraUpdate;)V" [L nearer]
+        width <- JNI.call env chart "getWidth" "()F" []
+        height <- JNI.call env chart "getHeight" "()F" []
+        zoom <- JNI.call env chart "getZoom" "()D" []
+        let scale = if count now > 1 && apart from > 1 && apart now > 1 then apart now / apart from else 1
+            x = middleX from + (width / 2 - middleX now) / scale
+            y = middleY from + (height / 2 - middleY now) / scale
+        unless (x == width / 2 && y == height / 2 && scale == 1) $ do
+            projection <- JNI.call env chart "getProjection" "()Lorg/maplibre/android/maps/Projection;" [] :: IO Object
+            center <- JNI.new env "android/graphics/PointF" "(FF)V" [F x, F y]
+            place <- JNI.call env projection "fromScreenLocation" "(Landroid/graphics/PointF;)Lorg/maplibre/android/geometry/LatLng;" [L center] :: IO Object
+            camera <-
+                JNI.callStatic env "org/maplibre/android/camera/CameraUpdateFactory" "newLatLngZoom" "(Lorg/maplibre/android/geometry/LatLng;D)Lorg/maplibre/android/camera/CameraUpdate;" [L place, D (zoom + realToFrac (logBase 2 scale))] :: IO Object
+            JNI.run env chart "moveCamera" "(Lorg/maplibre/android/camera/CameraUpdate;)V" [L camera]
     fling speed = do
         track speed
         JNI.run env speed "computeCurrentVelocity" "(I)V" [I 1000]
