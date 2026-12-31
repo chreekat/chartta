@@ -6,6 +6,7 @@ module Chartta.Shell
     , drawing
     , targetAt
     , targets
+    , fieldIn
     , scrollEnd
     , keyHeight
     , columnSlots
@@ -24,7 +25,7 @@ import Chartta.Credits (Credit (..), credits)
 import Chartta.Drawing (Rect (..), Shape (..), Stroke (..), letterSize, letterWidth, lineAscent, lineHeight)
 import Chartta.Look (Color (..), black, chromeInk, faded, gridSquare, white)
 import Chartta.Mode
-    ( Action
+    ( Action (..)
     , KeyDisplay (..)
     , MapPage (..)
     , Menu (..)
@@ -38,6 +39,8 @@ import Chartta.Mode
     , mapOf
     , softKeys
     )
+import Chartta.PointPage (PointAction (..), Prompt (..), TextPrompt (..))
+import Chartta.Points (Points, typeName)
 import Chartta.Tracking (Freshness (..))
 
 -- | All that the drawing depends on.
@@ -54,8 +57,14 @@ data Screen = Screen
     , position :: Maybe [Text]
       -- ^ The lines of the window that says where the phone is.
     , positionFreshness :: Freshness
+    , points :: Points
     , review :: Maybe [Text]
       -- ^ What is said of the point under review.
+    , prompt :: Maybe Prompt
+    , covered :: Double
+      -- ^ How much of the display is behind the keyboard, from its bottom up.
+    , box :: Maybe (Point, Point)
+      -- ^ Two opposite corners of what a finger is drawing.
     , scrolled :: Double
       -- ^ How far the licenses are scrolled, in dp.
     }
@@ -145,6 +154,7 @@ pieces screen
     | otherwise =
         catMaybes
             [ if page.grid == Shown then Just (gridLines size) else Nothing
+            , drawnBox ink <$> screen.box
             , if page.grid == Shown then Just (statusWindow size ink 0 screen.gridStatus) else Nothing
             , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); MapMode _ -> Nothing
             ]
@@ -153,13 +163,18 @@ pieces screen
                | MapMode MapPage{subPage = DeletingMaps, menu} <- [screen.mode]
                , menu `notElem` [Just BrightnessMenu, Just HueMenu]
                ]
+            <> [ question size ink "DEL"
+               | Just (Just yes) <- [lookup 2 (zip [0 :: Int ..] keys.left)]
+               , yes.action == OnPoints DeletePoints
+               ]
             <> column LeftSide keys.left
             <> column RightSide keys.right
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
             <> [ infoWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
                | Just lines' <- [screen.position]
                ]
-            <> [infoWindow size ink lines' | Just lines' <- [screen.review]]
+            <> [infoWindow size ink lines' | Just lines' <- [screen.review], screen.prompt == Nothing]
+            <> [promptWindow screen prompt | Just prompt <- [screen.prompt]]
             <> [strip size ink screen.advisories | not (null screen.advisories)]
             <> [bezel size | page.frame == Shown]
             -- The bezel's frame would cross it.
@@ -172,7 +187,7 @@ pieces screen
         size = screen.size
         page = mapOf screen.mode
         ink = chromeInk screen.hue
-        keys = softKeys screen.offLimits screen.mode
+        keys = softKeys screen.offLimits screen.points screen.mode
         column side slots = [sideKey size ink side slot key | (slot, Just key) <- zip [0 ..] slots]
         menuPiece menu = case menu of
             ZoomMenu -> scale menu RightSide "ZOOM" "OUT" Nothing "IN"
@@ -197,18 +212,29 @@ rowHeight = lineHeight letterSize
 keyFace :: Color -> SoftKey -> Double -> (Size -> Point) -> [Shape]
 keyFace fullInk key against place =
     [Box box 0 Nothing (Just (Stroke ink boxWidth)) | key.display `elem` [Boxed, Partial]]
+        <> [ Box value 0 Nothing (Just (Stroke ink boxWidth))
+           | key.display == Entering
+           , (top, line) : _ <- [drop 1 rows]
+           , let value =
+                    Rect
+                        { left = inner - textInset
+                        , top = first + top - valueOverhang
+                        , right = inner + textWidth line + textInset
+                        , bottom = first + top + rowHeight + valueOverhang
+                        }
+           ]
         <> [pageArrow ink Point{x = inner, y = at.y + boxWidth + boxMargin} wide | key.opens == SubPage]
         <> if key.label == centerMark
             then crosshairs ink Point{x = inner + wide / 2, y = first + crosshairsSize / 2}
             else
                 [ label
                     ink
-                    Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + n * rowHeight}
+                    Point{x = inner + (wide - textWidth line) * (against + 1) / 2, y = first + top}
                     line
-                | (n, line) <- zip [0 ..] texts
+                | (top, line) <- rows
                 ]
     where
-        texts = Text.lines key.label
+        rows = labelRows key
         wide = labelWidth key
         ink = if key.display == Partial then faded 0.6 fullInk else fullInk
         over = if key.opens == SubPage then arrowHeight + boxMargin else 0
@@ -229,7 +255,22 @@ labelWidth key
     | otherwise = maximum (0 : (textWidth <$> Text.lines key.label))
 labelHeight key
     | key.label == centerMark = crosshairsSize
-    | otherwise = fromIntegral (length (Text.lines key.label)) * rowHeight
+    | otherwise = maximum (0 : ((+ rowHeight) . fst <$> labelRows key))
+
+-- | The lines of a key's label, each with how far down it is. A value under a
+-- name that ends in @>@ has room for the box around it.
+labelRows :: SoftKey -> [(Double, Text)]
+labelRows key = case Text.lines key.label of
+    [name, value] | ">" `Text.isSuffixOf` name -> [(0, name), (rowHeight + valueOverhang + boxMargin - lineRoom, value)]
+    texts -> zip (iterate (+ rowHeight) 0) texts
+
+-- | How far the box around a value reaches above and below its line.
+valueOverhang :: Double
+valueOverhang = textInset - lineRoom
+
+-- | How far a line's letters reach below it.
+lineRoom :: Double
+lineRoom = rowHeight - lineAscent letterSize
 
 crosshairsSize :: Double
 crosshairsSize = 24
@@ -407,20 +448,99 @@ infoWindow :: Size -> Color -> [Text] -> Piece
 infoWindow size ink texts =
     Piece
         ( Box rect 8 (Just black) (Just (Stroke ink boxWidth))
-            : [ label ink Point{x = rect.left + boxWidth + 3, y = first + n * rowHeight} line
+            : [ label ink Point{x = rect.left + windowInset, y = first + n * rowHeight} line
               | (n, line) <- zip [0 ..] texts
               ]
         )
         [(rect, Dead)]
     where
-        -- As far as a line's letters reach below it, for the lines to look
-        -- evenly spaced.
-        padding = rowHeight - lineAscent letterSize
-        high = fromIntegral (length texts) * rowHeight + 2 * (padding + boxWidth)
-        wide = maximum (0 : (textWidth <$> texts)) + 2 * (3 + boxWidth)
+        high = windowHeight (length texts)
+        wide = maximum (0 : (textWidth <$> texts)) + 2 * windowInset
         bottom = size.height - keyHeight - edgeMargin
         rect = Rect{left = (size.width - wide) / 2, top = bottom - high, right = (size.width + wide) / 2, bottom}
-        first = rect.top + boxWidth + padding
+        first = rect.top + boxWidth + lineRoom
+
+-- | Of a window with so many lines. Its padding is what makes its lines look
+-- evenly spaced.
+windowHeight :: Int -> Double
+windowHeight texts = fromIntegral texts * rowHeight + 2 * (lineRoom + boxWidth)
+
+-- | From a window's side to its text.
+windowInset :: Double
+windowInset = 3 + boxWidth
+
+-- | Asks for a type, listed beside it from its line up, or for a text.
+promptWindow :: Screen -> Prompt -> Piece
+promptWindow screen = \case
+    TypePrompt text ->
+        let window = promptRect screen (textWidth text + 2 * windowInset)
+            dim = faded 0.8 ink
+            high = 0.75 * keyHeight
+            -- From a choice's edge to the box around them all.
+            inset = (high - windowHeight 1) / 2
+            left = window.right - boxWidth
+            right = left + maximum (textWidth . typeName <$> kinds) + 2 * windowInset
+            rows =
+                [ (kind, Rect{left, top = bottom - high, right, bottom})
+                | (n, kind) <- zip [0 ..] (reverse kinds)
+                , let bottom = window.bottom + inset - n * high
+                ]
+         in Piece
+                ( [ Box window 0 (Just black) (Just (Stroke dim boxWidth))
+                  , Words (textAt window) letterSize dim Nothing text
+                  , Box
+                        Rect{left, top = window.bottom + 2 * inset - fromIntegral (length kinds) * high, right, bottom = window.bottom}
+                        0
+                        (Just black)
+                        (Just (Stroke ink boxWidth))
+                  ]
+                    <> [ label ink Point{x = left + windowInset, y = row.top + (high - rowHeight) / 2} (typeName kind)
+                       | (kind, row) <- rows
+                       ]
+                )
+                ((window, Dead) : [(row, Press (OnPoints (Choose kind))) | (kind, row) <- rows])
+    AnyText asked ->
+        let window = promptRect screen (screen.size.width - 2 * edgeMargin)
+         in Piece
+                [Box window 0 (Just black) (Just (Stroke ink boxWidth)), label ink (textAt window) asked.prompt]
+                [(window, Dead)]
+    where
+        ink = chromeInk screen.hue
+        kinds = [minBound ..]
+
+-- | A prompt's window of this width, where the review window is, or above the
+-- keyboard.
+promptRect :: Screen -> Double -> Rect
+promptRect screen wide = Rect{left = edgeMargin, top = bottom - windowHeight 1, right = edgeMargin + wide, bottom}
+    where
+        bottom = screen.size.height - edgeMargin - max keyHeight screen.covered
+
+textAt :: Rect -> Point
+textAt window = Point{x = window.left + windowInset, y = window.top + boxWidth + lineRoom}
+
+-- | Where a text is to be typed, if one is asked for: one line, right after its
+-- prompt.
+fieldIn :: Screen -> Maybe (Rect, TextPrompt)
+fieldIn screen = case screen.prompt of
+    Just (AnyText asked) ->
+        let window = promptRect screen (screen.size.width - 2 * edgeMargin)
+            at = textAt window
+         in Just
+                ( Rect
+                    { left = at.x + textWidth asked.prompt
+                    , top = at.y
+                    , right = window.right - windowInset
+                    , bottom = at.y + rowHeight
+                    }
+                , asked
+                )
+    _ -> Nothing
+
+-- | What a finger is drawing around the points that it selects.
+drawnBox :: Color -> (Point, Point) -> Piece
+drawnBox ink (a, b) = Piece [Box rect 0 Nothing (Just (Stroke ink 2))] []
+    where
+        rect = Rect{left = min a.x b.x, top = min a.y b.y, right = max a.x b.x, bottom = max a.y b.y}
 
 -- | The bezel, after the MPD's: a tick where each button's line meets the
 -- display's edge, and the control area framed.

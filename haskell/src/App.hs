@@ -19,9 +19,10 @@ import JNI qualified
 
 import Chartta.Camera (Camera)
 import Chartta.Fetch (serviceIn)
+import Chartta.Look (chromeInk)
 import Chartta.Marks (Mark)
 import Chartta.Settings (settingsFrom)
-import Chartta.Shell (Screen, drawing)
+import Chartta.Shell (Screen (..), drawing, fieldIn)
 import Chartta.State (Effect (..), State (..), moving, pointMarks, screen, started, step, whereabouts)
 import Chartta.State qualified as State
 import Chartta.Store (Store, closeStore, openStore, readPoints, readSettings, write)
@@ -29,6 +30,8 @@ import Chartta.Style (Whereabouts, style)
 import Chartta.Symbols (symbols)
 import Chartta.Tracking (Report (..), Trouble (..))
 import Phone.Clock (clockNow, sinceStart)
+import Phone.Field (Field (..))
+import Phone.Field qualified as Field
 import Phone.Map (Chart (..))
 import Phone.Map qualified as Chart
 import Phone.Overlay (Overlay (..))
@@ -49,6 +52,7 @@ data Window = Window
     { activity :: Object
     , chart :: Chart
     , overlay :: Overlay
+    , field :: Field
     , ready :: Maybe Object
       -- ^ The MapLibreMap.
     , styled :: Maybe Styled
@@ -153,7 +157,9 @@ toldBy env app number told = do
                 Overlay.Touches touch -> pure (State.Touched touch)
                 Overlay.Frame time -> pure (State.Framed time)
                 Overlay.Second time -> State.Ticked time <$> clockNow env
+                Overlay.Keyboard high -> pure (State.Covered high)
             )
+    Field.heard env number told >>= traverse_ (goOn env app . State.Entered)
     Chart.heard env number told
         >>= traverse_
             ( \case
@@ -183,12 +189,14 @@ open env app activity = do
     JNI.run env frame "setFitsSystemWindows" "(Z)V" [Z True]
     chart <- Chart.create env activity
     overlay <- Overlay.create env activity
+    field <- Field.create env activity
     let Overlay over = overlay
-    for_ [chart.view, over] $ \view -> JNI.run env frame "addView" "(Landroid/view/View;)V" [L view]
+        Field typed = field
+    for_ [chart.view, over, typed] $ \view -> JNI.run env frame "addView" "(Landroid/view/View;)V" [L view]
     kept <- JNI.keep env activity
     writeIORef
         app.window
-        (Just Window{activity = kept, chart, overlay, ready = Nothing, styled = Nothing, shows = nothing})
+        (Just Window{activity = kept, chart, overlay, field, ready = Nothing, styled = Nothing, shows = nothing})
     JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L frame]
     where
         nothing = Shows{drawn = Nothing, camera = Nothing, awaiting = False}
@@ -202,9 +210,10 @@ leave env app =
                 writeIORef app.window Nothing
                 for_ ["onPause", "onStop", "onDestroy"] (Chart.lifecycle env window.chart)
                 let Overlay over = window.overlay
+                    Field typed = window.field
                 traverse_ (JNI.release env) window.ready
                 traverse_ (JNI.release env . (.object)) window.styled
-                traverse_ (JNI.release env) [window.activity, window.chart.view, window.chart.listener, over]
+                traverse_ (JNI.release env) [window.activity, window.chart.view, window.chart.listener, over, typed]
             )
 
 -- | Takes an event of the core's, shows what comes of it and does what it asks.
@@ -241,6 +250,7 @@ perform env app = \case
         try (write app.store changes) >>= \case
             Left (failure :: SQLError) -> note env ("Not saved: " <> Text.pack (show failure))
             Right () -> goOn env app (State.Saved changes)
+    Refuse -> readIORef app.window >>= traverse_ (Field.refuse env . (.field))
     FindSheets -> do
         found <- Sheets.sheetsNow app.fetcher
         now <- sinceStart env
@@ -272,6 +282,10 @@ present env app = do
         let known = window.shows
             now = screen state
         unless (known.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
+        let asked = fieldIn now
+            askedBefore = fieldIn =<< known.drawn
+        unless (asked == askedBefore && fmap (.hue) known.drawn == Just now.hue) $
+            Field.present env window.field askedBefore asked (chromeInk now.hue)
         camera <- telling window.ready known.camera state.camera (Chart.look env)
         styled <- for window.styled $ \it -> do
             brightness <- telling (Just it.object) it.brightness state.brightness (Chart.dim env)

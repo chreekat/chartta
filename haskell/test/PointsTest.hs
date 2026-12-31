@@ -6,11 +6,12 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertBool, testCase, (@?=))
+import Test.Tasty.QuickCheck (choose, counterexample, forAll, testProperty)
 
 import Chartta.Camera (Place (..), Point (..))
 import Chartta.Clock (Clock (..), decimalYear)
 import Chartta.Declination
-import Chartta.Geo (bearingDegrees)
+import Chartta.Geo (bearingDegrees, latLonText, placeFromText)
 import Chartta.Marks (pick)
 import Chartta.Points
 import Chartta.Review
@@ -62,6 +63,35 @@ tests =
         , testCase "a bearing is the great circle's at its start" $
             for_ [(0, 1, 0), (1, 0, 90), (0, -1, 180), (-1, 0, 270)] $ \(lon, lat, bearing) ->
                 near 1e-9 (bearingDegrees Place{lat = 0, lon = 0} Place{lat, lon}) bearing
+        , testProperty "a place written is the one read, to the hundredth of a minute" $
+            forAll (choose (-90, 90)) $ \lat -> forAll (choose (-180, 180)) $ \lon ->
+                case placeFromText (latLonText Place{lat, lon}) of
+                    Nothing -> counterexample "not read" False
+                    Just read' -> counterexample (show read') (abs (read'.lat - lat) <= 0.0051 / 60 && abs (read'.lon - lon) <= 0.0051 / 60)
+        , testCase "a place is read as the TSD's keyboard writes it, too, whatever the case and spaces" $
+            for_
+                ["N51 3.30 W002 24.82", "N51 03.30 W002 24.82", "N5103.30W00224.82", "n51 3.30 w002 24.82", "  N 51 3.30   W 002 24.82  "]
+                (\text -> placeFromText text @?= placeFromText "N510330W0022482")
+        , testCase "a text that is no whole place isn't read" $
+            for_
+                [ ""
+                , "51 3.30 W002 24.82"
+                , "N51 3.30 002 24.82"
+                , "E002 24.82 N51 3.30"
+                , "N51 3.30"
+                , "N91 0.00 E000 0.00"
+                , "N90 0.01 E000 0.00"
+                , "N00 0.00 E181 0.00"
+                , "N51 60.00 W002 24.82"
+                , "N51 6000 W002 2482"
+                , "N51 3.30 W002 24.82 X"
+                , "N5 3.30 W2 24.82"
+                , "N51 3 W002 24"
+                , "N51 330 W002 2482"
+                , "N51 3. W002 24.82"
+                , "N5 1 3.30 W002 24.82"
+                ]
+                (\text -> (text, placeFromText text) @?= (text, Nothing))
         , testCase "a date is a decimal year" $ do
             decimalYear newYear @?= 2026
             near 1e-9 (decimalYear newYear{time = newYear.time + 182.5 * 86400}) 2026.5

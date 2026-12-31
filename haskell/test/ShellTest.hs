@@ -2,6 +2,7 @@ module ShellTest (tests, middleOf, shownIn) where
 
 import Data.Foldable (for_)
 import Data.List (find)
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -9,12 +10,15 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 import Test.Tasty.QuickCheck (Positive (..), conjoin, counterexample, testProperty, (===))
 
-import Chartta.Camera (Point (..), Size (..))
+import Chartta.Camera (Place (..), Point (..), Size (..))
 import Chartta.Credits
 import Chartta.Drawing
 import Chartta.Mode
+import Chartta.PointPage (PointPage (..), promptOf)
+import Chartta.Points (PointType (NightStop), Points, Waypoint (..))
 import Chartta.Shell
 import Chartta.Tracking (Freshness (..))
+import PointPageTest (formats)
 
 shown :: Mode -> Screen
 shown = shownWith []
@@ -34,8 +38,16 @@ shownWith lines' mode =
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
         , positionFreshness = Live
+        , points = reviewable
         , review = Nothing
+        , prompt = promptOf Nothing reviewable =<< pointPageIn mode
+        , covered = 0
+        , box = Nothing
         }
+
+-- | The one that the POINT sub-page reviews here.
+reviewable :: Points
+reviewable = Map.singleton 3 Waypoint{place = Place{lat = 68, lon = 24}, label = Just "LUNCH", kind = NightStop}
 
 -- | Every page and sub-page, with each menu that can be open there.
 modes :: [Mode]
@@ -43,9 +55,11 @@ modes =
     [MapMode mapPage{subPage, menu} | subPage <- subPages, menu <- Nothing : (Just <$> [minBound ..])]
         <> [LicenseMode mapPage{subPage = UtilSubPage}]
 
--- | Every one, with nothing under review where a page can have that.
+-- | Every one.
 subPages :: [SubPage]
-subPages = [NoSubPage, ShowSubPage, UtilSubPage, DeletingMaps, PointSubPage pointPage]
+subPages =
+    [NoSubPage, ShowSubPage, UtilSubPage, DeletingMaps]
+        <> [PointSubPage PointPage{reviewing = Just 3, format} | format <- formats]
 
 -- | Each line of text and where it is.
 written :: [Shape] -> [(Text, Rect)]
@@ -82,7 +96,7 @@ tests =
         "Shell"
         [ testCase "each of a mode's keys is shown, and a touch in the middle of its label presses it" $
             for_ modes $ \mode -> do
-                let keys = softKeys Set.empty mode
+                let keys = softKeys Set.empty reviewable mode
                 for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label /= centerMark] $ \key -> do
                     label <- place (shown mode) key.label
                     targetAt (shown mode) (middleOf label) @?= Just (Press key.action)

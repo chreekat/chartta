@@ -3,6 +3,7 @@ module StateTest (tests) where
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import GHC.Generics (Generic)
@@ -24,15 +25,18 @@ import CameraTest (AnyCamera (..), AnyPoint (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
 import Chartta.Clock (Clock (..))
+import Chartta.Documents (Changes (..), Edits (..))
 import Chartta.Downloads (Piece (..))
+import Chartta.Drawing (Rect (..))
 import Chartta.Fetch (Failure (..), Part (..))
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
+import Chartta.PointPage (reviewed)
+import Chartta.Points (Waypoint (..))
 import Chartta.Settings (settingsDoc, settingsFrom)
 import Chartta.Sheets (Held (..), Sheet (..))
-import Chartta.Shell (Screen (..))
+import Chartta.Shell (Screen (..), fieldIn)
 import Chartta.State
-import Chartta.Documents (Changes (..))
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tracking (Fix (..), Freshness (..), Report (..), Trouble (..))
 import ShellTest (middleOf, shownIn)
@@ -358,7 +362,7 @@ tests =
         , testCase "POINT reviews the first point, and a tap on the map the one that it touches" $ do
             let points = Map.fromList [(n, object ["lat" .= lat, "lon" .= (24.1 :: Double)]) | (n, lat) <- [(4, 68), (2, 68.05 :: Double)]]
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
-                underReview now = (reviewed now.mode, Text.take 3 . head' <$> (screen now).review)
+                underReview now = (reviewed =<< pointPageIn now.mode, Text.take 3 . head' <$> (screen now).review)
                 head' = foldr const ""
                 middle = Point{x = 206, y = 433.5}
             underReview (fst (after (tap middle) state)) @?= (Nothing, Nothing)
@@ -373,6 +377,79 @@ tests =
             underReview (fst (after (tap clear{y = 600}) tapped)) @?= (Just 4, Just "W04")
             underReview (fst (after (dragged middle 100) opened)) @?= (Just 2, Just "W02")
             (screen tapped).position @?= Nothing
+        , testCase "points can be added, named, boxed and deleted by finger, and each is saved once it is whole" $ do
+            let middle = Point{x = 206, y = 433.5}
+                saves = foldl (\(now, all') event -> let (then', changes) = storing now event in (then', all' <> map (.points) changes))
+                press' label state = (\at -> fst (saves (state, []) (tap at))) <$> labelOf state label
+            open <- press' "POINT" (fresh Map.empty)
+            adding <- press' "ADD" open
+            (screen adding).review @?= Just (Text.justifyLeft 35 ' ' <$> ["W01 ...", "", ""])
+            let (typing, none) = saves (adding, []) (tap middle)
+            none @?= []
+            length (pointMarks typing) @?= 1
+            labeling <- press' "BREAK" typing
+            let (named, saved) = saves (labeling, []) [Entered "lunch"]
+            map (Map.keys . (.patches)) saved @?= [[1]]
+            assertBool "under the finger" (maybe False (\it -> near it.place.lat beginning.center.lat && near it.place.lon beginning.center.lon) (Map.lookup 1 named.points))
+            fmap (take 1 . map (Text.take 12)) (screen named).review @?= Just ["W01 BR LUNCH"]
+            deleting <- press' "DEL" named
+            many <- press' "MULTIPLE" deleting
+            let corner = Point{x = 150, y = 350}
+                (boxed', nothing) = saves (many, []) [touch 1 (Landed 0) corner, touch 1.1 Moved middle{x = 260, y = 500}]
+            nothing @?= []
+            boxed'.camera @?= many.camera
+            assertBool "drawn" ((screen boxed').box /= Nothing)
+            let (selected, _) = saves (boxed', []) [touch 1.2 (Lifted 0) middle{x = 260, y = 500}]
+            (screen selected).box @?= Nothing
+            yes <- labelOf selected "YES"
+            let (gone, deleted) = saves (selected, []) (tap yes)
+            gone.points @?= Map.empty
+            map (.deleted) deleted @?= [Set.singleton 1]
+        , testCase "what a failed save left out is in the next one, whole" $ do
+            let press' label state = (\at -> fst (after (tap at) state)) <$> labelOf state label
+                failing state events = foldl (\(now, _) event -> step now event) (state, []) events
+                pointsIn effects = [changes.points.patches | Save changes <- effects]
+            labeling <- press' "BREAK" . fst . after (tap Point{x = 206, y = 433.5}) =<< press' "ADD" =<< press' "POINT" (fresh Map.empty)
+            let (made, first) = step labeling (Entered "lunch")
+                (later, second) = failing made [WentAway]
+                (kept, _) = storing later WentAway
+            Map.keys <$> pointsIn first @?= [[1]]
+            pointsIn second @?= pointsIn first
+            snd (storing kept WentAway) @?= []
+        , testCase "a tap that strays a little picks its point and leaves the map where it was" $ do
+            let points = Map.singleton 1 (object ["lat" .= beginning.center.lat, "lon" .= beginning.center.lon])
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                middle = Point{x = 206, y = 433.5}
+            open <- (\at -> fst (after (tap at) state)) <$> labelOf state "POINT"
+            let landed = fst (after [touch 1 (Landed 0) middle, touch 1.1 Moved middle{x = 218}] open)
+                further = fst (after [touch 1.2 Moved middle{x = 230}, touch 1.3 Moved middle{x = 260}] landed)
+            landed.camera @?= open.camera
+            let picked = fst (after [touch 1.2 (Lifted 0) middle{x = 218}] landed)
+            picked.camera @?= open.camera
+            (reviewed =<< pointPageIn picked.mode) @?= Just 1
+            assertBool "a swipe still moves it" (further.camera /= open.camera)
+        , testCase "a place that can't be read is refused, and the prompt stays, above the keyboard" $ do
+            let press' label state = (\at -> fst (after (tap at) state)) <$> labelOf state label
+            placing <-
+                (fst . after [Entered "x"] <$>)
+                    . press' "PARKING"
+                    =<< press' "TYPE>"
+                    =<< press' "ADD"
+                    =<< press' "POINT" (fresh Map.empty)
+            let (still, effects) = step placing (Entered "N99")
+                field state = fst <$> fieldIn (screen state)
+                (high, _) = step still (Covered 300)
+            effects @?= [Refuse]
+            still @?= placing
+            fmap (.bottom) (field still) @?= Just (866.3 - 56 - 8 - (2.5 + 14 * 0.95 - 14 * 0.832))
+            fmap (.bottom) (field high) @?= Just (866.3 - 300 - 8 - (2.5 + 14 * 0.95 - 14 * 0.832))
+        , testCase "a point whose type isn't understood keeps it: TYPE> is off limits" $ do
+            let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24 :: Double), "type" .= ("shelter" :: Text)])
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                press' label now = (\at -> fst (after (tap at) now)) <$> labelOf now label
+            editing <- press' "EDIT" =<< press' "POINT" state
+            tried <- press' "TYPE>" editing
+            tried.mode @?= editing.mode
         , testCase "a touch that Android takes back presses nothing" $ do
             nUp <- labelOf (fresh Map.empty) "N-UP"
             let (state, _) = after [touch 1 (Landed 0) nUp, touch 1.1 Cancelled nUp, touch 1.2 (Lifted 0) nUp] (fresh Map.empty)

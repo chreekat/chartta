@@ -17,6 +17,7 @@ module Chartta.Camera
     , metersPerDp
     , viewOf
     , onDisplay
+    , placeAt
     )
 where
 
@@ -147,6 +148,13 @@ onDisplay size camera place =
         dy = py - cy
         b = camera.bearing * pi / 180
         wide = worldWidth camera.zoom
+
+-- | What place a point of a display of this size shows.
+placeAt :: Size -> Camera -> Point -> Place
+placeAt size camera at = placeOf (World (x + dx) (y + dy))
+    where
+        World x y = worldOf camera.center
+        World dx dy = onWorld camera Point{x = at.x - size.width / 2, y = at.y - size.height / 2}
 
 faceNorth :: Camera -> Camera
 faceNorth camera = camera{bearing = 0}
