@@ -30,8 +30,9 @@ import Marks (Ink (..), Mark (..), letters, picture, symbols)
 
 data App = App
     { shown :: IORef (Maybe Screen)
-    , frames :: IORef [(Word64, Double)]
-    -- ^ When each ended, and how long it took, in seconds, the last first.
+    , frames :: IORef [(Word64, [Double])]
+    -- ^ When Haskell heard of each, and how long its encoding and its drawing
+    -- took, in seconds, the last first.
     , clock :: ThreadId
     , stopped :: MVar ()
     }
@@ -57,7 +58,7 @@ started env context = do
 
 -- | Moves the position on, and says how the frames of the last second went.
 -- Java's main thread, which follows the fingers, only hands over the text.
-beat :: IORef (Maybe Screen) -> IORef [(Word64, Double)] -> IO ()
+beat :: IORef (Maybe Screen) -> IORef [(Word64, [Double])] -> IO ()
 beat shown' frames' = do
     from <- getMonotonicTimeNSec
     let n = (from `div` 1000000000) `mod` 100
@@ -77,7 +78,7 @@ beat shown' frames' = do
         writeIORef frames' []
         if null ended
             then pure ()
-            else note env ("frames " <> Text.unwords [micros end <> ":" <> Text.pack (show (round (took * 1e6) :: Int)) | (end, took) <- ended])
+            else note env ("frames " <> Text.unwords [Text.intercalate ":" (micros end : [Text.pack (show (round (part * 1e6) :: Int)) | part <- took]) | (end, took) <- ended])
   where
     micros ns = Text.pack (show (ns `div` 1000))
 
@@ -205,6 +206,8 @@ happened :: Env -> App -> Event -> IO ()
 happened env app = \case
     Created activity -> do
         view' <- JNI.new env mapView "(Landroid/content/Context;)V" [L activity]
+        -- Clear of Android's bars, as in today's app.
+        JNI.run env view' "setFitsSystemWindows" "(Z)V" [Z True]
         JNI.run env view' "onCreate" "(Landroid/os/Bundle;)V" [L JNI.none]
         JNI.run env view' "setKeepScreenOn" "(Z)V" [Z True]
         JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L view']
@@ -225,7 +228,7 @@ happened env app = \case
     Told _ 2 why -> note env . ("failed: " <>) =<< JNI.text env why
     Told _ 3 _ -> note env "map drawn"
     Told _ 4 times -> do
-        took <- sum <$> JNI.fromDoubles env times
+        took <- JNI.fromDoubles env times
         now <- getMonotonicTimeNSec
         modifyIORef' (frames app) ((now, took) :)
     Told _ event _ -> unknown event
@@ -239,12 +242,27 @@ happened env app = \case
 mapView :: String
 mapView = "org/maplibre/android/maps/MapView"
 
+-- | What compare asked to have otherwise, when it started the app.
+tuning :: Env -> Object -> IO Text
+tuning env activity = do
+    intent <- JNI.call env activity "getIntent" "()Landroid/content/Intent;" [] :: IO Object
+    key <- JNI.string env "tune"
+    nothing <- JNI.string env ""
+    extras <- JNI.call env intent "getExtras" "()Landroid/os/Bundle;" [] :: IO Object
+    absent <- JNI.same env extras JNI.none
+    if absent
+        then pure ""
+        else JNI.text env =<< JNI.call env extras "getString" "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;" [L key, L nothing]
+
 -- | Pan and pinch alone, as chartta has them.
 begin :: Env -> Object -> Screen -> Object -> IO ()
 begin env activity screen chart = do
     settings <- JNI.call env chart "getUiSettings" "()Lorg/maplibre/android/maps/UiSettings;" [] :: IO Object
     for_ ["Rotate", "Tilt", "DoubleTap", "QuickZoom"] $ \gesture ->
         JNI.run env settings ("set" <> gesture <> "GesturesEnabled") "(Z)V" [Z False]
+    tune <- tuning env activity
+    note env ("tuned: " <> tune)
+    if "noprefetch" `Text.isInfixOf` tune then JNI.run env chart "setPrefetchesTiles" "(Z)V" [Z False] else pure ()
     -- For a swipe to go on for 1.2 s, about as today's app has it.
     JNI.run env settings "setFlingAnimationBaseTime" "(J)V" [J 950]
     centre <- JNI.new env "org/maplibre/android/geometry/LatLng" "(DD)V" [D 68, D 24.1]
@@ -274,8 +292,9 @@ dress env activity screen style = do
     sources <- forM ["place", "disc"] $ \name' -> do
         named <- JNI.string env name'
         JNI.keep env =<< JNI.call env style "getSource" "(Ljava/lang/String;)Lorg/maplibre/android/style/sources/Source;" [L named]
+    tune <- tuning env activity
     case sources of
-        [place, disc] -> writeIORef (here screen) (Just (place, disc))
+        [place, disc] | not ("still" `Text.isInfixOf` tune) -> writeIORef (here screen) (Just (place, disc))
         _ -> pure ()
     until' <- getMonotonicTimeNSec
     note env ("drew the marks in us: " <> Text.pack (show ((until' - from) `div` 1000)))

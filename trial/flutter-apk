@@ -12,5 +12,10 @@ sed -i 's/applicationId = "net.chreekat.chartta"/applicationId = "net.chreekat.c
 sed -i 's/android:label="chartta"/android:label="chartta today"/' android/app/src/main/AndroidManifest.xml
 sed -i 's/await getApplicationSupportDirectory();/(await getExternalStorageDirectory())!;/; s/(await getApplicationSupportDirectory()).path/(await getExternalStorageDirectory())!.path/' lib/main.dart
 if grep -q getApplicationSupportDirectory lib/main.dart; then echo "main.dart has changed"; exit 1; fi
+# Today's map is drawn beside the app's own frames and may lag behind them, so
+# the log is to say when a new image of it was ready.
+nix develop "path:$PWD" -c true
+sed -i "s/^    if (result.disposition == RenderResult.rendered) {/&\n      print('map frame');/" vendor/maplibre_native/lib/src/map_renderer.dart
+grep -q "print('map frame')" vendor/maplibre_native/lib/src/map_renderer.dart
 nix develop "path:$PWD" -c flutter build apk --release --target-platform android-arm64 --dart-define=CHART=http://127.0.0.1:9 >&2
 echo "$PWD/build/app/outputs/flutter-apk/app-release.apk"

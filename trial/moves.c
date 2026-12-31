@@ -1,7 +1,7 @@
 /* Moves fingers on a touch screen of its own making, the same way each time,
    and prints after each move when it began and ended and when the frames of
    the layer named by the first argument reached the screen. Times are in ns of
-   the monotonic clock. Runs as adb's shell. */
+   the monotonic clock. Runs as adb's shell. With "pinches" after the layer it only pinches. */
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/uinput.h>
@@ -128,7 +128,8 @@ static void move(const char *layer, const char *name, int fingers, const Point *
 }
 
 int main(int count, char **arguments) {
-    if (count != 2) return 2;
+    if (count < 2) return 2;
+    int pinches = count > 2 && !strcmp(arguments[2], "pinches");
     const char *layer = arguments[1];
     device = open("/dev/uinput", O_WRONLY);
     if (device < 0) {
@@ -160,7 +161,11 @@ int main(int count, char **arguments) {
     /* Above chartta's keys, and clear of the edges, whose swipes are Android's. */
     const Point low[] = {{0.5, 0.48}}, high[] = {{0.5, 0.14}};
     const Point near[] = {{0.4, 0.3}, {0.6, 0.3}}, wide[] = {{0.1, 0.3}, {0.9, 0.3}};
-    for (int deep = 0; deep < 2; deep++) {
+    for (int i = 0; pinches && i < 5; i++) {
+        move(layer, "pinch-in-closer", 2, near, wide, 1500, 1);
+        move(layer, "pinch-out-again", 2, wide, near, 1500, 1);
+    }
+    for (int deep = pinches ? 2 : 0; deep < 2; deep++) {
         const char *names[2][4] = {{"drag-up", "drag-down", "fling-up", "fling-down"},
                                    {"deep-drag-up", "deep-drag-down", "deep-fling-up", "deep-fling-down"}};
         move(layer, names[deep][0], 1, low, high, 1500, 1);
@@ -169,7 +174,7 @@ int main(int count, char **arguments) {
         move(layer, names[deep][3], 1, high, low, 120, 0);
         if (!deep) move(layer, "pinch-in-closer", 2, near, wide, 1500, 1);
     }
-    move(layer, "pinch-out-again", 2, wide, near, 1500, 1);
+    if (!pinches) move(layer, "pinch-out-again", 2, wide, near, 1500, 1);
     ioctl(device, UI_DEV_DESTROY);
     return 0;
 }

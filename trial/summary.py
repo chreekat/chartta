@@ -1,7 +1,11 @@
 """Sums up what compare measured: how long each frame stayed on the screen
-while a move went on, from its first frame."""
+while a move went on, and each frame that came late, with what the trial's
+log says of that time. Today's app shows its map through a texture, so for
+it the map's own images count too, as the app's log has them."""
+import bisect
 import collections
 import pathlib
+import re
 import sys
 
 REFRESH = 1000 / 60
@@ -9,35 +13,58 @@ REFRESH = 1000 / 60
 
 def moves(text):
     """Each move's name, its start and end, and when its frames were shown."""
-    name, start, end, frames = None, 0, 0, []
+    name, start, end, frames = None, 0, 0, set()
     for line in text.splitlines():
         words = line.split()
         if words[:1] == ["move"]:
             if name:
-                yield name, start, end, frames
-            name, start, end, frames = words[1], int(words[2]), int(words[3]), []
+                yield name, start, end, sorted(frames)
+            name, start, end, frames = words[1], int(words[2]), int(words[3]), set()
         elif name and len(words) == 3 and all(w.isdigit() for w in words):
-            shown = int(words[1])
-            if 0 < shown < 9e18:
-                frames.append(shown)
+            # Android is asked several times a move, and repeats itself.
+            if 0 < int(words[1]) < 9e18:
+                frames.add(int(words[1]))
     if name:
-        yield name, start, end, frames
+        yield name, start, end, sorted(frames)
+
+
+def images(log):
+    """When the map's images were ready, in today's app, in ns."""
+    return [int(float(t) * 1e9) for t in re.findall(r"^\s*(\d+\.\d+).*map frame", log, re.M)]
+
+
+def drawn(log):
+    """The trial's frames: when Haskell heard of each, in ns, and the times
+    its encoding and drawing took, in ms."""
+    found = []
+    for line in re.findall(r"frames (\d[\d: ]*)", log):
+        for frame in line.split():
+            end, *took = map(int, frame.split(":"))
+            found.append((end * 1000, [t / 1000 for t in took]))
+    return sorted(found)
 
 
 class Tally:
     def __init__(self):
-        self.stays, self.delays = [], []
+        self.stays, self.delays, self.went_on = [], [], []
 
     def add(self, start, end, frames, flung):
-        # A flung map goes on moving for a while after the fingers.
-        until = end + (600e6 if flung else 0)
-        # Android was asked several times a move, and repeats itself.
-        shown = sorted({f for f in frames if start <= f <= until})
+        shown = [f for f in frames if start <= f]
+        if flung:
+            # A flung map goes on moving until a rest, or a lone frame of the
+            # position's.
+            last = next((a for a, b in zip(shown, shown[1:]) if a > end and b - a > 150e6), shown[-1] if shown else 0)
+            shown = [f for f in shown if f <= last]
+            self.went_on.append((last - end) / 1e6)
+        else:
+            shown = [f for f in shown if f <= end]
         if not shown:
             self.delays.append(float("inf"))
-            return
+            return []
         self.delays.append((shown[0] - start) / 1e6)
-        self.stays += [(b - a) / 1e6 for a, b in zip(shown, shown[1:])]
+        gaps = list(zip(shown, shown[1:]))
+        self.stays += [(b - a) / 1e6 for a, b in gaps]
+        return [(a, b) for a, b in gaps if (b - a) / 1e6 > 1.5 * REFRESH]
 
     def line(self):
         n = len(self.stays)
@@ -47,27 +74,40 @@ class Tally:
         missed = sum(max(0, round(s / REFRESH) - 1) for s in self.stays)
         on_time = sum(s < 1.5 * REFRESH for s in self.stays)
         ordered = sorted(self.stays)
+        rest = f", went on {sorted(self.went_on)[len(self.went_on) // 2]:4.0f} ms" if self.went_on else ""
         return (
             f"{n:5} frames, {100 * on_time / n:5.1f}% on time, "
             f"{100 * missed / (n + missed):5.1f}% of refreshes missed, "
             f"99th {ordered[int(0.99 * (n - 1))]:4.0f} ms, longest {ordered[-1]:4.0f} ms, "
-            f"first after {sorted(self.delays)[len(self.delays) // 2]:4.0f} ms"
+            f"first after {sorted(self.delays)[len(self.delays) // 2]:4.0f} ms{rest}"
         )
 
 
 def main():
     whole, parts = collections.defaultdict(Tally), collections.defaultdict(Tally)
+    late = []
     for path in sorted(pathlib.Path(sys.argv[1]).glob("*-*-*.txt")):
-        maps, app, _ = path.stem.rsplit("-", 2)
-        text = path.read_text()
+        maps, app, _ = path.stem.split("-")
+        text, log = path.read_text(), path.with_suffix(".log").read_text(errors="replace")
         print(path.stem, "; ".join(text.splitlines()[:2]))
+        of_map, frames_of_trial = images(log), drawn(log)
+        ends = [end for end, _ in frames_of_trial]
         for name, start, end, frames in moves(text):
-            for tally in whole[maps, app], parts[maps, name, app]:
-                tally.add(start, end, frames, "fling" in name)
+            for a, b in whole[maps, app].add(start, end, frames, "fling" in name):
+                # Those Haskell heard of from the frame before the gap to just after it.
+                near = frames_of_trial[max(0, bisect.bisect(ends, a - 40e6)) : bisect.bisect(ends, b + 20e6)]
+                said = " ".join(f"{(t - start) / 1e6:.0f}:{'+'.join(f'{p:.0f}' for p in took)}" for t, took in near)
+                late.append(f"{path.stem} {name} at {(a - start) / 1e6:.0f} for {(b - a) / 1e6:.0f} ms | {said}")
+            parts[maps, name, app].add(start, end, frames, "fling" in name)
+            if of_map:
+                whole[maps, app + "'s map"].add(start, end, of_map, "fling" in name)
+                parts[maps, name, app + "'s map"].add(start, end, of_map, "fling" in name)
     for tallies in whole, parts:
         print()
         for key, tally in sorted(tallies.items()):
-            print(f"{' '.join(key):34} {tally.line()}")
+            print(f"{' '.join(key):40} {tally.line()}")
+    print("\nlate frames, and what MapLibre drew about then, as ms from the move's start:encoding+drawing")
+    print("\n".join(late))
 
 
 main()
