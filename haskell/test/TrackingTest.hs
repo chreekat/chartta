@@ -39,10 +39,11 @@ tests =
             map (`lost` track (Following 160) fixed) [171, 230, 231] @?= [False, False, True]
             lost 1000 untracked @?= False
             lost 1000 (track (Unavailable Off) fixed) @?= False
-        , testCase "the position is stale once lost, or in trouble" $ do
+        , testCase "the position is stale once its fix is old, or in trouble, and following anew doesn't change that" $ do
             freshness 101 fixed @?= Live
             freshness 171 fixed @?= Stale
             freshness 101 (track (Unavailable Refused) fixed) @?= Stale
+            freshness 10_000 (track (Following 10_000) fixed) @?= Stale
         , testCase "location trouble shows, or that there is no fix, and then the credits" $ do
             let said now tracking = advisoryText <$> Set.toList (advisories now tracking (Set.fromList [Raster, Vector]))
                 credits = ["MAP © OPENSTREETMAP", "MAP © MAANMITTAUSLAITOS"]
