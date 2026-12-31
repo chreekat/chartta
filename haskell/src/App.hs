@@ -10,12 +10,13 @@ import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int32)
 import Data.List (partition)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as Text
 import Data.Traversable (for)
 import Database.SQLite3 (SQLError)
 import JNI (Env, Object, Value (..))
 import JNI qualified
+import System.Directory (doesDirectoryExist)
 
 import Chartta.Camera (Camera)
 import Chartta.Course (Course)
@@ -104,7 +105,9 @@ opened env context = do
     clock <- clockNow env
     -- Only adb can write there: README.md.
     service <- (serviceIn =<<) <$> optional (ByteString.readFile (Text.unpack outside <> "/chart.json"))
-    fetcher <- Sheets.fetcher service (Text.unpack (if isJust service then inside else outside) <> "/maps")
+    -- And only it puts sheets there.
+    beside <- doesDirectoryExist (Text.unpack outside <> "/maps")
+    fetcher <- Sheets.fetcher service (Text.unpack (if beside && isNothing service then outside else inside) <> "/maps")
     state <- newIORef (started clock (isJust service) settings points routes)
     window <- newIORef Nothing
     follower <- newIORef Nothing
