@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:chartta/advisories/advisories.dart';
 import 'package:chartta/geo/geo.dart';
-import 'package:chartta/map/archive.dart';
 import 'package:chartta/map/fetch.dart';
 import 'package:chartta/map/sheets.dart';
 import 'package:path/path.dart' as p;
@@ -151,7 +150,7 @@ void main() {
         expect(asked, [map]);
         await end();
         expect(asked, [map, besideMap]);
-        expect(sheets.held, {_fine: MapKind.vector});
+        expect(sheets.held.keys, {_fine});
         await end();
         expect(asked.last, contours);
         await end();

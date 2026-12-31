@@ -1,9 +1,22 @@
 import 'dart:convert';
 
+import 'archive.dart';
 import 'sheets.dart';
 
 /// The URL MapLibre reads the archive at [path] by.
 String archiveUrl(String path) => 'pmtiles://file://$path';
+
+/// The source of the archive at [path], holding [tiles]. MapLibre enlarges the
+/// tiles of the deepest zoom past it, where the source names it.
+Map<String, Object?> archiveSource(String path, MapTiles tiles) => {
+  'url': archiveUrl(path),
+  'minzoom': tiles.minZoom,
+  'maxzoom': tiles.maxZoom,
+  ...switch (tiles.kind) {
+    MapKind.raster => {'type': 'raster', 'tileSize': 256},
+    MapKind.vector => {'type': 'vector'},
+  },
+};
 
 /// The layer that draws the raster source [source], the `maastokartta` as
 /// the pipeline packed it, its white at [brightness]. Its id is the source's.

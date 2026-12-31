@@ -31,7 +31,7 @@ typedef DrawnContours = ({String path, int deepest});
 
 /// A sheet to draw: its map archive's path and what it holds, and the contours
 /// to draw on it, if any.
-typedef DrawnSheet = ({String path, MapKind kind, DrawnContours? contours});
+typedef DrawnSheet = ({String path, MapTiles tiles, DrawnContours? contours});
 
 /// The map, drawn by MapLibre from the [sheets], the finer over the coarser,
 /// its labels from the glyphs under [glyphsDir], turned as
@@ -153,10 +153,10 @@ class _MapViewState extends State<MapView> {
       }
       _drawn.remove(sheet);
     }
-    for (final MapEntry(key: sheet, value: (:path, :kind, contours: _))
+    for (final MapEntry(key: sheet, value: (:path, :tiles, contours: _))
         in widget.sheets.entries) {
       if (_drawn.containsKey(sheet)) continue;
-      _addSheet(style, sheet, path, kind, widget.brightness);
+      _addSheet(style, sheet, path, tiles, widget.brightness);
       _drawn[sheet] = path;
     }
     _syncContours(style);
@@ -169,9 +169,9 @@ class _MapViewState extends State<MapView> {
   /// sheets themselves are drawn; a raster map has contours of its own.
   void _syncContours(StyleController style) {
     final wanted = {
-      for (final MapEntry(key: sheet, value: (path: _, :kind, :contours))
+      for (final MapEntry(key: sheet, value: (path: _, :tiles, :contours))
           in widget.sheets.entries)
-        if (contours != null && kind == MapKind.vector) sheet: contours,
+        if (contours != null && tiles.kind == MapKind.vector) sheet: contours,
     };
     for (final sheet in _contoured.difference({...wanted.keys})) {
       _removeSource(style, contourSource(sheetPath(sheet)));
@@ -609,21 +609,17 @@ Future<void> centerOn(MapController map, Place place) =>
 Future<void> zoomBy(MapController map, double levels) =>
     map.moveCamera(CameraUpdate.position(zoom: map.getCamera().zoom + levels));
 
-/// Draws [sheet], of [kind], from the archive at [path], at [brightness].
+/// Draws [sheet] from the archive at [path], holding [tiles], at [brightness].
 void _addSheet(
   StyleController style,
   Sheet sheet,
   String path,
-  MapKind kind,
+  MapTiles tiles,
   double brightness,
 ) {
   final source = sheetPath(sheet);
-  final url = archiveUrl(path);
-  style.sources.add(switch (kind) {
-    MapKind.raster => RasterSource.url(id: source, url: url, tileSize: 256),
-    MapKind.vector => VectorSource.url(id: source, url: url),
-  });
-  final layers = switch (kind) {
+  style.sources.add(Source.fromJson(source, archiveSource(path, tiles)));
+  final layers = switch (tiles.kind) {
     MapKind.raster => [rasterLayer(source, brightness: brightness)],
     MapKind.vector => vectorLayers(source, brightness: brightness),
   };
@@ -678,10 +674,10 @@ void _setBrightness(
   Map<Sheet, DrawnSheet> sheets,
   double brightness,
 ) {
-  for (final MapEntry(key: sheet, value: (path: _, :kind, contours: _))
+  for (final MapEntry(key: sheet, value: (path: _, :tiles, contours: _))
       in sheets.entries) {
     final source = sheetPath(sheet);
-    switch (kind) {
+    switch (tiles.kind) {
       case MapKind.raster:
         if (style.layers[source] case final RasterStyleLayer layer) {
           layer.brightnessMax = .literal(brightness);
