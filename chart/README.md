@@ -32,8 +32,11 @@ what it got against `sha256`.
 cd chart && nix develop path:.
 echo 'KEYS={"me":"secret"}' > .dev.vars
 node publish.js ../pipeline/out/sheets --local
-wrangler dev --no-bundle
+X_LOCAL_EXPLORER=false wrangler dev --no-bundle
 ```
+
+Without that variable, wrangler also serves a page at `/cdn-cgi/explorer/`
+that shows the whole bucket to anyone who reaches the port, without a key.
 
 Then, from `app/`'s dev shell:
 
