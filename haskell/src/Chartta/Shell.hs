@@ -54,6 +54,8 @@ data Screen = Screen
     , position :: Maybe [Text]
       -- ^ The lines of the window that says where the phone is.
     , positionFreshness :: Freshness
+    , review :: Maybe [Text]
+      -- ^ What is said of the point under review.
     , scrolled :: Double
       -- ^ How far the licenses are scrolled, in dp.
     }
@@ -154,9 +156,10 @@ pieces screen
             <> column LeftSide keys.left
             <> column RightSide keys.right
             <> [rowKey size ink slot key | (slot, Just key) <- zip [0 ..] keys.bottom]
-            <> [ positionWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
+            <> [ infoWindow size (if screen.positionFreshness == Stale then faded 0.5 ink else ink) lines'
                | Just lines' <- [screen.position]
                ]
+            <> [infoWindow size ink lines' | Just lines' <- [screen.review]]
             <> [strip size ink screen.advisories | not (null screen.advisories)]
             <> [bezel size | page.frame == Shown]
             -- The bezel's frame would cross it.
@@ -398,10 +401,10 @@ statusWindow size ink place text =
         rect = Rect{left = right - wide, top = bottom - high, right, bottom}
         at = Point{x = rect.left + 6 + boxWidth, y = rect.top + 1 + boxWidth}
 
--- | Where the phone is, just above the bottom row, where the TSD's review
--- window sits.
-positionWindow :: Size -> Color -> [Text] -> Piece
-positionWindow size ink texts =
+-- | Where the phone is, or what is known of a point, just above the bottom
+-- row, where the TSD's review window sits.
+infoWindow :: Size -> Color -> [Text] -> Piece
+infoWindow size ink texts =
     Piece
         ( Box rect 8 (Just black) (Just (Stroke ink boxWidth))
             : [ label ink Point{x = rect.left + boxWidth + 3, y = first + n * rowHeight} line

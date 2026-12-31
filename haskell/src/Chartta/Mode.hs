@@ -8,6 +8,8 @@ module Chartta.Mode
     , Orientation (..)
     , Centering (..)
     , SubPage (..)
+    , PointPage (..)
+    , pointPage
     , Menu (..)
     , Visibility (..)
     , Action (..)
@@ -19,15 +21,21 @@ module Chartta.Mode
     , mapPage
     , mapOf
     , inUtil
+    , reviewed
+    , review
+    , keepReviewing
     , showsPosition
     , softKeys
     , press
     )
 where
 
+import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+
+import Chartta.Points (Points)
 
 data Mode
     = MapMode MapPage
@@ -68,7 +76,19 @@ data SubPage
     | UtilSubPage
     | -- | UTIL's, asking whether to delete the maps.
       DeletingMaps
-    deriving (Eq, Show, Enum, Bounded)
+    | PointSubPage PointPage
+    deriving (Eq, Show)
+
+-- | The POINT sub-page: the points on the map.
+newtype PointPage = PointPage
+    { reviewing :: Maybe Int
+      -- ^ The number of the point under review.
+    }
+    deriving (Eq, Show)
+
+-- | As POINT opens it.
+pointPage :: PointPage
+pointPage = PointPage{reviewing = Nothing}
 
 -- | A menu over a side column, for dragging in.
 data Menu = ZoomMenu | BrightnessMenu | HueMenu
@@ -84,6 +104,7 @@ data Action
     | TogglePosition
     | ToggleShow
     | ToggleUtil
+    | TogglePoint
     | ToggleLicense
     | ToggleFrame
     | ToggleGrid
@@ -157,12 +178,34 @@ mapOf = \case
 -- | Whether the window that says where the phone is has its place.
 showsPosition :: Mode -> Bool
 showsPosition = \case
-    MapMode page -> page.position == Shown && not (inUtil page)
+    MapMode page -> page.position == Shown && page.subPage `elem` [NoSubPage, ShowSubPage]
     LicenseMode _ -> False
 
 -- | Whether UTIL is open.
 inUtil :: MapPage -> Bool
 inUtil page = page.subPage `elem` [UtilSubPage, DeletingMaps]
+
+-- | The number of the point under review.
+reviewed :: Mode -> Maybe Int
+reviewed = \case
+    MapMode MapPage{subPage = PointSubPage page} -> page.reviewing
+    _ -> Nothing
+
+-- | Has the POINT sub-page review the point with this number.
+review :: Int -> Mode -> Mode
+review index = \case
+    MapMode page@MapPage{subPage = PointSubPage point} ->
+        MapMode page{subPage = PointSubPage point{reviewing = Just index}}
+    mode -> mode
+
+-- | On the POINT sub-page there is always one of the points under review while
+-- there are any: the first, if none was chosen.
+keepReviewing :: Points -> Mode -> Mode
+keepReviewing points = \case
+    MapMode page@MapPage{subPage = PointSubPage point}
+        | maybe True (`Map.notMember` points) point.reviewing ->
+            MapMode page{subPage = PointSubPage point{reviewing = fst <$> Map.lookupMin points}}
+    mode -> mode
 
 -- | A mode's keys, disabled where their action is one of these.
 softKeys :: Set Action -> Mode -> SoftKeys
@@ -201,6 +244,7 @@ mapKeys page =
                 , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
                 ]
             (_, UtilSubPage) -> [Nothing, Nothing, Nothing, Just (SoftKey "DELETE\nMAPS" Nowhere Plain AskToDeleteMaps)]
+            (_, PointSubPage _) -> []
             -- In place of L3 and L4, as on the TSD.
             (_, DeletingMaps) ->
                 [ Nothing
@@ -227,12 +271,16 @@ mapKeys page =
                            ]
         , bottom =
             [ Nothing
-            , if inUtil page then Just (SoftKey "LICENSE" SubPage Plain ToggleLicense) else Nothing
+            , Just $
+                if inUtil page
+                    then SoftKey "LICENSE" SubPage Plain ToggleLicense
+                    else SoftKey "POINT" SubPage (boxedIf inPoint) TogglePoint
             , Nothing
             , Just (SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil)
             ]
         }
     where
+        inPoint = case page.subPage of PointSubPage _ -> True; _ -> False
         showKey = SoftKey "SHOW" SubPage (boxedIf (page.subPage == ShowSubPage)) ToggleShow
         boxedIf on = if on then Boxed else Plain
 
@@ -247,6 +295,12 @@ press action mode = case (mode, action) of
     (MapMode page, ToggleShow) -> MapMode (toggled ShowSubPage page)
     (MapMode page, ToggleUtil) ->
         MapMode page{subPage = if inUtil page then NoSubPage else UtilSubPage, menu = Nothing}
+    (MapMode page, TogglePoint) ->
+        MapMode
+            page
+                { subPage = case page.subPage of PointSubPage _ -> NoSubPage; _ -> PointSubPage pointPage
+                , menu = Nothing
+                }
     (MapMode page, AskToDeleteMaps) -> MapMode page{subPage = DeletingMaps}
     (MapMode page, DeleteMaps) -> MapMode page{subPage = UtilSubPage}
     (MapMode page, KeepMaps) -> MapMode page{subPage = UtilSubPage}

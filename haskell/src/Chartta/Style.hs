@@ -1,6 +1,6 @@
 -- | The map's style, as MapLibre reads it: local files and nothing else
 -- (ARCHITECTURE.md, decision 4).
-module Chartta.Style (style, dimLayer, dimness, Whereabouts (..), hereSource, hereData) where
+module Chartta.Style (style, dimLayer, dimness, Whereabouts (..), hereSource, hereData, pointSource, pointData) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Aeson.Types (Pair)
@@ -12,27 +12,31 @@ import Data.Text qualified as Text
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Place (..))
 import Chartta.Geo (circleAround)
+import Chartta.Marks (Mark (..), markRight)
 import Chartta.Sheets (Held (..), Sheet, deepest, sheetName)
-import Chartta.Symbols (ownposName)
+import Chartta.Symbols (Symbol (..), ownposName)
 import Chartta.Tracking (Freshness (..))
 
 -- | The sheets, each a file, the finer over the coarser, and over them all a
--- layer that dims them to this brightness. Above that is the phone's position,
--- which is nowhere until 'hereSource' is given 'hereData'.
+-- layer that dims them to this brightness. Above that are the user's points and
+-- the phone's position: none until 'pointSource' is given 'pointData', and
+-- 'hereSource' 'hereData'.
 style :: Map Sheet Held -> Double -> Value
 style sheets brightness =
     object
         [ "version" .= (8 :: Int)
         , "glyphs" .= ("asset://glyphs/{fontstack}/{range}.pbf" :: Text)
-        , "sources" .= Map.fromList ((hereSource, object ["type" .= ("geojson" :: Text), "data" .= hereData Nothing]) : concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
+        , "sources" .= Map.fromList (geoJson hereSource (hereData Nothing) : geoJson pointSource (pointData []) : concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
         , "layers"
             .= ( [object ["id" .= ("background" :: Text), "type" .= ("background" :: Text), "paint" .= object ["background-color" .= ("#000000" :: Text)]]]
                     <> concat [layers sheet held | (sheet, held) <- Map.toAscList sheets]
                     <> [dim]
+                    <> [pointLayer]
                     <> hereLayers
                )
         ]
     where
+        geoJson name places = (name, object ["type" .= ("geojson" :: Text), "data" .= places])
         sources name held =
             (name, source held.map held.kind)
                 : [(contourSource name, source file Vector) | Just file <- [held.contours]]
@@ -77,25 +81,54 @@ hereSource = "here"
 
 -- | GeoJSON for 'hereSource'.
 hereData :: Maybe Whereabouts -> Value
-hereData whereabouts =
-    object
-        [ "type" .= ("FeatureCollection" :: Text)
-        , "features" .= maybe [] features whereabouts
-        ]
+hereData = collection . maybe [] features
     where
         features here =
             [ feature "Polygon" (toJSON [coordinates <$> circleAround here.place (meters / 1000)]) []
             | Just meters <- [here.accuracy]
             ]
-                <> [feature "Point" (toJSON (coordinates here.place)) ["symbol" .= ownposName here.freshness]]
-        feature :: Text -> Value -> [Pair] -> Value
-        feature kind where' properties =
-            object
-                [ "type" .= ("Feature" :: Text)
-                , "geometry" .= object ["type" .= kind, "coordinates" .= where']
-                , "properties" .= object properties
+                <> [symbolAt here.place (ownposName here.freshness)]
+
+-- | The id of the source that the user's points are drawn from.
+pointSource :: Text
+pointSource = "points"
+
+-- | GeoJSON for 'pointSource'. The map must have the marks' symbols.
+pointData :: [Mark] -> Value
+pointData marks = collection [symbolAt mark.place mark.symbol.name | mark <- marks]
+
+collection :: [Value] -> Value
+collection features = object ["type" .= ("FeatureCollection" :: Text), "features" .= features]
+
+feature :: Text -> Value -> [Pair] -> Value
+feature kind where' properties =
+    object
+        [ "type" .= ("Feature" :: Text)
+        , "geometry" .= object ["type" .= kind, "coordinates" .= where']
+        , "properties" .= object properties
+        ]
+
+symbolAt :: Place -> Text -> Value
+symbolAt place name = feature "Point" (toJSON (coordinates place)) ["symbol" .= name]
+
+coordinates :: Place -> [Double]
+coordinates place = [place.lon, place.lat]
+
+pointLayer :: Value
+pointLayer =
+    object
+        [ "id" .= ("points" :: Text)
+        , "type" .= ("symbol" :: Text)
+        , "source" .= pointSource
+        , "layout"
+            .= object
+                [ "icon-image" .= get "symbol"
+                , "icon-anchor" .= ("right" :: Text)
+                , "icon-offset" .= [markRight, 0]
+                , "icon-allow-overlap" .= True
+                , "icon-ignore-placement" .= True
                 ]
-        coordinates at = [at.lon, at.lat]
+        ]
 
 -- | The circle that the phone is likely in, and its symbol over it.
 hereLayers :: [Value]

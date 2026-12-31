@@ -1,6 +1,7 @@
 -- | Places on the Earth, and what lies between them.
-module Chartta.Geo (distanceKm, circleAround, latLonText) where
+module Chartta.Geo (distanceKm, bearingDegrees, headingText, circleAround, latLonText) where
 
+import Data.Fixed (mod')
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Numeric (showFFloat)
@@ -20,6 +21,20 @@ distanceKm a b = 2 * earthRadius * asin (min 1 (sqrt h))
     where
         h = half (b.lat - a.lat) + cos (radians a.lat) * cos (radians b.lat) * half (b.lon - a.lon)
         half degrees = sin (radians degrees / 2) ** 2
+
+-- | Which way the great circle from the first place to the second sets out, in
+-- true degrees, from 0 up to 360.
+bearingDegrees :: Place -> Place -> Double
+bearingDegrees a b = (atan2 east north * 180 / pi) `mod'` 360
+    where
+        turn = radians (b.lon - a.lon)
+        east = sin turn * cos (radians b.lat)
+        north =
+            cos (radians a.lat) * sin (radians b.lat) - sin (radians a.lat) * cos (radians b.lat) * cos turn
+
+-- | As the TSD writes a heading: whole degrees, three digits.
+headingText :: Double -> Text
+headingText degrees = Text.justifyRight 3 '0' (Text.pack (show (round degrees `mod` 360 :: Int)))
 
 -- | A closed ring of places this many kilometers from a center.
 circleAround :: Place -> Double -> [Place]

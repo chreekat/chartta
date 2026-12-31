@@ -1,14 +1,16 @@
 module ModeTest (tests) where
 
+import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertBool, testCase, (@?=))
 
-import Chartta.Camera (Size (..))
+import Chartta.Camera (Place (..), Size (..))
 import Chartta.Look
 import Chartta.Mode
+import Chartta.Points (Waypoint (..))
 
 keysOf :: Mode -> SoftKeys
 keysOf = softKeys Set.empty
@@ -84,6 +86,24 @@ tests =
             (keysOf asking).bottom @?= (keysOf (MapMode util)).bottom
             for2 [DeleteMaps, KeepMaps] $ \answer -> press answer asking @?= MapMode util
             press ToggleUtil asking @?= MapMode mapPage
+        , testCase "POINT is at B2, boxed while its sub-page is open, but for UTIL; it opens the sub-page and closes it" $ do
+            let bottom mode = [(key.label, key.display) | Just key <- take 2 (keysOf mode).bottom]
+                page = pressed mapPage [TogglePoint]
+            bottom (MapMode mapPage) @?= [("POINT", Plain)]
+            page @?= MapMode mapPage{subPage = PointSubPage pointPage}
+            bottom page @?= [("POINT", Boxed)]
+            (keysOf page).right @?= (keysOf (MapMode mapPage)).right
+            press TogglePoint page @?= MapMode mapPage
+            press TogglePoint (MapMode mapPage{subPage = ShowSubPage}) @?= page
+        , testCase "one of the points is always under review while there are any" $ do
+            let page index = MapMode mapPage{subPage = PointSubPage PointPage{reviewing = index}}
+                points = Map.fromList [(index, Waypoint{place = Place{lat = 68, lon = 24}, label = Nothing, kind = minBound}) | index <- [2, 5]]
+            keepReviewing points (page Nothing) @?= page (Just 2)
+            keepReviewing points (page (Just 5)) @?= page (Just 5)
+            keepReviewing points (page (Just 3)) @?= page (Just 2)
+            keepReviewing Map.empty (page (Just 3)) @?= page Nothing
+            keepReviewing points (MapMode mapPage) @?= MapMode mapPage
+            map (reviewed . review 5) [page Nothing, page (Just 2), MapMode mapPage] @?= [Just 5, Just 5, Nothing]
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}
                 page = pressed util [ToggleLicense]
@@ -93,7 +113,7 @@ tests =
             press ToggleLicense page @?= MapMode util
             press ToggleUtil page @?= MapMode mapPage
         , testCase "changing sub-page or page closes an open menu" $
-            for2 [ToggleShow, ToggleUtil, ToggleLicense] $ \action ->
+            for2 [ToggleShow, ToggleUtil, TogglePoint, ToggleLicense] $ \action ->
                 (mapOf (pressed mapPage [Open ZoomMenu, action])).menu @?= Nothing
         , testCase "a change of hue is a fraction of the whole wheel, wrapping around" $ do
             near (adjustHue 0.25 120) 210

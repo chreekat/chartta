@@ -16,6 +16,7 @@ module Chartta.Camera
     , faceNorth
     , metersPerDp
     , viewOf
+    , onDisplay
     )
 where
 
@@ -133,6 +134,19 @@ viewOf size camera = View{x, y, wide = max (abs ax) (abs bx), high = max (abs ay
         World x y = worldOf camera.center
         World ax ay = onWorld camera Point{x = size.width / 2, y = size.height / 2}
         World bx by = onWorld camera Point{x = size.width / 2, y = -(size.height / 2)}
+
+-- | Where on a display of this size a place is, by the nearest way around the
+-- world.
+onDisplay :: Size -> Camera -> Place -> Point
+onDisplay size camera place =
+    Point{x = size.width / 2 + wide * (dx * cos b + dy * sin b), y = size.height / 2 + wide * (dy * cos b - dx * sin b)}
+    where
+        World cx cy = worldOf camera.center
+        World px py = worldOf place
+        dx = px - cx - fromIntegral (round (px - cx) :: Int)
+        dy = py - cy
+        b = camera.bearing * pi / 180
+        wide = worldWidth camera.zoom
 
 faceNorth :: Camera -> Camera
 faceNorth camera = camera{bearing = 0}

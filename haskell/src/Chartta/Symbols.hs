@@ -10,11 +10,13 @@ import Chartta.Tracking (Freshness (..))
 
 data Symbol = Symbol
     { name :: Text
+      -- ^ What the map's style asks for it by.
     , size :: Size
     , shapes :: [Shape]
     }
+    deriving (Eq, Show)
 
--- | All that the map's style can ask for.
+-- | Those that stay as they are.
 symbols :: [Symbol]
 symbols = ownpos <$> [minBound ..]
 

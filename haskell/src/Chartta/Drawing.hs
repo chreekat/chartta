@@ -31,6 +31,8 @@ data Shape
       Box Rect Double (Maybe Color) (Maybe Stroke)
     | -- | From point to point, the outline half on each side.
       Lines [Point] Stroke
+    | -- | All that is inside of a closed line.
+      Area [Point] Color
     | -- | Of the shapes, only what is inside.
       Inside Rect [Shape]
     deriving (Eq, Show)
@@ -70,6 +72,8 @@ encode shapes = (concatMap fst parts, concatMap snd parts)
                 ( [2, color ink, width, fromIntegral (length points)] <> concat [[point.x, point.y] | point <- points]
                 , []
                 )
+            Area points ink ->
+                ([5, color ink, fromIntegral (length points)] <> concat [[point.x, point.y] | point <- points], [])
             Inside rect inside ->
                 let (numbers, texts) = encode inside
                  in ([3] <> corners rect <> numbers <> [4], texts)

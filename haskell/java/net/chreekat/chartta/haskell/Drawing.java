@@ -82,13 +82,8 @@ public final class Drawing {
                 case 2: {
                     line.setColor(color(i));
                     line.setStrokeWidth(at(i + 1));
-                    int points = (int) numbers[i + 2];
-                    i += 3;
-                    path.rewind();
-                    path.moveTo(at(i), at(i + 1));
-                    for (int point = 1; point < points; point++) path.lineTo(at(i + 2 * point), at(i + 2 * point + 1));
+                    i = follow(i + 2);
                     canvas.drawPath(path, line);
-                    i += 2 * points;
                     break;
                 }
                 case 3:
@@ -99,10 +94,24 @@ public final class Drawing {
                 case 4:
                     canvas.restore();
                     break;
+                case 5:
+                    fill.setColor(color(i));
+                    i = follow(i + 1);
+                    canvas.drawPath(path, fill);
+                    break;
                 default:
                     throw new IllegalArgumentException("no such shape");
             }
         }
+    }
+
+    /** Has the path go through the points whose number is at i, and says what comes after them. */
+    private int follow(int i) {
+        int points = (int) numbers[i++];
+        path.rewind();
+        path.moveTo(at(i), at(i + 1));
+        for (int point = 1; point < points; point++) path.lineTo(at(i + 2 * point), at(i + 2 * point + 1));
+        return i + 2 * points;
     }
 
     private float at(int i) {

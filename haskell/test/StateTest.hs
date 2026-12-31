@@ -1,9 +1,10 @@
 module StateTest (tests) where
 
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as Text
 import GHC.Generics (Generic)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
@@ -22,6 +23,7 @@ import Test.Tasty.QuickCheck
 import CameraTest (AnyCamera (..), AnyPoint (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
+import Chartta.Clock (Clock (..))
 import Chartta.Downloads (Piece (..))
 import Chartta.Fetch (Failure (..), Part (..))
 import Chartta.Hand (Change (..), Touch (..))
@@ -30,6 +32,7 @@ import Chartta.Settings (settingsDoc, settingsFrom)
 import Chartta.Sheets (Held (..), Sheet (..))
 import Chartta.Shell (Screen (..))
 import Chartta.State
+import Chartta.Store (Changes (..))
 import Chartta.Style (Whereabouts (..))
 import Chartta.Tracking (Fix (..), Freshness (..), Report (..), Trouble (..))
 import ShellTest (middleOf, shownIn)
@@ -40,8 +43,12 @@ fresh stored =
     fst
         ( after
             [Resized Size{width = 411.4, height = 866.3}, Found 0 (sheetOf Vector)]
-            (started True (settingsFrom stored))
+            (started noon True (settingsFrom stored) Map.empty)
         )
+
+-- | On 2026-01-01, in UTC.
+noon :: Clock
+noon = Clock{time = 1767268800, ahead = 0}
 
 sheetOf :: Kind -> Map Sheet Held
 sheetOf kind =
@@ -54,7 +61,7 @@ after :: [Event] -> State -> (State, [Map Text Value])
 after events state = foldl next (state, []) events
     where
         next (now, saved) event =
-            let (then', effects) = step now event in (then', saved <> [settings | Save settings <- effects])
+            let (then', effects) = step now event in (then', saved <> [changes.settings | Save changes <- effects])
 
 touch :: Double -> Change -> Point -> Event
 touch time change at = Touched Touch{time, change, fingers = Map.singleton 0 at}
@@ -208,10 +215,10 @@ tests =
         , testCase "the map's credit shows for two minutes, or until it is cleared" $ do
             let state = fresh Map.empty
                 credit now = shownIn (screen now) "MAP © OPENSTREETMAP"
-            assertBool "at first" (credit (fst (after [Ticked 119] state)) /= Nothing)
+            assertBool "at first" (credit (fst (after [Ticked 119 noon] state)) /= Nothing)
             assertBool "not again for the same map" $
-                credit (fst (after [Ticked 120, Found 130 (sheetOf Vector)] state)) == Nothing
-            credit (fst (after [Ticked 120] state)) @?= Nothing
+                credit (fst (after [Ticked 120 noon, Found 130 (sheetOf Vector)] state)) == Nothing
+            credit (fst (after [Ticked 120 noon] state)) @?= Nothing
             clr <- labelOf state "CLR"
             credit (fst (after (tap clr) state)) @?= Nothing
         , testCase "sheets are looked for whenever the app comes up, and drawn when they are others" $ do
@@ -245,8 +252,8 @@ tests =
             snd (step failed (Reported (fixed 100 here))) @?= []
             snd (step failed CameUp) @?= [FindSheets, Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
         , testCase "nothing is fetched where there is no service, or before the phone's sheets are known" $ do
-            let first = started True (settingsFrom Map.empty)
-                without = started False (settingsFrom Map.empty)
+            let first = started noon True (settingsFrom Map.empty) Map.empty
+                without = started noon False (settingsFrom Map.empty) Map.empty
                 sized = Resized Size{width = 411.4, height = 866.3}
                 fetches state = [() | Fetch _ _ <- snd (after' [sized, CameUp] state)]
                 after' events state = foldl (\(now, all') event -> (all' <>) <$> step now event) (state, []) events
@@ -273,7 +280,7 @@ tests =
             emptied'.sheets @?= Map.empty
             effects @?= [EmptyMaps, DrawSheets, Fetch 2 Piece{sheet = Sheet{zoom = 0, column = 0, row = 0}, part = MapPart}]
         , testCase "DELETE MAPS can't be pressed where no service brings them back" $ do
-            let (up, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp, Found 0 (sheetOf Vector)] (started False (settingsFrom Map.empty))
+            let (up, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp, Found 0 (sheetOf Vector)] (started noon False (settingsFrom Map.empty) Map.empty)
             util <- labelOf up "UTIL"
             let (open, _) = after (tap util) up
             delete <- labelOf open "DELETE"
@@ -316,7 +323,7 @@ tests =
                 circle now = (.accuracy) =<< whereabouts now
             position <- labelOf state "POSITION"
             let (shown, _) = after (tap position) state
-                (stale, _) = after [Ticked 100] shown
+                (stale, _) = after [Ticked 100 noon] shown
             (screen state).position @?= Nothing
             fmap length (screen shown).position @?= Just 2
             circle state @?= Nothing
@@ -341,6 +348,24 @@ tests =
                 start = fresh Map.empty
              in Map.unions (reverse saved <> [start.saved])
                     === settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
+        , testCase "POINT reviews the first point, and a tap on the map the one that it touches" $ do
+            let points = Map.fromList [(n, object ["lat" .= lat, "lon" .= (24.1 :: Double)]) | (n, lat) <- [(4, 68), (2, 68.05 :: Double)]]
+                (state, _) = after [Resized Size{width = 411.4, height = 866.3}] (started noon True (settingsFrom Map.empty) points)
+                underReview now = (reviewed now.mode, Text.take 3 . head' <$> (screen now).review)
+                head' = foldr const ""
+                middle = Point{x = 206, y = 433.5}
+            underReview (fst (after (tap middle) state)) @?= (Nothing, Nothing)
+            point <- labelOf state "POINT"
+            let (opened, _) = after (tap point) state
+                (tapped, saved) = after (tap middle) opened
+            underReview opened @?= (Just 2, Just "W02")
+            underReview tapped @?= (Just 4, Just "W04")
+            saved @?= []
+            tapped.camera @?= state.camera
+            -- Neither a tap beside them nor a drag from one is for a point.
+            underReview (fst (after (tap clear{y = 600}) tapped)) @?= (Just 4, Just "W04")
+            underReview (fst (after (dragged middle 100) opened)) @?= (Just 2, Just "W02")
+            (screen tapped).position @?= Nothing
         , testCase "a touch that Android takes back presses nothing" $ do
             nUp <- labelOf (fresh Map.empty) "N-UP"
             let (state, _) = after [touch 1 (Landed 0) nUp, touch 1.1 Cancelled nUp, touch 1.2 (Lifted 0) nUp] (fresh Map.empty)
