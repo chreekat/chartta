@@ -143,7 +143,7 @@ The trial is on the branch `map-trial`, in `trial/`.
 Demo: open it, move the map, turn the hue, then change a label in the code
 and see it change on the phone.
 
-### 3. It knows where you are
+### 3. It knows where you are (passed 2026-12-31, but for the walk)
 
 1. The phone's position is on the map, with its accuracy and age, and the
    crosshairs keep the map on it.
@@ -177,7 +177,7 @@ chart.chartta.fi isn't deployed.
 Demo: delete the maps, zoom in on Pallas, and turn airplane mode on and off
 halfway.
 
-### 5. Points
+### 5. Points (passed 2026-12-31)
 
 1. Waypoints show on the map, and a tap reviews one.
 2. ADD, EDIT and DEL work, with the text prompts and the box that selects
@@ -186,7 +186,7 @@ halfway.
 
 Demo: plan a day's stops by hand.
 
-### 6. Routes
+### 6. Routes (passed 2026-12-31, but for the walk)
 
 1. ADD, DRAW, DEL, DIR and REVERSE edit the current route, drawn with its
    chevrons.
@@ -200,7 +200,8 @@ Demo: draw a route and walk its first legs.
 
 1. The Haskell app installs as an update over the Flutter one, and the
    points, routes and settings are still there. It is rehearsed first, on a
-   copy of the data in an app of another name.
+   copy of the data in an app of another name. Done 2026-12-31, on the
+   author's phone.
 2. How the phone is given its service and key without adb is settled.
 3. The author uses it for real for a while, and what turns up is fixed.
 4. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
