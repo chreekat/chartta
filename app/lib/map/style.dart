@@ -235,8 +235,11 @@ final List<OsmLayer> contourLayers = [
         ],
         'text-font': [labelFont],
         'text-size': 11,
+        // The digits' halos overlap, hiding the line between any two.
+        'text-letter-spacing': -0.05,
       },
-      'paint': {'text-halo-width': 2},
+      // As wide as MapLibre draws one, a quarter of the size.
+      'paint': {'text-halo-width': 2.75},
     },
     colors: {'text-color': 0x915828, 'text-halo-color': 0xf4f1e8},
   ),
