@@ -160,8 +160,12 @@ Demo: a walk with the phone in a pocket.
 ### 4. The map comes by itself
 
 1. Sheets are fetched as the map is zoomed in, resumed after a lost
-   connection, and checked against their hash.
+   connection, and checked against their hash: every map first, then the
+   contours, then the elevations.
 2. Progress, the download advisories and DELETE MAPS work.
+3. The OpenStreetMap map has its contours, and CONTOURS on UTIL turns them
+   off. The Flutter app got them after this plan was written, on the branch
+   `contours`. Drawing them comes already with milestone 2.
 
 The phone check uses the chart service on the workstation, as
 chart.chartta.fi isn't deployed.
@@ -205,7 +209,10 @@ Demo: the update, on the author's phone.
 - **Signing.** Android accepts the update only if it is signed with the
   installed app's key. The Flutter app's build file uses the debug key of
   the machine that built it. `apksigner` can hand over from that key to one
-  of chartta's own, which is untried. The author makes and keeps that key.
+  of chartta's own, which is untried. The author makes and keeps that key,
+  and before milestone 7 settles its backup, and what to do if the handover
+  fails, such as an export of the data. Until then the Haskell app goes by a
+  name of its own (application ID), and leaves the Flutter app alone.
 - **Saved state.** ARCHITECTURE.md's rule stays: any build reads any other
   build's store and never damages what it doesn't understand. Until
   milestone 7 the two apps have separate stores, and the Flutter app's can
