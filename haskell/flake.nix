@@ -28,6 +28,16 @@
               $out/CharttaMono-Bold.ttf
           '';
 
+      # As chartta.cabal has them.
+      flags = [
+        "-Wall"
+        "-XGHC2024"
+        "-XDuplicateRecordFields"
+        "-XNoFieldSelectors"
+        "-XOverloadedRecordDot"
+        "-XOverloadedStrings"
+      ];
+
       # The core's packages, of either machine's.
       packages = packages: [
         packages.aeson
@@ -45,7 +55,50 @@
         packages.zlib
       ];
 
-      app = haskellApp {
+      app = appWith { };
+
+      # The app under another name, ID and version, given what the manifest
+      # says of the first two. An update goes on with the data of the app that
+      # has its ID, if both are signed with one key.
+      as =
+        { name, id, label, debuggable ? false }:
+        appWith {
+          inherit name;
+          # The Flutter app's own, so that Android lets either replace the other.
+          versionCode = 1;
+          manifest = pkgs.runCommand "AndroidManifest.xml" { } ''
+            sed -e 's/package="net.chreekat.chartta.haskell"/package="${id}"/' \
+              -e 's/android:name="\./android:name="net.chreekat.chartta.haskell./' \
+              -e 's/android:label="chartta hs"/android:label="${label}"${pkgs.lib.optionalString debuggable " android:debuggable=\"true\""}/' \
+              ${./AndroidManifest.xml} > $out
+          '';
+        };
+
+      # Takes the Flutter app's place. For the phone it needs the key that that
+      # one is signed with: `update.sign`.
+      update = as {
+        name = "chartta-update";
+        id = "net.chreekat.chartta";
+        label = "chartta";
+      };
+
+      # The same step, tried on a copy of the data in an app of its own: adb
+      # reaches the data of the first, as it does the Flutter app's.
+      rehearsal = {
+        before = as {
+          name = "chartta-rehearsal-before";
+          id = "net.chreekat.chartta.rehearsal";
+          label = "rehearsal before";
+          debuggable = true;
+        };
+        after = as {
+          name = "chartta-rehearsal-after";
+          id = "net.chreekat.chartta.rehearsal";
+          label = "rehearsal after";
+        };
+      };
+
+      appWith = changed: haskellApp ({
         name = "chartta";
         # Later than the Flutter app's, or Android wouldn't take it as an update.
         versionCode = 2;
@@ -66,15 +119,7 @@
               }
             )
           );
-        # As chartta.cabal has them.
-        ghcFlags = [
-          "-Wall"
-          "-XGHC2024"
-          "-XDuplicateRecordFields"
-          "-XNoFieldSelectors"
-          "-XOverloadedRecordDot"
-          "-XOverloadedStrings"
-        ];
+        ghcFlags = flags;
         appResources = ./resources;
         appAssets = pkgs.runCommand "assets" { } ''
           mkdir -p $out/glyphs $out/licenses
@@ -91,7 +136,7 @@
           cp ${../LICENSE} $out/licenses/chartta.txt
         '';
         androidLibraries = maplibre.libraries;
-      };
+      } // changed);
 
       tilia = pkgs.callPackage ./nix/tilia.nix { };
 
@@ -106,6 +151,12 @@
           these.tasty-quickcheck
         ]
       );
+
+      check-store = pkgs.runCommand "check-store" { nativeBuildInputs = [ ghc ]; } ''
+        export LANG=C.UTF-8
+        mkdir -p $out/bin
+        ghc -i${./src} ${pkgs.lib.escapeShellArgs flags} -outputdir . -o $out/bin/check-store ${./tool/CheckStore.hs}
+      '';
 
       # The files of this directory that cabal knows of.
       sources = pkgs.lib.fileset.toSource {
@@ -133,6 +184,11 @@
           sign
           ;
         default = app.release;
+        update = update.release;
+        update-sign = update.sign;
+        rehearsal-before = rehearsal.before.release;
+        rehearsal-after = rehearsal.after.release;
+        inherit check-store;
       };
 
       checks.${system} = {

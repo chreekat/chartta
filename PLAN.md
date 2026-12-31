@@ -199,7 +199,8 @@ Demo: draw a route and walk its first legs.
 ### 7. It replaces the Flutter app
 
 1. The Haskell app installs as an update over the Flutter one, and the
-   points, routes and settings are still there.
+   points, routes and settings are still there. It is rehearsed first, on a
+   copy of the data in an app of another name.
 2. How the phone is given its service and key without adb is settled.
 3. The author uses it for real for a while, and what turns up is fixed.
 4. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
@@ -213,10 +214,11 @@ Demo: the update, on the author's phone.
   fixes from now on, and no feature is built twice.
 - **Signing.** Android accepts the update only if it is signed with the
   installed app's key. The Flutter app's build file uses the debug key of
-  the machine that built it. `apksigner` can hand over from that key to one
-  of chartta's own, which is untried. The author makes and keeps that key,
-  and before milestone 7 settles its backup, and what to do if the handover
-  fails, such as an export of the data. Until then the Haskell app goes by a
+  the machine that built it, so the first update is signed there, with that
+  key. `apksigner` can hand over from it to one of chartta's own later,
+  which is untried. The author makes and keeps that key, and settles its
+  backup first, and what to do if the handover fails, such as an export of
+  the data. Until the update the Haskell app goes by a
   name of its own (application ID), and leaves the Flutter app alone.
 - **Saved state.** ARCHITECTURE.md's rule stays: any build reads any other
   build's store and never damages what it doesn't understand. Until
