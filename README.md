@@ -78,8 +78,17 @@ adb reverse tcp:8787 tcp:8787
 adb shell am force-stop net.chreekat.chartta.haskell    # it reads the file as it starts
 ```
 
-Without that file it fetches nothing, and draws the sheets that adb puts
-beside it:
+To replace the Flutter app and go on with its data, the update must be signed
+with the key that the installed one is signed with. That is the debug key of
+the machine that built it, whose password everyone knows:
+
+```sh
+nix run .#update-sign -- --ks ~/.android/debug.keystore --ks-pass pass:android --out chartta.apk
+nix run .#check-store -- chartta.sqlite    # whether the app understands all of a copy of the data
+```
+
+Without `chart.json` it fetches nothing, and draws the sheets it has, or
+those that adb puts beside the file:
 
 ```sh
 adb push out/sheets /sdcard/Android/data/net.chreekat.chartta.haskell/files/maps/1
