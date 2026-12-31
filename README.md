@@ -48,6 +48,33 @@ shows no map.
 
 Tests: `flutter test` in `app/`, `dart test` in `pipeline/`.
 
+### The Haskell app
+
+`haskell/` is the new app, as far as [PLAN.md](PLAN.md) has come: it draws
+the map and works the map's own keys. It installs beside `app/`, as
+"chartta hs", and shares nothing with it. In that directory:
+
+```sh
+nix build                              # the APK, at ./result
+nix run .#ghcid src                    # runs each saved edit on the phone, in "chartta hs" of its own
+nix run .#quick src                    # compiles what changed and installs it
+nix develop -c cabal test              # the core, without a phone
+nix flake check                        # the same, the format and the typeface's measures
+git config core.hooksPath .githooks    # has git check the format too
+```
+
+It doesn't fetch sheets yet. Until it does, put some, as `chart/` has them,
+where it looks once it has been opened, and open it again:
+
+```sh
+adb push out/sheets /sdcard/Android/data/net.chreekat.chartta.haskell/files/maps/1
+```
+
+`src/Chartta` is the core: pure functions, the store and the search for
+sheets, tested on this machine. `src/App.hs`, `src/Phone` and `java/` are what
+needs Android. An event goes through `Chartta.State`, and what is to be
+drawn comes back as data, from `Chartta.Shell`.
+
 ## Phone setup
 
 Pairing and wireless debugging need the phone and the laptop on the same
