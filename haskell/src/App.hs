@@ -8,6 +8,7 @@ import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
+import Data.Traversable (for)
 import GHC.Clock (getMonotonicTime)
 import JNI (Env, Object, Value (..))
 import JNI qualified
@@ -40,16 +41,20 @@ data Window = Window
     , overlay :: Overlay
     , ready :: Maybe Object
       -- ^ The MapLibreMap.
-    , styled :: Maybe Object
-      -- ^ Its Style.
+    , styled :: Maybe Styled
     , shows :: Shows
+    }
+
+-- | MapLibre's Style, once it is loaded, and what it has been told since.
+data Styled = Styled
+    { object :: Object
+    , brightness :: Maybe Double
     }
 
 -- | What of the state a window has been told, once it has been.
 data Shows = Shows
     { drawn :: Maybe Screen
     , camera :: Maybe Camera
-    , brightness :: Maybe Double
     , awaiting :: Bool
       -- ^ The overlay is to tell of the next frame.
     }
@@ -105,8 +110,8 @@ happened env app = \case
                         restyled env app
                     Chart.Styled styled -> do
                         changing app $ \window -> do
-                            kept <- JNI.keep env styled
-                            pure window{styled = Just kept}
+                            object <- JNI.keep env styled
+                            pure window{styled = Just Styled{object, brightness = Nothing}}
                         present env app
                 )
     Asked{} -> pure ()
@@ -140,7 +145,7 @@ open env app activity = do
         (Just Window{activity = kept, chart, overlay, ready = Nothing, styled = Nothing, shows = nothing})
     JNI.run env activity "setContentView" "(Landroid/view/View;)V" [L frame]
     where
-        nothing = Shows{drawn = Nothing, camera = Nothing, brightness = Nothing, awaiting = False}
+        nothing = Shows{drawn = Nothing, camera = Nothing, awaiting = False}
 
 -- | Lets go of the window there is, if any.
 leave :: Env -> App -> IO ()
@@ -152,7 +157,7 @@ leave env app =
                 for_ ["onPause", "onStop", "onDestroy"] (Chart.lifecycle env window.chart)
                 let Overlay over = window.overlay
                 traverse_ (JNI.release env) window.ready
-                traverse_ (JNI.release env) window.styled
+                traverse_ (JNI.release env . (.object)) window.styled
                 traverse_ (JNI.release env) [window.activity, window.chart.view, window.chart.listener, over]
             )
 
@@ -169,15 +174,17 @@ goOn env app event = do
 
 -- | Has the map draw the sheets there are now.
 restyled :: Env -> App -> IO ()
-restyled env app = changing app $ \window -> case window.ready of
-    Nothing -> pure window
-    Just ready -> do
-        state <- readIORef app.state
-        Chart.restyle env window.chart ready (style state.sheets state.brightness)
-        -- MapLibre refuses the use of a Style once another is on its way.
-        traverse_ (JNI.release env) window.styled
-        let Shows{drawn, camera, awaiting} = window.shows
-        pure window{styled = Nothing, shows = Shows{drawn, camera, awaiting, brightness = Nothing}}
+restyled env app =
+    readIORef app.window
+        >>= traverse_
+            ( \window -> for_ window.ready $ \ready -> do
+                state <- readIORef app.state
+                -- MapLibre refuses the use of a Style once another is on its
+                -- way, and can tell of that one before this call has returned.
+                writeIORef app.window (Just window{styled = Nothing})
+                traverse_ (JNI.release env . (.object)) window.styled
+                Chart.restyle env window.chart ready (style state.sheets state.brightness)
+            )
 
 perform :: Env -> App -> Effect -> IO ()
 perform env app = \case
@@ -199,12 +206,15 @@ present env app = do
             now = screen state
         unless (known.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
         camera <- telling window.ready known.camera state.camera (Chart.look env)
-        brightness <- telling window.styled known.brightness state.brightness (Chart.dim env)
+        styled <- for window.styled $ \it -> do
+            brightness <- telling (Just it.object) it.brightness state.brightness (Chart.dim env)
+            pure Styled{object = it.object, brightness}
         when (moving state && not known.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window
-                { shows =
-                    Shows{drawn = Just now, camera, brightness, awaiting = moving state || known.awaiting}
+                { styled
+                , shows =
+                    Shows{drawn = Just now, camera, awaiting = moving state || known.awaiting}
                 }
     where
         telling (Just to) told value act | told /= Just value = Just value <$ act to value
