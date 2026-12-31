@@ -71,13 +71,18 @@ track report tracking = case report of
 -- must keep them from it. One comes each second, but a receiver that has been
 -- off for days needs most of a minute under open sky.
 lost :: Double -> Tracking -> Bool
-lost now tracking = tracking.trouble == Nothing && maybe False ((> 70) . (now -)) latest
+lost now tracking = tracking.trouble == Nothing && maybe False (long now) latest
     where
         latest = max ((.at) <$> tracking.fix) tracking.since
 
+-- | Whether this was too long ago for a fix that is followed by others.
+long :: Double -> Double -> Bool
+long now at = now - at > 70
+
+-- | By the fix's own age: following anew doesn't make an old one current.
 freshness :: Double -> Tracking -> Freshness
 freshness now tracking
-    | tracking.trouble /= Nothing || lost now tracking = Stale
+    | tracking.trouble /= Nothing || maybe True (long now . (.at)) tracking.fix = Stale
     | otherwise = Live
 
 -- | The two lines of the present position's window, in the TSD's columns,
