@@ -10,7 +10,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 
 import Chartta.Archive (Kind (..))
-import Chartta.Sheets (Held (..), Sheet, sheetName)
+import Chartta.Sheets (Held (..), Sheet, deepest, sheetName)
 
 -- | The sheets, each a file, the finer over the coarser, and over them all a
 -- layer that dims them to this brightness.
@@ -22,7 +22,7 @@ style sheets brightness =
         , "sources" .= Map.fromList (concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
         , "layers"
             .= ( [object ["id" .= ("background" :: Text), "type" .= ("background" :: Text), "paint" .= object ["background-color" .= ("#000000" :: Text)]]]
-                    <> concat [layers (sheetName sheet) held | (sheet, held) <- Map.toAscList sheets]
+                    <> concat [layers sheet held | (sheet, held) <- Map.toAscList sheets]
                     <> [dim]
                )
         ]
@@ -35,13 +35,17 @@ style sheets brightness =
                 ("url" .= ("pmtiles://file://" <> file)) : case kind of
                     Raster -> ["type" .= ("raster" :: Text), "tileSize" .= (256 :: Int)]
                     Vector -> ["type" .= ("vector" :: Text)]
-        layers name held = case held.kind of
-            Raster -> [object ["id" .= name, "type" .= ("raster" :: Text), "source" .= name]]
+        layers sheet held = case held.kind of
+            Raster -> [object ["id" .= sheetName sheet, "type" .= ("raster" :: Text), "source" .= sheetName sheet]]
             -- Contours go over the land's colors, and under all else.
             Vector ->
-                let (land, rest) = break ((== "water") . fst) openStreetMap
+                let name = sheetName sheet
+                    (land, rest) = break ((== "water") . fst) openStreetMap
                  in (layer' name <$> land)
-                        <> [layer' (contourSource name) layer | Just _ <- [held.contours], layer <- contourLines]
+                        <> [ layer' (contourSource name) layer
+                           | Just _ <- [held.contours]
+                           , layer <- contourLines (deepest sheet)
+                           ]
                         <> (layer' name <$> rest)
         layer' name (part, rest) = object (["id" .= (name <> "/" <> part), "source" .= name] <> rest)
         dim =
@@ -154,9 +158,10 @@ openStreetMap =
         orNone property = expression "coalesce" [get property, toJSON Text.empty]
 
 -- | Contours as the pipeline traces them, bottom up: a line on each step of
--- the zoom, a heavier one on every fifth, and those ones' heights.
-contourLines :: [(Text, [Pair])]
-contourLines =
+-- the zoom, a heavier one on every fifth, and those ones' heights;
+-- for a sheet with vector tiles down to this zoom.
+contourLines :: Int -> [(Text, [Pair])]
+contourLines depth =
     [ line "contour" (every 1) ["line-width" .= (0.7 :: Double)] "#c09a78"
     , line "index_contour" (every 5) ["line-width" .= (1.1 :: Double)] "#a87450"
     , drawn
@@ -185,7 +190,8 @@ contourLines =
         every nth =
             [from "contour", "filter" .= expression "==" [expression "%" [get "ele", step nth], toJSON (0 :: Int)]]
         -- How far apart they are, in meters, below zoom 4 and from each zoom on:
-        -- as in the pipeline's contourSteps.
+        -- as in the pipeline's contourSteps. Closer than this deep, MapLibre
+        -- enlarges the lines there are.
         step :: Int -> Value
         step nth =
             expression
@@ -195,6 +201,7 @@ contourLines =
                     : concat
                         [ [toJSON zoom, toJSON (meters * nth)]
                         | (zoom, meters) <- [(4 :: Int, 500), (6, 200), (8, 100), (10, 50), (12, 20), (13, 10), (14, 5)]
+                        , zoom <= depth
                         ]
                 )
 

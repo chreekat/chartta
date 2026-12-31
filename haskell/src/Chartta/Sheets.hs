@@ -1,5 +1,5 @@
 -- | The sheets of map that the phone has (ARCHITECTURE.md, decision 4).
-module Chartta.Sheets (Sheet (..), Held (..), sheetName, sheetsUnder) where
+module Chartta.Sheets (Sheet (..), Held (..), sheetName, deepest, sheetsUnder) where
 
 import Control.Monad (filterM)
 import Data.ByteString qualified as ByteString
@@ -34,6 +34,14 @@ data Held = Held
 -- | Where a sheet is under the directory of sheets, and its name on the map.
 sheetName :: Sheet -> Text
 sheetName sheet = Text.intercalate "/" (Text.pack . show <$> [sheet.zoom, sheet.column, sheet.row])
+
+-- | The zoom of a sheet's deepest vector tiles: down to the next grid, as the
+-- pipeline cuts them.
+deepest :: Sheet -> Int
+deepest sheet
+    | sheet.zoom < 6 = 5
+    | sheet.zoom < 9 = 8
+    | otherwise = 14
 
 -- | Each sheet that there is a map of. The app keeps its sheets in the newest
 -- of the directories under this one, which are named by when each was made.
