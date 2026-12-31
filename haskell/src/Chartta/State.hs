@@ -435,7 +435,9 @@ screen state =
     Screen
         { Shell.size = state.size
         , Shell.mode = state.mode
-        , Shell.offLimits = offLimitsOf state.asRead
+        , Shell.offLimits =
+            -- Nothing would bring them back.
+            offLimitsOf state.asRead <> Set.fromList [AskToDeleteMaps | not state.served]
         , Shell.hue = state.hue
         , Shell.brightness = state.brightness
         , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)

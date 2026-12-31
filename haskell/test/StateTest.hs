@@ -272,6 +272,13 @@ tests =
             (emptied', effects) <- press' "YES" asking
             emptied'.sheets @?= Map.empty
             effects @?= [EmptyMaps, DrawSheets, Fetch 2 Piece{sheet = Sheet{zoom = 0, column = 0, row = 0}, part = MapPart}]
+        , testCase "DELETE MAPS can't be pressed where no service brings them back" $ do
+            let (up, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp, Found 0 (sheetOf Vector)] (started False (settingsFrom Map.empty))
+            util <- labelOf up "UTIL"
+            let (open, _) = after (tap util) up
+            delete <- labelOf open "DELETE"
+            let (pressed, _) = after (tap delete) open
+            pressed.mode @?= open.mode
         , testCase "the phone's position is asked for once, and only a second refusal is told" $ do
             let refused = Reported (Unavailable Refused)
                 (once, effects) = step (fresh Map.empty) refused
