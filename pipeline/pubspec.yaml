@@ -8,7 +8,9 @@ environment:
 dependencies:
   args: ^2.7.0
   http: ^1.6.0
+  image: ^4.5.4
   path: ^1.9.1
+  pmtiles: ^2.2.0
   sqlite3: ^3.9.2
 
 dev_dependencies:

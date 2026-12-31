@@ -15,6 +15,9 @@
           pkgs.dart
           # bin/crawl.dart runs `pmtiles convert` on its MBTiles output.
           pkgs.pmtiles
+          # bin/contours.dart traces the lines with gdal_contour and tiles them.
+          pkgs.gdal
+          pkgs.tippecanoe
           # See LD_LIBRARY_PATH.
           pkgs.sqlite
         ];

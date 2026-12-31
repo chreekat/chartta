@@ -37,6 +37,8 @@ dart run bin/crawl.dart --out out --key-file ../.maanmittauslaitos --zoom 0-13
 dart run bin/elevation.dart --out out     # the area's elevations; needs no key
 dart run bin/overview.dart                # the overview of the world; needs no key
 dart run bin/sheets.dart --out out/sheets --map out/pallas.pmtiles --elevation out/pallas-elevation.pmtiles
+# Where the map is OpenStreetMap's, which has none, its contours too:
+# dart run bin/contours.dart --out out/sheets --elevation out/<name>-elevation.pmtiles --bbox=<its bbox>
 ```
 
 The app fetches the sheets from the service in `chart/`; [its
