@@ -6,10 +6,11 @@ import Application (Event (..), Handler, application)
 import Control.Monad (unless, when)
 import Data.Foldable (for_, traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.Int (Int32)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text qualified as Text
 import Data.Traversable (for)
-import GHC.Clock (getMonotonicTime)
 import JNI (Env, Object, Value (..))
 import JNI qualified
 
@@ -17,14 +18,16 @@ import Chartta.Camera (Camera)
 import Chartta.Settings (settingsFrom)
 import Chartta.Sheets (sheetsUnder)
 import Chartta.Shell (Screen, drawing)
-import Chartta.State (Effect (..), State (..), moving, screen, started, step)
+import Chartta.State (Effect (..), State (..), moving, screen, started, step, whereabouts)
 import Chartta.State qualified as State
 import Chartta.Store (Store, closeStore, openStore, readSettings, writeSettings)
-import Chartta.Style (style)
+import Chartta.Style (Whereabouts, style)
+import Chartta.Tracking (Report (..), Trouble (..))
 import Phone.Map (Chart (..))
 import Phone.Map qualified as Chart
 import Phone.Overlay (Overlay (..))
 import Phone.Overlay qualified as Overlay
+import Phone.Position qualified as Position
 
 data App = App
     { store :: Store
@@ -32,6 +35,7 @@ data App = App
       -- ^ Where to look for sheets, until there are some.
     , state :: IORef State
     , window :: IORef (Maybe Window)
+    , follower :: IORef (Maybe Position.Follower)
     }
 
 -- | What an activity shows.
@@ -49,6 +53,7 @@ data Window = Window
 data Styled = Styled
     { object :: Object
     , brightness :: Maybe Double
+    , here :: Maybe Whereabouts
     }
 
 -- | What of the state a window has been told, once it has been.
@@ -71,7 +76,8 @@ opened env context = do
     settings <- settingsFrom <$> readSettings store
     state <- newIORef (started settings)
     window <- newIORef Nothing
-    pure App{store, maps = [Text.unpack place <> "/maps" | place <- [inside, outside]], state, window}
+    follower <- newIORef Nothing
+    pure App{store, maps = [Text.unpack place <> "/maps" | place <- [inside, outside]], state, window, follower}
     where
         path file = JNI.text env =<< JNI.call env file "getPath" "()Ljava/lang/String;" []
 
@@ -79,41 +85,36 @@ closed :: Env -> App -> IO ()
 closed env app = do
     goOn env app State.WentAway
     leave env app
+    unfollow env app
     closeStore app.store
+
+unfollow :: Env -> App -> IO ()
+unfollow env app = do
+    readIORef app.follower >>= traverse_ (Position.unfollow env)
+    writeIORef app.follower Nothing
 
 happened :: Env -> App -> Event -> IO ()
 happened env app = \case
-    Created activity -> leave env app >> open env app activity
+    Created component -> do
+        service <- Position.isFollower env component
+        if service
+            then do
+                unfollow env app
+                (follower, report) <- Position.follow env component
+                writeIORef app.follower (Just follower)
+                goOn env app (State.Reported report)
+            else leave env app >> open env app component
     Shown activity -> tell activity "onStart" >> within activity (\_ -> goOn env app State.CameUp)
-    Resumed activity -> tell activity "onResume"
+    Resumed activity -> tell activity "onResume" >> within activity (\_ -> goOn env app State.CameToFront)
     Paused activity -> tell activity "onPause"
     Hidden activity -> within activity (\_ -> goOn env app State.WentAway) >> tell activity "onStop"
-    Destroyed activity -> within activity (\_ -> leave env app)
-    Told activity number told -> within activity $ \_ -> do
-        Overlay.heard env number told
-            >>= traverse_
-                ( goOn env app . \case
-                    Overlay.Sized size -> State.Resized size
-                    Overlay.Touches touch -> State.Touched touch
-                    Overlay.Frame time -> State.Framed time
-                    Overlay.Second time -> State.Ticked time
-                )
-        Chart.heard env number told
-            >>= traverse_
-                ( \case
-                    Chart.Ready ready -> do
-                        Chart.begin env ready
-                        changing app $ \window -> do
-                            kept <- JNI.keep env ready
-                            pure window{ready = Just kept}
-                        present env app
-                        restyled env app
-                    Chart.Styled styled -> do
-                        changing app $ \window -> do
-                            object <- JNI.keep env styled
-                            pure window{styled = Just Styled{object, brightness = Nothing}}
-                        present env app
-                )
+    Destroyed component -> do
+        service <- Position.isFollower env component
+        if service then unfollow env app else within component (\_ -> leave env app)
+    Told component number told -> do
+        -- The service tells of the position, whatever there is to see.
+        Position.heard env number told >>= traverse_ (goOn env app . State.Reported)
+        within component (\_ -> toldBy env app number told)
     Asked{} -> pure ()
     where
         tell activity name = within activity (\window -> Chart.lifecycle env window.chart name)
@@ -125,6 +126,35 @@ happened env app = \case
                         its <- JNI.same env window.activity activity
                         when its (act window)
                     )
+
+-- | What the views of the window told.
+toldBy :: Env -> App -> Int32 -> Object -> IO ()
+toldBy env app number told = do
+    Overlay.heard env number told
+        >>= traverse_
+            ( goOn env app . \case
+                Overlay.Sized size -> State.Resized size
+                Overlay.Touches touch -> State.Touched touch
+                Overlay.Frame time -> State.Framed time
+                Overlay.Second time -> State.Ticked time
+            )
+    Chart.heard env number told
+        >>= traverse_
+            ( \case
+                Chart.Ready ready -> do
+                    Chart.begin env ready
+                    changing app $ \window -> do
+                        kept <- JNI.keep env ready
+                        pure window{ready = Just kept}
+                    present env app
+                    restyled env app
+                Chart.Styled styled -> do
+                    changing app $ \window -> do
+                        Chart.addSymbols env window.chart styled
+                        object <- JNI.keep env styled
+                        pure window{styled = Just Styled{object, brightness = Nothing, here = Nothing}}
+                    present env app
+            )
 
 changing :: App -> (Window -> IO Window) -> IO ()
 changing app change = readIORef app.window >>= traverse_ (\window -> change window >>= writeIORef app.window . Just)
@@ -191,24 +221,35 @@ perform env app = \case
     Save settings -> writeSettings app.store settings
     FindSheets -> do
         found <- foldr orElse (pure Map.empty) (sheetsUnder <$> app.maps)
-        now <- getMonotonicTime
+        now <- Position.sinceStart env
         goOn env app (State.Found now found)
     DrawSheets -> restyled env app
+    FollowPosition -> onActivity $ \activity -> do
+        allowed <- Position.allowed env activity
+        followed <- isJust <$> readIORef app.follower
+        if not allowed
+            then goOn env app (State.Reported (Unavailable Refused))
+            else unless followed (Position.start env activity)
+    AskForPosition -> onActivity (Position.ask env)
     where
+        onActivity act = readIORef app.window >>= traverse_ (act . (.activity))
         orElse first next = first >>= \sheets -> if Map.null sheets then next else pure sheets
 
--- | Tells the window what it doesn't show yet.
+-- | Tells the window what it doesn't show yet, if anyone can see it: a phone
+-- in a pocket has nothing to draw.
 present :: Env -> App -> IO ()
 present env app = do
     state <- readIORef app.state
-    changing app $ \window -> do
+    when state.inSight . changing app $ \window -> do
         let known = window.shows
             now = screen state
         unless (known.drawn == Just now) (Overlay.draw env window.overlay (drawing now))
         camera <- telling window.ready known.camera state.camera (Chart.look env)
         styled <- for window.styled $ \it -> do
             brightness <- telling (Just it.object) it.brightness state.brightness (Chart.dim env)
-            pure Styled{object = it.object, brightness}
+            let here = whereabouts state
+            unless (here == it.here) (Chart.showHere env it.object here)
+            pure Styled{object = it.object, brightness, here}
         when (moving state && not known.awaiting) (Overlay.nextFrame env window.overlay)
         pure
             window

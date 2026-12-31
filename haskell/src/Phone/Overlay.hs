@@ -8,8 +8,9 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Size (..))
-import Chartta.Drawing (Shape, encode)
+import Chartta.Drawing (Shape)
 import Chartta.Hand (Touch, touchFrom)
+import Phone.Drawing (drawingFor)
 
 newtype Overlay = Overlay Object
 
@@ -50,10 +51,8 @@ create env activity =
 
 draw :: Env -> Overlay -> [Shape] -> IO ()
 draw env (Overlay view) shapes = do
-    let (numbers, texts) = encode shapes
-    numbers' <- JNI.doubles env numbers
-    texts' <- JNI.array env "java/lang/String" =<< traverse (JNI.string env) texts
-    JNI.run env view "draw" "([D[Ljava/lang/String;)V" [L numbers', L texts']
+    drawing <- drawingFor env view shapes
+    JNI.run env view "draw" "(Lnet/chreekat/chartta/haskell/Drawing;)V" [L drawing]
 
 -- | Has it tell when the display is next drawn.
 nextFrame :: Env -> Overlay -> IO ()

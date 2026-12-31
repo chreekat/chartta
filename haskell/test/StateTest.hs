@@ -19,14 +19,17 @@ import Test.Tasty.QuickCheck
     , (===)
     )
 
-import CameraTest (AnyPoint (..))
+import CameraTest (AnyCamera (..), AnyPoint (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Camera (..), Place (..), Point (..), Size (..), beginning)
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
 import Chartta.Settings (settingsDoc, settingsFrom)
 import Chartta.Sheets (Held (..), Sheet (..))
+import Chartta.Shell (Screen (..))
 import Chartta.State
+import Chartta.Style (Whereabouts (..))
+import Chartta.Tracking (Fix (..), Freshness (..), Report (..), Trouble (..))
 import ShellTest (middleOf, shownIn)
 
 -- | The app as it opens on this display with these settings, at 0 s.
@@ -63,6 +66,13 @@ dragged from down =
 labelOf :: State -> Text -> IO Point
 labelOf state text = maybe (fail (show text <> " is not shown")) (pure . middleOf) (shownIn (screen state) text)
 
+here, there :: Place
+here = Place{lat = 68.17315, lon = 24.0921}
+there = Place{lat = 68.2, lon = 24.1}
+
+fixed :: Double -> Place -> Report
+fixed at place = Fixed Fix{place, accuracy = Just 12, at}
+
 clear :: Point
 clear = Point{x = 200, y = 300}
 
@@ -77,6 +87,8 @@ data Doing
     | Lift Int
     | TakeBack
     | Wait
+    | -- | To where this one looks.
+      Walk AnyCamera
     | Leave
     | Turn
     deriving (Show, Generic)
@@ -89,6 +101,7 @@ instance Arbitrary Doing where
             , (4, Lift <$> finger)
             , (1, pure TakeBack)
             , (4, pure Wait)
+            , (2, Walk <$> arbitrary)
             , (1, elements [Leave, Turn])
             ]
         where
@@ -111,6 +124,7 @@ eventsOf = go Map.empty . zip [1, 1.01 ..]
                 | Map.member finger down -> told (Lifted finger) down (Map.delete finger down)
             TakeBack | not (Map.null down) -> told Cancelled down Map.empty
             Wait -> Framed time : go down rest
+            Walk (AnyCamera to) -> Reported (fixed time to.center) : go down rest
             Leave -> WentAway : go down rest
             Turn -> Resized Size{width = 866.3, height = 411.4} : go down rest
             _ -> go down rest
@@ -199,6 +213,52 @@ tests =
             effects @?= [DrawSheets]
             assertBool "whose they are" (shownIn (screen other) "MAP © MAANMITTAUSLAITOS" /= Nothing)
             shownIn (screen other) "MAP © OPENSTREETMAP" @?= Nothing
+        , testCase "the phone's position is asked for once, and only a second refusal is told" $ do
+            let refused = Reported (Unavailable Refused)
+                (once, effects) = step (fresh Map.empty) refused
+                (twice, more) = step once refused
+                told state = shownIn (screen state) "LOCATION REFUSED" /= Nothing
+            snd (step (fresh Map.empty) CameToFront) @?= [FollowPosition]
+            effects @?= [AskForPosition]
+            told once @?= False
+            more @?= []
+            told twice @?= True
+        , testCase "a cleared advisory comes back only once it has ended and begun again" $ do
+            let off = Reported (Unavailable Off)
+                told now = shownIn (screen now) "LOCATION OFF" /= Nothing
+                (state, _) = after [off] (fresh Map.empty)
+            told state @?= True
+            clr <- labelOf state "CLR"
+            let (cleared', _) = after (tap clr <> [off]) state
+            told cleared' @?= False
+            told (fst (after [Reported (Following 3), off] cleared')) @?= True
+        , testCase "under the crosshairs the map goes where the phone does, and fingers can't take it away" $ do
+            let state = fst (after [Reported (fixed 1 here)] (fresh Map.empty))
+                free = fst (after (tap clear) state)
+            free.camera @?= beginning
+            nUp <- labelOf state "N-UP"
+            let (kept, _) = after (tap nUp{y = nUp.y + 56}) state
+            kept.camera.center @?= here
+            (fst (after (dragged clear 100) kept)).camera.center @?= here
+            let (moved, saved) = after [Reported (fixed 2 there)] kept
+            moved.camera @?= beginning{center = there}
+            -- It would else be saved every second.
+            saved @?= []
+            map Map.keys (snd (after [WentAway] moved)) @?= [["camera"]]
+        , testCase "the position's window shows while POSITION is on, and the circle of its accuracy with it" $ do
+            let state = fst (after [Reported (fixed 1 here)] (fresh Map.empty))
+                circle now = (.accuracy) =<< whereabouts now
+            position <- labelOf state "POSITION"
+            let (shown, _) = after (tap position) state
+                (stale, _) = after [Ticked 100] shown
+            (screen state).position @?= Nothing
+            fmap length (screen shown).position @?= Just 2
+            circle state @?= Nothing
+            circle shown @?= Just 12
+            circle stale @?= Nothing
+            fmap (.freshness) (whereabouts stale) @?= Just Stale
+            util <- labelOf shown "UTIL"
+            (screen (fst (after (tap util) shown))).position @?= Nothing
         , testProperty "whatever the fingers do, the map comes to rest, and somewhere that can be shown" $ \doings ->
             let (state, _) = left doings
              in counterexample (show state.camera) $

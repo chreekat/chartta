@@ -1,22 +1,58 @@
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
-module Chartta.State (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving) where
+module Chartta.State (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts) where
 
 import Data.Aeson (Value)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 
-import Chartta.Archive (Kind, credit)
-import Chartta.Camera (Camera (..), Point (..), Size (..), beginning, faceNorth, metersPerDp, pan, within, zoomBy)
-import Chartta.Hand (Change (..), Glide (..), Hold, Touch (..), drag, glideOn, grab, speedOf)
+import Chartta.Advisories (Advisory, advisories, advisoryText)
+import Chartta.Archive (Kind)
+import Chartta.Camera
+    ( Camera (..)
+    , Point (..)
+    , Size (..)
+    , beginning
+    , centerOn
+    , faceNorth
+    , metersPerDp
+    , pan
+    , within
+    , zoomBy
+    )
+import Chartta.Hand (Change (..), Glide (..), Hold, Touch (..), drag, glideOn, grab, speedOf, wheel)
 import Chartta.Look (adjustBrightness, adjustHue, gridSquare, gridStatus, initialBrightness, initialHue)
-import Chartta.Mode (Action (..), MapPage (..), Menu (..), Mode (..), Orientation (..), mapOf, press)
+import Chartta.Mode
+    ( Action (..)
+    , Centering (..)
+    , MapPage (..)
+    , Menu (..)
+    , Mode (..)
+    , Orientation (..)
+    , mapOf
+    , press
+    , showsPosition
+    )
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
 import Chartta.Sheets (Held (..), Sheet)
 import Chartta.Shell (Screen (Screen), Target (..), columnSlots, keyHeight, scrollEnd, targetAt)
 import Chartta.Shell qualified as Shell
+import Chartta.Style (Whereabouts (..))
+import Chartta.Tracking
+    ( Fix (..)
+    , Freshness (..)
+    , Report (..)
+    , Tracking (..)
+    , Trouble (..)
+    , freshness
+    , positionLines
+    , track
+    , untracked
+    )
 
 data State = State
     { mode :: Mode
@@ -28,6 +64,14 @@ data State = State
     , sheets :: Map Sheet Held
     , credits :: Map Kind Double
       -- ^ Whose the map is, each until it has been shown for long enough.
+    , tracking :: Tracking
+    , asked :: Bool
+      -- ^ The user has been asked for the phone's position.
+    , cleared :: Set Advisory
+      -- ^ Those in force that the user has cleared.
+    , now :: Double
+      -- ^ The time as last heard: see 'Event'.
+    , inSight :: Bool
     , asRead :: Settings
     , saved :: Map Text Value
     }
@@ -56,7 +100,8 @@ data Pressing = Pressing
     }
     deriving (Eq, Show)
 
--- | Times are in seconds since the phone started, but for sleep.
+-- | Times are in seconds since the phone started. Those of touches and frames
+-- leave out its sleep; the others don't.
 data Event
     = Resized Size
     | Touched Touch
@@ -70,6 +115,11 @@ data Event
       WentAway
     | -- | The sheets there are, and when they were looked for.
       Found Double (Map Sheet Held)
+    | -- | The app has the user's attention, as also after a question of
+      -- Android's.
+      CameToFront
+    | -- | The phone said this of its position.
+      Reported Report
 
 -- | What an event has the phone do, besides showing what the state is.
 data Effect
@@ -79,6 +129,11 @@ data Effect
       FindSheets
     | -- | Draw the map anew: it has other sheets than before.
       DrawSheets
+    | -- | Follow the phone's position from now on, also out of sight, unless
+      -- it is followed already.
+      FollowPosition
+    | -- | Have Android ask whether the app may.
+      AskForPosition
     deriving (Eq, Show)
 
 -- | The app as it opens, with these settings.
@@ -96,6 +151,11 @@ started settings = state{saved = document state}
                 , scrolled = 0
                 , sheets = Map.empty
                 , credits = Map.empty
+                , tracking = untracked
+                , asked = False
+                , cleared = Set.empty
+                , now = 0
+                , inSight = False
                 , asRead = settings
                 , saved = Map.empty
                 }
@@ -105,16 +165,25 @@ document :: State -> Map Text Value
 document state = settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
 
 -- | The state after an event, and what the phone is to do. Settings are saved
--- once the fingers and what they set going have come to rest.
+-- once the fingers and what they set going have come to rest, but not each time
+-- that the phone's position moves the map.
 step :: State -> Event -> (State, [Effect])
 step before event
-    | after.hand `elem` [Idle, Spent] = (after{saved = now}, others <> [Save changed | not (Map.null changed)])
+    | after.hand `elem` [Idle, Spent]
+    , not passing =
+        (after{saved = now}, others <> [Save changed | not (Map.null changed)])
     | otherwise = (after, others)
     where
-        after = happened event before
+        after = settled (happened event before)
+        settled state = state{cleared = state.cleared `Set.intersection` active state}
+        passing = case event of Reported _ -> True; Ticked _ -> True; _ -> False
         now = document after
         changed = settingsChanged after.asRead after.saved now
-        others = [FindSheets | CameUp <- [event]] <> [DrawSheets | after.sheets /= before.sheets, Found{} <- [event]]
+        others =
+            [FindSheets | CameUp <- [event]]
+                <> [DrawSheets | after.sheets /= before.sheets, Found{} <- [event]]
+                <> [FollowPosition | CameToFront <- [event]]
+                <> [AskForPosition | after.asked && not before.asked]
 
 happened :: Event -> State -> State
 happened event state = case event of
@@ -125,9 +194,12 @@ happened event state = case event of
             , scrolled = min (scrollEnd size) state.scrolled
             , hand = Idle
             }
-    CameUp -> state
-    WentAway -> state{hand = Idle}
-    Ticked now -> state{credits = Map.filter (> now) state.credits}
+    CameUp -> state{inSight = True}
+    CameToFront -> state
+    WentAway -> state{hand = Idle, inSight = False}
+    Ticked now -> state{now, credits = Map.filter (> now) state.credits}
+    Reported (Unavailable Refused) | not state.asked -> state{asked = True}
+    Reported report -> centered state{tracking = track report state.tracking, now = max state.now (heardAt report)}
     Found now sheets ->
         let kinds held = Map.fromList [(sheet.kind, now + 120) | sheet <- Map.elems held]
             new = kinds sheets `Map.difference` kinds state.sheets
@@ -141,6 +213,22 @@ happened event state = case event of
              in (scrollBy way.y state){hand = maybe Idle ListGlides next}
         _ -> state
     Touched touch -> touched touch state
+
+heardAt :: Report -> Double
+heardAt = \case
+    Following now -> now
+    Fixed fix -> fix.at
+    Unavailable _ -> 0
+
+-- | Under the crosshairs, the map is where the phone is.
+centered :: State -> State
+centered state = case ((mapOf state.mode).centering, state.tracking.fix) of
+    (OnPosition, Just fix) -> state{camera = centerOn (mapSize state.size) fix.place state.camera}
+    _ -> state
+
+-- | The advisories in force.
+active :: State -> Set Advisory
+active state = advisories state.now state.tracking (Map.keysSet state.credits)
 
 -- | The map as MapLibre has it, in whole dp.
 mapSize :: Size -> Size
@@ -161,7 +249,8 @@ touched touch state = case (touch.change, state.hand) of
                         OnTarget Pressing{target, finger, from = at, trail = [(touch.time, at)], dragging = False}
                 }
     (_, OnMap hold) ->
-        let (next, camera) = drag (mapSize state.size) (mapOf state.mode).orientation touch hold state.camera
+        let act = case (mapOf state.mode).centering of Loose -> drag; OnPosition -> wheel
+            (next, camera) = act (mapSize state.size) (mapOf state.mode).orientation touch hold state.camera
          in state{camera, hand = either (maybe Idle MapGlides) OnMap next}
     (_, OnTarget pressing) -> onTarget touch pressing state
     (Lifted _, Spent) | Map.size touch.fingers <= 1 -> state{hand = Idle}
@@ -217,19 +306,20 @@ tapped :: Target -> State -> State
 tapped = \case
     Press action -> pressed action
     InMenu _ -> pressed CloseMenu
-    ClearAdvisories -> \state -> state{credits = Map.empty}
+    ClearAdvisories -> \state -> state{cleared = active state}
     Scroll -> id
     Dead -> id
 
 pressed :: Action -> State -> State
 pressed action state =
-    state
-        { mode
-        , camera = case (mapOf mode).orientation of
-            NorthUp -> faceNorth state.camera
-            Free -> state.camera
-        , scrolled = if action == ToggleLicense then 0 else state.scrolled
-        }
+    (if action == ToggleCenter then centered else id)
+        state
+            { mode
+            , camera = case (mapOf mode).orientation of
+                NorthUp -> faceNorth state.camera
+                Free -> state.camera
+            , scrolled = if action == ToggleLicense then 0 else state.scrolled
+            }
     where
         mode = press action state.mode
 
@@ -262,6 +352,21 @@ screen state =
         , Shell.hue = state.hue
         , Shell.brightness = state.brightness
         , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)
-        , Shell.advisories = credit <$> Map.keys state.credits
+        , Shell.advisories = advisoryText <$> Set.toList (active state `Set.difference` state.cleared)
         , Shell.scrolled = state.scrolled
+        , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing
+        , Shell.positionFreshness = freshness state.now state.tracking
         }
+
+-- | The phone's position as the map shows it: its accuracy only beside the
+-- window that has the number, and only while it says anything.
+whereabouts :: State -> Maybe Whereabouts
+whereabouts state = marked <$> state.tracking.fix
+    where
+        marked fix =
+            Whereabouts
+                { place = fix.place
+                , freshness = fresh
+                , accuracy = if showsPosition state.mode && fresh == Live then fix.accuracy else Nothing
+                }
+        fresh = freshness state.now state.tracking

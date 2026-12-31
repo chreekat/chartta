@@ -9,6 +9,7 @@ import SheetsTest qualified
 import ShellTest qualified
 import StateTest qualified
 import StoreTest qualified
+import TrackingTest qualified
 
 main :: IO ()
 main =
@@ -22,4 +23,5 @@ main =
             , ShellTest.tests
             , StateTest.tests
             , StoreTest.tests
+            , TrackingTest.tests
             ]

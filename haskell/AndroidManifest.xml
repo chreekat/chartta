@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chreekat.chartta.haskell">
     <!-- MapLibre asks whether there is a network. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android grants the fine one only to an app that asks for the coarse one too. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:label="chartta hs" android:icon="@mipmap/ic_launcher" android:extractNativeLibs="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <!-- Lets simpleperf say what the app does, from adb. -->
@@ -13,5 +19,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Ends when the user swipes the app away. -->
+        <service android:name=".Following" android:exported="false"
+            android:label="Following your position" android:icon="@drawable/following"
+            android:foregroundServiceType="location" android:stopWithTask="true" />
     </application>
 </manifest>

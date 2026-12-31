@@ -62,10 +62,10 @@ tests =
                         , (fine{row = 125}, Held{map = root </> "10/9/290/125/map.pmtiles", kind = Vector, contours = Just (root </> "10/9/290/125/contours.pmtiles")})
                         ]
         , testCase "a raster sheet is one layer, between the background and what dims it" $
-            layerIds (Map.singleton world (held Raster)) @?= ["background", "0/0/0", dimLayer]
+            layerIds (Map.singleton world (held Raster)) @?= ["background", "0/0/0", dimLayer, "here/accuracy", "here/ownpos"]
         , testCase "the finer sheets are over the coarser" $
             layerIds (Map.fromList [(sheet, held Raster) | sheet <- [fine, world, coarse]])
-                @?= ["background", "0/0/0", "6/36/15", "9/290/122", dimLayer]
+                @?= ["background", "0/0/0", "6/36/15", "9/290/122", dimLayer, "here/accuracy", "here/ownpos"]
         , testCase "contours are over the land's colors and under the water" $ do
             let sheets = Map.singleton fine (held Vector :: Held){contours = Just "/contours"}
                 lines' = ["9/290/122/contours/contour", "9/290/122/contours/index_contour", "9/290/122/contours/contour_height"]
@@ -87,7 +87,7 @@ tests =
             assertBool json (not ("http" `isInfixOf` json))
         , testCase "every layer of a vector sheet names its source and a layer in it" $
             [ (KeyMap.lookup "source" layer, KeyMap.member "source-layer" layer)
-            | layer <- drop 1 (init (layersOf (Map.singleton fine (held Vector))))
+            | layer <- drop 1 (takeWhile ((/= Just (String dimLayer)) . KeyMap.lookup "id") (layersOf (Map.singleton fine (held Vector))))
             , (KeyMap.lookup "source" layer, KeyMap.member "source-layer" layer) /= (Just (String "9/290/122"), True)
             ]
                 @?= []

@@ -81,7 +81,7 @@ tests =
             settingsChanged (asRead (Just (String "green"))) (doc 120) (doc 130) @?= Map.empty
         , testCase "the options, brightness and camera saved are the ones read back, on the main page" $
             withStore "" $ \store -> do
-                let page = mapPage{orientation = Free, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
+                let page = mapPage{orientation = Free, centering = OnPosition, position = Shown, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
                 writeSettings store (settingsDoc 10 0.5 page camera)
                 read' <- settingsFrom <$> readSettings store
                 startingPage read' @?= page{subPage = NoSubPage}
@@ -111,7 +111,7 @@ tests =
             startingPage hue @?= mapPage
             settings <- corpus "002-settings.sql"
             settings.brightness @?= Known 0.5
-            startingPage settings @?= mapPage{orientation = Free, frame = Hidden, grid = Hidden}
+            startingPage settings @?= mapPage{orientation = Free, centering = OnPosition, position = Shown, frame = Hidden, grid = Hidden}
             settings.camera @?= Known camera
             nav <- corpus "003-nav.sql"
             nav.hue @?= Known 200

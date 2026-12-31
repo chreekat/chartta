@@ -31,10 +31,12 @@ library
     import: shared
     hs-source-dirs: src
     exposed-modules:
+        Chartta.Advisories
         Chartta.Archive
         Chartta.Camera
         Chartta.Credits
         Chartta.Drawing
+        Chartta.Geo
         Chartta.Hand
         Chartta.Look
         Chartta.Mode
@@ -44,6 +46,8 @@ library
         Chartta.State
         Chartta.Store
         Chartta.Style
+        Chartta.Symbols
+        Chartta.Tracking
 
 -- What flake.nix builds for the phone, with katdroid. It is here for tilia,
 -- which formats only what a component has.
@@ -53,8 +57,10 @@ library phone
     hs-source-dirs: src
     other-modules:
         App
+        Phone.Drawing
         Phone.Map
         Phone.Overlay
+        Phone.Position
 
 test-suite tests
     import: shared
@@ -69,6 +75,7 @@ test-suite tests
         ShellTest
         StateTest
         StoreTest
+        TrackingTest
     build-depends:
         , chartta
         , tasty

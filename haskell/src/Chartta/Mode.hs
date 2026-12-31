@@ -6,6 +6,7 @@ module Chartta.Mode
     ( Mode (..)
     , MapPage (..)
     , Orientation (..)
+    , Centering (..)
     , SubPage (..)
     , Menu (..)
     , Visibility (..)
@@ -14,8 +15,10 @@ module Chartta.Mode
     , Opens (..)
     , KeyDisplay (..)
     , SoftKeys (..)
+    , centerMark
     , mapPage
     , mapOf
+    , showsPosition
     , softKeys
     , press
     )
@@ -33,8 +36,11 @@ data Mode
 
 data MapPage = MapPage
     { orientation :: Orientation
+    , centering :: Centering
     , subPage :: SubPage
     , menu :: Maybe Menu
+    , position :: Visibility
+      -- ^ The window that says where the phone is.
     , frame :: Visibility
       -- ^ The bezel's button lines and the control area's frame.
     , grid :: Visibility
@@ -46,6 +52,13 @@ data Orientation
       NorthUp
     | -- | Turned by the user's fingers.
       Free
+    deriving (Eq, Show, Enum, Bounded)
+
+data Centering
+    = -- | The map stays where the fingers put it.
+      Loose
+    | -- | The map keeps the phone's position at its center.
+      OnPosition
     deriving (Eq, Show, Enum, Bounded)
 
 data SubPage = NoSubPage | ShowSubPage | UtilSubPage
@@ -60,6 +73,9 @@ data Visibility = Shown | Hidden
 
 data Action
     = ToggleNorthUp
+    | -- | The crosshairs.
+      ToggleCenter
+    | TogglePosition
     | ToggleShow
     | ToggleUtil
     | ToggleLicense
@@ -73,6 +89,7 @@ deriving instance Ord Menu
 
 data SoftKey = SoftKey
     { label :: Text
+      -- ^ Or a mark, such as 'centerMark'.
     , opens :: Opens
     , display :: KeyDisplay
     , action :: Action
@@ -103,16 +120,34 @@ data SoftKeys = SoftKeys
     }
     deriving (Eq, Show)
 
+-- | The centering key's label, drawn as crosshairs.
+centerMark :: Text
+centerMark = "⌖"
+
 -- | The map alone, as it is at first.
 mapPage :: MapPage
 mapPage =
-    MapPage{orientation = NorthUp, subPage = NoSubPage, menu = Nothing, frame = Shown, grid = Shown}
+    MapPage
+        { orientation = NorthUp
+        , centering = Loose
+        , subPage = NoSubPage
+        , menu = Nothing
+        , position = Hidden
+        , frame = Shown
+        , grid = Shown
+        }
 
 -- | The map that a mode shows or returns to.
 mapOf :: Mode -> MapPage
 mapOf = \case
     MapMode page -> page
     LicenseMode page -> page
+
+-- | Whether the window that says where the phone is has its place.
+showsPosition :: Mode -> Bool
+showsPosition = \case
+    MapMode page -> page.position == Shown && page.subPage /= UtilSubPage
+    LicenseMode _ -> False
 
 -- | A mode's keys, disabled where their action is one of these.
 softKeys :: Set Action -> Mode -> SoftKeys
@@ -140,7 +175,8 @@ mapKeys page =
         { left = case (page.menu, page.subPage) of
             (Just BrightnessMenu, _) -> []
             (Just HueMenu, _) -> []
-            (_, NoSubPage) -> [Just showKey]
+            (_, NoSubPage) ->
+                [Just showKey, Just (SoftKey "POSITION" Nowhere (boxedIf (page.position == Shown)) TogglePosition)]
             (_, ShowSubPage) ->
                 [ Just showKey
                 , Just (SoftKey "BRIGHT" Nowhere Plain (Open BrightnessMenu))
@@ -155,7 +191,7 @@ mapKeys page =
                 then []
                 else
                     [ Just (SoftKey "N-UP" Nowhere (boxedIf (page.orientation == NorthUp)) ToggleNorthUp)
-                    , Nothing
+                    , Just (SoftKey centerMark Nowhere (boxedIf (page.centering == OnPosition)) ToggleCenter)
                     , Just (SoftKey "ZOOM" Nowhere Plain (Open ZoomMenu))
                     ]
                         <> [ key
@@ -183,6 +219,9 @@ press :: Action -> Mode -> Mode
 press action mode = case (mode, action) of
     (MapMode page, ToggleNorthUp) ->
         MapMode page{orientation = case page.orientation of NorthUp -> Free; Free -> NorthUp}
+    (MapMode page, ToggleCenter) ->
+        MapMode page{centering = case page.centering of Loose -> OnPosition; OnPosition -> Loose}
+    (MapMode page, TogglePosition) -> MapMode page{position = other page.position}
     (MapMode page, ToggleShow) -> MapMode (toggled ShowSubPage page)
     (MapMode page, ToggleUtil) -> MapMode (toggled UtilSubPage page)
     (MapMode page, ToggleLicense) -> LicenseMode page{menu = Nothing}

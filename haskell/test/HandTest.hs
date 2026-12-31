@@ -22,11 +22,18 @@ at time change places = Touch{time, change, fingers = fingersAt places}
 -- | The camera and the hold or glide after a gesture that begins with the
 -- first of these touches.
 gesture :: Orientation -> [Touch] -> (Either (Maybe Glide) Hold, Camera)
-gesture orientation = \case
+gesture = through drag
+
+through
+    :: (Size -> Orientation -> Touch -> Hold -> Camera -> (Either (Maybe Glide) Hold, Camera))
+    -> Orientation
+    -> [Touch]
+    -> (Either (Maybe Glide) Hold, Camera)
+through act orientation = \case
     first : rest -> foldl next (Right (grab first), beginning) rest
     [] -> (Left Nothing, beginning)
     where
-        next (Right hold, camera) touch = drag display orientation touch hold camera
+        next (Right hold, camera) touch = act display orientation touch hold camera
         next ended _ = ended
 
 tests :: TestTree
@@ -75,4 +82,14 @@ tests =
             touchFrom [5, 7, 1.5, 3, 10, 20, 7, 30, 40]
                 @?= Just Touch{time = 1.5, change = Landed 7, fingers = Map.fromList [(3, Point{x = 10, y = 20}), (7, Point{x = 30, y = 40})]}
             touchFrom [2, 0, 1.5, 3, 10] @?= Nothing
+        , testCase "a map that keeps its center turns with one finger, scales with two, and goes nowhere" $ do
+            -- A quarter around the center, which is at 206, 400.
+            let quarter = [at 0 (Landed 0) [(206, 200)], at 0.1 Moved [(406, 400)]]
+                bearingAfter orientation = (snd (through wheel orientation quarter)).bearing
+            round (bearingAfter Free) @?= (270 :: Int)
+            bearingAfter NorthUp @?= 0
+            let pinch = [at 0 (Landed 0) [(150, 400)], at 0 (Landed 1) [(150, 400), (250, 400)], at 0.1 Moved [(100, 400), (300, 400)]]
+                (_, pinched) = through wheel NorthUp pinch
+            pinched @?= beginning{zoom = beginning.zoom + 1}
+            fst (through wheel Free (quarter <> [at 0.11 (Lifted 0) [(410, 420)]])) @?= Left Nothing
         ]

@@ -22,7 +22,7 @@ import Data.Text (Text)
 
 import Chartta.Camera (Camera (..), Place (..))
 import Chartta.Look (minBrightness)
-import Chartta.Mode (Action (..), MapPage (..), Menu (..), Orientation (..), Visibility (..), mapPage)
+import Chartta.Mode (Action (..), Centering (..), MapPage (..), Menu (..), Orientation (..), Visibility (..), mapPage)
 
 -- | A setting as the store has it.
 data Stored a
@@ -36,6 +36,8 @@ data Settings = Settings
     { hue :: Stored Double
     , brightness :: Stored Double
     , orientation :: Stored Orientation
+    , centering :: Stored Centering
+    , position :: Stored Visibility
     , frame :: Stored Visibility
     , grid :: Stored Visibility
     , camera :: Stored Camera
@@ -45,6 +47,9 @@ data Settings = Settings
 -- | What the store calls each value, whatever the code does.
 named :: Orientation -> Text
 named = \case NorthUp -> "north-up"; Free -> "free"
+
+centered :: Centering -> Text
+centered = \case Loose -> "free"; OnPosition -> "following"
 
 visible :: Visibility -> Text
 visible = \case Shown -> "shown"; Hidden -> "hidden"
@@ -56,6 +61,8 @@ settingsFrom stored =
         { hue = setting "hue" (within (\n -> n >= 0 && n < 360))
         , brightness = setting "brightness" (within (\n -> n >= minBrightness && n <= 1))
         , orientation = setting "orientation" (oneOf named)
+        , centering = setting "centering" (oneOf centered)
+        , position = setting "presentPosition" (oneOf visible)
         , frame = setting "bezel" (oneOf visible)
         , grid = setting "grid" (oneOf visible)
         , camera = setting "camera" cameraFrom
@@ -94,8 +101,10 @@ startingPage :: Settings -> MapPage
 startingPage settings =
     MapPage
         { orientation = valueOr mapPage.orientation settings.orientation
+        , centering = valueOr mapPage.centering settings.centering
         , subPage = mapPage.subPage
         , menu = mapPage.menu
+        , position = valueOr mapPage.position settings.position
         , frame = valueOr mapPage.frame settings.frame
         , grid = valueOr mapPage.grid settings.grid
         }
@@ -108,6 +117,8 @@ offLimitsOf settings =
         [Open HueMenu | settings.hue == NotUnderstood]
             <> [Open BrightnessMenu | settings.brightness == NotUnderstood]
             <> [ToggleNorthUp | settings.orientation == NotUnderstood]
+            <> [ToggleCenter | settings.centering == NotUnderstood]
+            <> [TogglePosition | settings.position == NotUnderstood]
             <> [ToggleFrame | settings.frame == NotUnderstood]
             <> [ToggleGrid | settings.grid == NotUnderstood]
 
@@ -118,6 +129,8 @@ settingsDoc hue brightness page camera =
         [ ("hue", toJSON hue)
         , ("brightness", toJSON brightness)
         , ("orientation", toJSON (named page.orientation))
+        , ("centering", toJSON (centered page.centering))
+        , ("presentPosition", toJSON (visible page.position))
         , ("bezel", toJSON (visible page.frame))
         , ("grid", toJSON (visible page.grid))
         , ( "camera"
@@ -140,5 +153,9 @@ settingsChanged asRead before after =
             Set.fromList $
                 [key | (key, NotUnderstood) <- [("hue", asRead.hue), ("brightness", asRead.brightness)]]
                     <> ["orientation" | asRead.orientation == NotUnderstood]
-                    <> [key | (key, NotUnderstood) <- [("bezel", asRead.frame), ("grid", asRead.grid)]]
+                    <> [ key
+                       | (key, NotUnderstood) <-
+                            [("presentPosition", asRead.position), ("bezel", asRead.frame), ("grid", asRead.grid)]
+                       ]
+                    <> ["centering" | asRead.centering == NotUnderstood]
                     <> ["camera" | asRead.camera == NotUnderstood]
