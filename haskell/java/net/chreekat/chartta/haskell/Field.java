@@ -3,7 +3,6 @@ package net.chreekat.chartta.haskell;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -79,12 +78,10 @@ public final class Field extends EditText {
     public void place(double left, double top, double width, double height, double size, int color) {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, (float) size * density);
         setTextColor(color);
-        if (Build.VERSION.SDK_INT >= 29) {
-            GradientDrawable cursor = new GradientDrawable();
-            cursor.setColor(color);
-            cursor.setSize(Math.round(2 * density), 0);
-            setTextCursorDrawable(cursor);
-        }
+        GradientDrawable cursor = new GradientDrawable();
+        cursor.setColor(color);
+        cursor.setSize(Math.round(2 * density), 0);
+        setTextCursorDrawable(cursor);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(pixels(width), pixels(height));
         at.gravity = Gravity.TOP | Gravity.LEFT;
         at.leftMargin = pixels(left);

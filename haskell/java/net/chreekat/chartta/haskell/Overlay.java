@@ -1,15 +1,12 @@
 package net.chreekat.chartta.haskell;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.os.Build;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
-import android.view.WindowManager;
 import katdroid.HaskellListener;
 
 /**
@@ -68,14 +65,9 @@ public final class Overlay extends View {
         if (visibility == VISIBLE) clock.run();
     }
 
-    /** Before Android 11 it doesn't say where the keyboard is, but can make the window smaller. */
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (Build.VERSION.SDK_INT < 30) {
-            ((Activity) getContext()).getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-            return;
-        }
         // The frame around this keeps the insets for itself.
         getRootView().setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
             @Override
