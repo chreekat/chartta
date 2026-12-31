@@ -126,7 +126,9 @@ pressPoint action (points, page) = case (action, page.format) of
     (AskToDelete, _) -> to (Deleting Quiet)
     (ToggleMany, Deleting _) -> to (DeletingMany Set.empty)
     (ToggleMany, DeletingMany _) -> to (Deleting Quiet)
-    (DeletePoints, Deleting _) | Just index <- page.reviewing -> (Map.delete index points, pointPage)
+    -- Not while a number is being typed: that point isn't the one under review
+    -- yet.
+    (DeletePoints, Deleting Quiet) | Just index <- page.reviewing -> (Map.delete index points, pointPage)
     (DeletePoints, DeletingMany many) | not (Set.null many) -> (points `Map.withoutKeys` many, pointPage)
     (KeepPoints, _) -> to (Reviewing Quiet)
     _ -> (points, page)

@@ -119,6 +119,11 @@ tests =
             pressPoint DeletePoints deleting @?= (numbered [1], pointPage)
             pressPoint KeepPoints deleting @?= (numbered [1, 2], page (Just 2) (Reviewing Quiet))
             pressPoint DeletePoints none @?= none
+        , testCase "DEL's YES does nothing while a point's number is being typed" $ do
+            let asking = pressPoint ToggleAsking (numbered [1, 2], page (Just 1) (Deleting Quiet))
+            pressPoint DeletePoints asking @?= asking
+            (_, chosen) <- typed "W02" asking
+            pressPoint DeletePoints (numbered [1, 2], chosen) @?= (numbered [1], pointPage)
         , testCase "MULTIPLE's YES deletes those that the last drag boxed, if any" $ do
             let many = pressPoint ToggleMany (numbered [1, 2, 3], page (Just 2) (Deleting Quiet))
                 select these = fmap ($ Set.fromList these) (boxed (snd many))
