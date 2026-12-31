@@ -22,6 +22,10 @@ into the sheets that `chart/` publishes.
 elevation archive, into the sheet's directory beside what `bin/sheets.dart`
 cut. It runs `gdal_contour` and `tippecanoe`.
 
+`bin/credits.dart` writes whose the data is into each sheet's directory, from
+the sources in `lib/credits.dart`. Run it last: `chart/` publishes no archive
+without its credits.
+
 `bin/overview.dart` cuts the world's zooms 0 to 5 out of the same build of
 Protomaps', into the overview, the sheet `0/0/0`. It needs no key.
 
