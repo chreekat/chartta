@@ -62,9 +62,26 @@ rts() {
     esac
 }
 
+# Android compiles an app's Java only in time, or in part, until the phone has
+# been idle for long. Here it is compiled before the app $1 runs, but for
+# trial+uncompiled.
+compiled=
+compile() {
+    local mode=speed
+    if [[ $1 = *+uncompiled* ]]; then mode=none; fi
+    if [[ $compiled = *" $(package "$1")=$mode "* ]]; then return; fi
+    if [ $mode = none ]; then
+        adb shell cmd package compile --reset "$(package "$1")"
+    else
+        adb shell cmd package compile -m speed -f "$(package "$1")"
+    fi
+    compiled=$(sed "s/ $(package "$1")=[a-z]* //" <<< "$compiled")" $(package "$1")=$mode "
+}
+
 run() {
     local app=$1 set=$2 name=$out/$2-$1-$3 layer
     lay "$app" "$set"
+    compile "$app"
     adb logcat -c
     adb shell "setprop debug.katdroid.rts '$(rts "$app")'; setprop debug.katdroid.gc $(files trial)/gc.txt; rm -f $(files trial)/gc.txt"
     adb shell am start -S -W -n "$(activity "$app")" --es tune "$app" > /dev/null

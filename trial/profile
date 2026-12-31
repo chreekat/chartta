@@ -20,6 +20,7 @@ adb push "$moves" $on_phone/moves
 adb shell am start -W -n $package/.MainActivity > /dev/null; sleep 4
 adb push "$sheets" $on_phone/maps | tail -1
 adb shell "chmod 755 $on_phone/moves; am force-stop $package; rm -rf $to/maps && cp -r $on_phone/maps $to/maps && chmod -R 777 $to/maps"
+adb shell cmd package compile -m speed -f $package
 adb logcat -c
 adb shell am start -S -W -n $package/.MainActivity --es tune "$app" > /dev/null
 sleep 12
