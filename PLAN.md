@@ -125,7 +125,7 @@ The trial doesn't show:
 
 The trial is on the branch `map-trial`, in `trial/`.
 
-### 2. chartta opens
+### 2. chartta opens (passed 2026-12-31)
 
 1. katdroid lets an app set its signing key and version.
 2. `haskell/` has the core, its tests and the ghcid loop, and builds an APK
@@ -143,6 +143,21 @@ The trial is on the branch `map-trial`, in `trial/`.
 Demo: open it, move the map, turn the hue, then change a label in the code
 and see it change on the phone.
 
+Repeated on the Pixel, three runs of each, frames on time:
+
+| | OpenStreetMap | MML |
+|---|---|---|
+| this app | 99.8% | 100.0% |
+| the trial | 99.8% | 99.9% |
+| the Flutter app | 99.4% | 99.2% |
+
+After a finger moves, the first frame comes in 64 and 58 ms, against 56 and 59
+in the Flutter app and 39 in the trial; why isn't known. The Flutter app
+had a route of 17 points on the map and this one had none, how far this one's
+map went wasn't logged, and the author's chartta ran in the background. A
+changed label was on the phone 1.3 to 2 s after it was saved, with the
+workstation busy.
+
 ### 3. It knows where you are (passed 2026-12-31, but for the walk)
 
 1. The phone's position is on the map, with its accuracy and age, and the
@@ -157,7 +172,7 @@ reaching a waypoint.
 
 Demo: a walk with the phone in a pocket.
 
-### 4. The map comes by itself (passed 2026-12-31, but for the demo)
+### 4. The map comes by itself (passed 2026-12-31, but for airplane mode)
 
 1. Sheets are fetched as the map is zoomed in, resumed after a lost
    connection, and checked against their hash: every map first, then the
