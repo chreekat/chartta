@@ -76,7 +76,14 @@ tests =
             let keys = keysOf (pressed mapPage [ToggleUtil])
             labels keys.bottom @?= [Nothing, Just "LICENSE", Nothing, Just "UTIL"]
             labels keys.right @?= [Just "N-UP", Just centerMark, Just "ZOOM", Nothing, Nothing, Just "FRAME"]
-            labels keys.left @?= []
+            labels keys.left @?= [Nothing, Nothing, Nothing, Just "DELETE\nMAPS"]
+        , testCase "DELETE MAPS at L4 gives way to its YES and NO, and comes back once either is pressed" $ do
+            let util = mapPage{subPage = UtilSubPage}
+                asking = pressed util [AskToDeleteMaps]
+            labels (keysOf asking).left @?= [Nothing, Nothing, Just "YES", Just "NO"]
+            (keysOf asking).bottom @?= (keysOf (MapMode util)).bottom
+            for2 [DeleteMaps, KeepMaps] $ \answer -> press answer asking @?= MapMode util
+            press ToggleUtil asking @?= MapMode mapPage
         , testCase "LICENSE opens a page of its own; LICENSE returns to UTIL, and UTIL to the main page" $ do
             let util = mapPage{subPage = UtilSubPage}
                 page = pressed util [ToggleLicense]

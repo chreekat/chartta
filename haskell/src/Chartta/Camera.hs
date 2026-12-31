@@ -6,6 +6,7 @@ module Chartta.Camera
     , Size (..)
     , Camera (..)
     , Grip (..)
+    , View (..)
     , beginning
     , within
     , pan
@@ -14,6 +15,7 @@ module Chartta.Camera
     , centerOn
     , faceNorth
     , metersPerDp
+    , viewOf
     )
 where
 
@@ -114,6 +116,23 @@ follow size from to turned camera = within size turnedTo{center = placeOf (World
 -- | The same map with its center elsewhere.
 centerOn :: Size -> Place -> Camera -> Camera
 centerOn size place camera = within size camera{center = place}
+
+-- | What the display shows, on the world's square: 1 wide and high, y down
+-- from the north. It can reach past the antimeridian.
+data View = View
+    { x, y :: Double
+      -- ^ Its center.
+    , wide, high :: Double
+      -- ^ How far it reaches from there to either side, and up and down.
+    }
+    deriving (Eq, Show)
+
+viewOf :: Size -> Camera -> View
+viewOf size camera = View{x, y, wide = max (abs ax) (abs bx), high = max (abs ay) (abs by)}
+    where
+        World x y = worldOf camera.center
+        World ax ay = onWorld camera Point{x = size.width / 2, y = size.height / 2}
+        World bx by = onWorld camera Point{x = size.width / 2, y = -(size.height / 2)}
 
 faceNorth :: Camera -> Camera
 faceNorth camera = camera{bearing = 0}

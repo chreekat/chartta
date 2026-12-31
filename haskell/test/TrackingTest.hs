@@ -45,7 +45,7 @@ tests =
             freshness 101 (track (Unavailable Refused) fixed) @?= Stale
             freshness 10_000 (track (Following 10_000) fixed) @?= Stale
         , testCase "location trouble shows, or that there is no fix, and then the credits" $ do
-            let said now tracking = advisoryText <$> Set.toList (advisories now tracking (Set.fromList [Raster, Vector]))
+            let said now tracking = advisoryText <$> Set.toList (advisories now tracking Nothing (Set.fromList [Raster, Vector]))
                 credits = ["MAP © OPENSTREETMAP", "MAP © MAANMITTAUSLAITOS"]
             said 101 fixed @?= credits
             said 171 fixed @?= "NO GPS FIX" : credits

@@ -18,6 +18,7 @@ module Chartta.Mode
     , centerMark
     , mapPage
     , mapOf
+    , inUtil
     , showsPosition
     , softKeys
     , press
@@ -61,7 +62,12 @@ data Centering
       OnPosition
     deriving (Eq, Show, Enum, Bounded)
 
-data SubPage = NoSubPage | ShowSubPage | UtilSubPage
+data SubPage
+    = NoSubPage
+    | ShowSubPage
+    | UtilSubPage
+    | -- | UTIL's, asking whether to delete the maps.
+      DeletingMaps
     deriving (Eq, Show, Enum, Bounded)
 
 -- | A menu over a side column, for dragging in.
@@ -81,6 +87,11 @@ data Action
     | ToggleLicense
     | ToggleFrame
     | ToggleGrid
+    | AskToDeleteMaps
+    | -- | YES.
+      DeleteMaps
+    | -- | NO.
+      KeepMaps
     | Open Menu
     | CloseMenu
     deriving (Eq, Ord, Show)
@@ -146,8 +157,12 @@ mapOf = \case
 -- | Whether the window that says where the phone is has its place.
 showsPosition :: Mode -> Bool
 showsPosition = \case
-    MapMode page -> page.position == Shown && page.subPage /= UtilSubPage
+    MapMode page -> page.position == Shown && not (inUtil page)
     LicenseMode _ -> False
+
+-- | Whether UTIL is open.
+inUtil :: MapPage -> Bool
+inUtil page = page.subPage `elem` [UtilSubPage, DeletingMaps]
 
 -- | A mode's keys, disabled where their action is one of these.
 softKeys :: Set Action -> Mode -> SoftKeys
@@ -185,7 +200,14 @@ mapKeys page =
                 , Nothing
                 , Just (SoftKey "HUE" Nowhere Plain (Open HueMenu))
                 ]
-            (_, UtilSubPage) -> []
+            (_, UtilSubPage) -> [Nothing, Nothing, Nothing, Just (SoftKey "DELETE\nMAPS" Nowhere Plain AskToDeleteMaps)]
+            -- In place of L3 and L4, as on the TSD.
+            (_, DeletingMaps) ->
+                [ Nothing
+                , Nothing
+                , Just (SoftKey "YES" Nowhere Plain DeleteMaps)
+                , Just (SoftKey "NO" Nowhere Plain KeepMaps)
+                ]
         , right =
             if page.menu == Just ZoomMenu
                 then []
@@ -195,7 +217,7 @@ mapKeys page =
                     , Just (SoftKey "ZOOM" Nowhere Plain (Open ZoomMenu))
                     ]
                         <> [ key
-                           | page.subPage == UtilSubPage
+                           | inUtil page
                              -- Beside UTIL.
                            , key <-
                                 [ Nothing
@@ -205,9 +227,9 @@ mapKeys page =
                            ]
         , bottom =
             [ Nothing
-            , if page.subPage == UtilSubPage then Just (SoftKey "LICENSE" SubPage Plain ToggleLicense) else Nothing
+            , if inUtil page then Just (SoftKey "LICENSE" SubPage Plain ToggleLicense) else Nothing
             , Nothing
-            , Just (SoftKey "UTIL" SubPage (boxedIf (page.subPage == UtilSubPage)) ToggleUtil)
+            , Just (SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil)
             ]
         }
     where
@@ -223,7 +245,11 @@ press action mode = case (mode, action) of
         MapMode page{centering = case page.centering of Loose -> OnPosition; OnPosition -> Loose}
     (MapMode page, TogglePosition) -> MapMode page{position = other page.position}
     (MapMode page, ToggleShow) -> MapMode (toggled ShowSubPage page)
-    (MapMode page, ToggleUtil) -> MapMode (toggled UtilSubPage page)
+    (MapMode page, ToggleUtil) ->
+        MapMode page{subPage = if inUtil page then NoSubPage else UtilSubPage, menu = Nothing}
+    (MapMode page, AskToDeleteMaps) -> MapMode page{subPage = DeletingMaps}
+    (MapMode page, DeleteMaps) -> MapMode page{subPage = UtilSubPage}
+    (MapMode page, KeepMaps) -> MapMode page{subPage = UtilSubPage}
     (MapMode page, ToggleLicense) -> LicenseMode page{menu = Nothing}
     (MapMode page, ToggleFrame) -> MapMode page{frame = other page.frame}
     (MapMode page, ToggleGrid) -> MapMode page{grid = other page.grid}

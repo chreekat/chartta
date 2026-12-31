@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.chreekat.chartta.haskell">
+    <!-- For fetching sheets. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- MapLibre asks whether there is a network. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android grants the fine one only to an app that asks for the coarse one too. -->
