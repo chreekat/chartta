@@ -17,9 +17,11 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
 import Chartta.Camera (Camera (..), Place (..))
-import Chartta.Documents (Changes (..), Edits (..), pointFrom, unchanged)
+import Chartta.Documents (Changes (..), Edits (..), pointFrom, routesFrom, unchanged)
 import Chartta.Mode
 import Chartta.Points (PointType (..), Waypoint (..))
+import Chartta.Routes (Navigation (..), noRoutes, setOut)
+import Chartta.Routes qualified as Routes
 import Chartta.Settings hiding (Settings (..))
 import Chartta.Settings qualified as Settings
 import Chartta.Store
@@ -38,7 +40,7 @@ withFile' = bracket create (removeFile . Text.unpack)
             Text.pack path <$ hClose handle
 
 writeSettings' :: Store -> Map Text Value -> IO ()
-writeSettings' store settings = write store Changes{settings, points = unchanged}
+writeSettings' store settings = write store Changes{settings, points = unchanged, routes = unchanged}
 
 table :: Text
 table = "CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);"
@@ -79,7 +81,7 @@ tests =
             hue (number 200) @?= Known 200
             map hue [String "green", number 400, Null] @?= [NotUnderstood, NotUnderstood, NotUnderstood]
         , testCase "a save writes only what changed, and never a setting not understood" $ do
-            let doc hue = settingsDoc hue 0.7 mapPage camera
+            let doc hue = settingsDoc hue 0.7 mapPage camera "A" setOut
                 asRead = settingsFrom . maybe Map.empty (Map.singleton "hue")
             settingsChanged (asRead Nothing) (doc 120) (doc 130) @?= Map.singleton "hue" (number 130)
             settingsChanged (asRead (Just (number 120))) (doc 120) (doc 120) @?= Map.empty
@@ -87,7 +89,7 @@ tests =
         , testCase "the options, brightness and camera saved are the ones read back, on the main page" $
             withStore "" $ \store -> do
                 let page = mapPage{orientation = Free, centering = OnPosition, position = Shown, subPage = ShowSubPage, frame = Hidden, grid = Hidden}
-                writeSettings' store (settingsDoc 10 0.5 page camera)
+                writeSettings' store (settingsDoc 10 0.5 page camera "A" setOut)
                 read' <- settingsFrom <$> readSettings store
                 startingPage read' @?= page{subPage = NoSubPage}
                 read'.brightness @?= Known 0.5
@@ -120,6 +122,9 @@ tests =
             settings.camera @?= Known camera
             nav <- corpus "003-nav.sql"
             nav.hue @?= Known 200
+            (nav.currentRoute, nav.navigation) @?= (Known "B", Known setOut{leg = 1, origin = Just Place{lat = 68, lon = 24}})
+            routes <- (`withStore` readRoutes) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
+            routesFrom routes @?= noRoutes{Routes.sequences = Map.insert "B" [1, 2, 4] noRoutes.sequences}
             points <- (`withStore` readPoints) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
             fmap pointFrom points
                 @?= Map.fromList
@@ -129,14 +134,21 @@ tests =
                     ]
         , testCase "a save of points merges what changed, takes out what is null, and deletes" $
             withStore "" $ \store -> do
-                let save edits = write store Changes{settings = Map.empty, points = edits}
+                let save edits = write store Changes{settings = Map.empty, points = edits, routes = unchanged}
                 save Edits{patches = Map.fromList [(1, Map.fromList [("lat", number 68), ("label", String "A"), ("later", number 1)]), (2, Map.empty)], deleted = Set.empty}
                 save Edits{patches = Map.fromList [(1, Map.fromList [("lat", number 69), ("label", Null)])], deleted = Set.fromList [2]}
                 readPoints store >>= (@?= Map.singleton 1 (object ["lat" .= number 69, "later" .= number 1]))
+        , testCase "navigation without a place or a direct route has none; one that can't be read is left alone" $ do
+            let read' members = (settingsFrom (Map.singleton "navigation" (object members))).navigation
+            read' ["leg" .= number 2] @?= Known setOut{leg = 2}
+            read' ["leg" .= number 2, "direct" .= number 7, "origin" .= Null] @?= Known setOut{leg = 2, direct = Just 7}
+            map read' [["leg" .= number (-1)], ["leg" .= number 1, "direct" .= String "home"], ["leg" .= number 1, "origin" .= number 3], []]
+                @?= replicate 4 NotUnderstood
+            (settingsFrom (Map.singleton "currentRoute" (String "Z"))).currentRoute @?= NotUnderstood
         , testCase "a save leaves a newer build's store as it was" $
             withStore (table <> "CREATE TABLE waypoint (id INTEGER PRIMARY KEY, doc TEXT NOT NULL); INSERT INTO waypoint VALUES (1, '{\"later\":1}'); INSERT INTO setting VALUES ('orientation', '\"track-up\"'), ('hue', '1')") $ \store -> do
                 asRead <- settingsFrom <$> readSettings store
-                writeSettings' store (settingsChanged asRead Map.empty (settingsDoc 10 0.5 mapPage camera))
+                writeSettings' store (settingsChanged asRead Map.empty (settingsDoc 10 0.5 mapPage camera "A" setOut))
                 saved <- readSettings store :: IO (Map Text Value)
                 Map.lookup "orientation" saved @?= Just (String "track-up")
                 Map.lookup "hue" saved @?= Just (number 10)

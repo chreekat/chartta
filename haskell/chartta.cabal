@@ -47,6 +47,7 @@ library
         Chartta.Camera
         Chartta.Certificates
         Chartta.Clock
+        Chartta.Course
         Chartta.Credits
         Chartta.Declination
         Chartta.Documents
@@ -64,6 +65,8 @@ library
         Chartta.PointPage
         Chartta.Points
         Chartta.Review
+        Chartta.RoutePage
+        Chartta.Routes
         Chartta.Settings
         Chartta.Sheets
         Chartta.Shell
@@ -114,6 +117,8 @@ test-suite tests
         PointMenuTest
         PointPageTest
         PointsTest
+        RoutePageTest
+        RoutesTest
         SheetsTest
         ShellTest
         StateTest

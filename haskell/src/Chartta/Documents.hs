@@ -1,6 +1,8 @@
--- | The user's points as documents in the store. Builds of the app share them,
+-- | The user's points and routes as documents in the store. Builds of the app share them,
 -- and each writes only what it understands: ARCHITECTURE.md, decision 8.
-module Chartta.Documents (Document, Edits (..), unchanged, editsOf, edited, Changes (..), pointFrom, pointDocument) where
+module Chartta.Documents
+    (Document, Edits (..), unchanged, editsOf, edited, Changes (..), pointFrom, pointDocument, routesFrom, routeDocuments)
+where
 
 import Data.Aeson (Value (..), toJSON, withObject, (.:), (.:?))
 import Data.Aeson.Key (fromText)
@@ -13,6 +15,7 @@ import Data.Text (Text)
 
 import Chartta.Camera (Place (..))
 import Chartta.Points (PointType (..), Waypoint (..))
+import Chartta.Routes (Routes (..), noRoutes, routeNames)
 
 -- | A document's members.
 type Document = Map Text Value
@@ -29,6 +32,7 @@ data Edits key = Edits
 data Changes = Changes
     { settings :: Document
     , points :: Edits Int
+    , routes :: Edits Text
     }
     deriving (Eq, Show)
 
@@ -104,3 +108,14 @@ pointDocument waypoint =
         , ("label", toJSON waypoint.label)
         , ("type", toJSON (lookup waypoint.kind typeNames))
         ]
+
+-- | The routes in the documents under their names, the first of them current. One
+-- whose document doesn't have its points is empty.
+routesFrom :: Map Text Value -> Routes
+routesFrom documents =
+    noRoutes{sequences = Map.fromList [(name, maybe [] pointsIn (Map.lookup name documents)) | name <- routeNames]}
+    where
+        pointsIn = maybe [] id . parseMaybe (withObject "route" (.: "points"))
+
+routeDocuments :: Routes -> Map Text Document
+routeDocuments routes = Map.singleton "points" . toJSON <$> routes.sequences

@@ -17,6 +17,9 @@ import Chartta.Mode
 import Chartta.PointMenu (listing)
 import Chartta.PointPage (Asking (..), Format (..), PointPage (..), promptOf)
 import Chartta.Points (PointType (NightStop), Points, Waypoint (..))
+import Chartta.RoutePage (RouteAction (..), RoutePage (RoutePage, picked), prompted, window)
+import Chartta.RoutePage qualified as RoutePage
+import Chartta.Routes (Plan (..), Routes (..), noRoutes, setOut)
 import Chartta.Shell
 import Chartta.Tracking (Freshness (..))
 import PointPageTest (formats)
@@ -39,12 +42,13 @@ shownWith lines' mode =
         , listing = case mode of
             PointMenuMode _ open -> Just (listing (\_ _ -> ["A", "B", "C"]) open 0 reviewable)
             _ -> Nothing
+        , route = window 0 planned <$> routePageIn mode
         , scrolled = 0
         , position = if null lines' then Nothing else Just lines'
         , positionFreshness = Live
         , points = reviewable
         , review = Nothing
-        , prompt = promptOf Nothing reviewable =<< pointPageIn mode
+        , prompt = maybe (prompted =<< routePageIn mode) (promptOf Nothing reviewable) (pointPageIn mode)
         , covered = 0
         , box = Nothing
         }
@@ -52,6 +56,11 @@ shownWith lines' mode =
 -- | The one that the POINT sub-page reviews here.
 reviewable :: Points
 reviewable = Map.singleton 3 Waypoint{place = Place{lat = 68, lon = 24}, label = Just "LUNCH", kind = NightStop}
+
+-- | Along a route that has more than its window shows.
+planned :: Plan
+planned =
+    Plan{points = reviewable, routes = noRoutes{sequences = Map.singleton "A" (replicate 6 3)}, navigation = setOut}
 
 -- | Every page and sub-page, with each menu that can be open there.
 modes :: [Mode]
@@ -67,6 +76,16 @@ subPages :: [SubPage]
 subPages =
     [NoSubPage, ShowSubPage, UtilSubPage, DeletingMaps]
         <> [PointSubPage PointPage{reviewing = Just 3, format} | format <- formats]
+        <> [ RouteSubPage RoutePage{picked = Just 3, format}
+           | format <-
+                [ RoutePage.Reviewing
+                , RoutePage.Adding Quiet
+                , RoutePage.Adding AskingPoint
+                , RoutePage.Drawing
+                , RoutePage.Removing
+                , RoutePage.Directing
+                ]
+           ]
 
 -- | Each line of text and where it is.
 written :: [Shape] -> [(Text, Rect)]
@@ -104,7 +123,7 @@ tests =
         [ testCase "each of a mode's keys is shown, and a touch in the middle of its label presses it" $
             for_ modes $ \mode -> do
                 let keys = softKeys Set.empty reviewable mode
-                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label /= centerMark] $ \key -> do
+                for_ [key | Just key <- keys.left <> keys.right <> keys.bottom, key.label `notElem` [centerMark, upMark, downMark]] $ \key -> do
                     label <- place (shown mode) key.label
                     targetAt (shown mode) (middleOf label) @?= Just (if key.display == Disabled then Dead else Press key.action)
         , testCase "the crosshairs are a key without a word, below N-UP" $ do
@@ -137,6 +156,16 @@ tests =
             targetAt screen middle{x = label.right + 8} @?= Just (Press ToggleShow)
             targetAt screen middle{y = middle.y - keyHeight / 2 + 2} @?= Just (Press ToggleShow)
             targetAt screen middle{x = label.right + 20} @?= Nothing
+        , testCase "the route runs up its window, and END at its top does nothing but for ADD" $ do
+            let page = RoutePage{picked = Just 4, format = RoutePage.Adding Quiet}
+                with page' = (shown (MapMode mapPage{subPage = RouteSubPage page'})){route = Just (window 0 planned{routes = noRoutes{sequences = Map.singleton "A" [3, 12]}} page')}
+            first <- place (with page) "W03"
+            second <- place (with page) "W12"
+            end <- place (with page) "END"
+            (first.top - second.top, second.top - end.top) @?= (keyHeight, keyHeight)
+            targetAt (with page) (middleOf second) @?= Just (InRows (Just (OnRoute (PressRow 1))))
+            targetAt (with page) (middleOf end) @?= Just (InRows (Just (OnRoute (PressRow 2))))
+            targetAt (with page{picked = Nothing}) (middleOf end) @?= Just (InRows Nothing)
         , testCase "a menu shows its value, and takes touches in place of the column" $ do
             for_ [(BrightnessMenu, "70%"), (HueMenu, "120°"), (ZoomMenu, "OUT")] $ \(menu, text) -> do
                 let screen = shown (MapMode mapPage{subPage = ShowSubPage, menu = Just menu})

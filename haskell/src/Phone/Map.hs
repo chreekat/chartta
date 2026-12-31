@@ -1,7 +1,21 @@
 -- | MapLibre's map view. The core has the camera and takes the gestures; this
 -- only shows what it is told.
 module Phone.Map
-    (Chart (..), Heard (..), prepare, create, heard, begin, restyle, lifecycle, look, dim, addSymbols, showHere, showPoints)
+    ( Chart (..)
+    , Heard (..)
+    , prepare
+    , create
+    , heard
+    , begin
+    , restyle
+    , lifecycle
+    , look
+    , dim
+    , addSymbols
+    , showHere
+    , showPoints
+    , showCourse
+    )
 where
 
 import Application (note)
@@ -17,8 +31,19 @@ import JNI (Env, Object, Value (..))
 import JNI qualified
 
 import Chartta.Camera (Camera (..), Place (..), Size (..))
+import Chartta.Course (Course (..), chevron)
 import Chartta.Marks (Mark (..))
-import Chartta.Style (Whereabouts, dimLayer, dimness, hereData, hereSource, pointData, pointSource)
+import Chartta.Style
+    ( Whereabouts
+    , courseData
+    , courseSource
+    , dimLayer
+    , dimness
+    , hereData
+    , hereSource
+    , pointData
+    , pointSource
+    )
 import Chartta.Symbols (Symbol (..))
 import Phone.Drawing (drawingFor)
 
@@ -150,6 +175,12 @@ addSymbols env chart styled symbols = for_ symbols $ \symbol -> do
 -- | Shows where the phone is.
 showHere :: Env -> Object -> Maybe Whereabouts -> IO ()
 showHere env styled whereabouts = give env styled hereSource (hereData whereabouts)
+
+-- | Shows the current route in a Style that shows another, if any.
+showCourse :: Env -> Chart -> Object -> Maybe Course -> Course -> IO ()
+showCourse env chart styled before now = do
+    unless (fmap (.ink) before == Just now.ink) (addSymbols env chart styled [chevron now.ink])
+    give env styled courseSource (courseData now)
 
 -- | Shows these of the user's points in a Style that shows those.
 showPoints :: Env -> Chart -> Object -> [Mark] -> [Mark] -> IO ()

@@ -3,7 +3,7 @@
 -- | All that the app is at one time, what happens to it, and what of it is to
 -- be seen.
 module Chartta.State
-    (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts, pointMarks)
+    (State (..), Hand (..), Event (..), Effect (..), started, step, screen, moving, whereabouts, pointMarks, routeCourse)
 where
 
 import Data.Aeson (Value)
@@ -32,7 +32,18 @@ import Chartta.Camera
     , zoomBy
     )
 import Chartta.Clock (Clock)
-import Chartta.Documents (Changes (..), Document, edited, editsOf, pointDocument, pointFrom, unchanged)
+import Chartta.Course (Course, course)
+import Chartta.Documents
+    ( Changes (..)
+    , Document
+    , edited
+    , editsOf
+    , pointDocument
+    , pointFrom
+    , routeDocuments
+    , routesFrom
+    , unchanged
+    )
 import Chartta.Downloads
     ( Coming (..)
     , Downloads (..)
@@ -75,11 +86,14 @@ import Chartta.Mode
     , Orientation (..)
     , mapOf
     , onPointPage
+    , onRoutePage
     , pointPageIn
     , press
+    , routePageIn
     , showsPosition
     )
-import Chartta.PointMenu (lastStart, listing, nextPage, pageBefore)
+import Chartta.PointMenu (listing, nextPage, pageBefore)
+import Chartta.PointMenu qualified as PointMenu
 import Chartta.PointPage
     ( Adding (..)
     , Format (..)
@@ -98,7 +112,10 @@ import Chartta.PointPage
     , tapFor
     )
 import Chartta.Points (Points, Waypoint (..), nextIndex)
-import Chartta.Review (nextLines, reviewLines)
+import Chartta.Review (nextLines, reviewLines, routeLines)
+import Chartta.RoutePage (RouteAction (..), RoutePage (..))
+import Chartta.RoutePage qualified as RoutePage
+import Chartta.Routes (Plan (..), Routes (..), destination, setOut, theRoute, unplanned, via, withPoints)
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
 import Chartta.Sheets (Held (..), Sheet (..), grids)
@@ -127,8 +144,8 @@ data State = State
     , covered :: Double
       -- ^ How much of the display is behind the keyboard, from its bottom up.
     , scrolled :: Double
-      -- ^ How far the licenses or the point menu are, in dp.
-    , points :: Points
+      -- ^ How far the open list is, in dp.
+    , plan :: Plan
     , sheets :: Map Sheet Held
     , credits :: Map Kind Double
       -- ^ Whose the map is, each until it has been shown for long enough.
@@ -157,6 +174,7 @@ data State = State
     , saved :: Document
       -- ^ What the store has, as far as this build understands it.
     , savedPoints :: Map Int Document
+    , savedRoutes :: Map Text Document
     , unsaved :: Bool
       -- ^ The last save failed.
     }
@@ -175,7 +193,7 @@ data Hand
       Spent
     | MapGlides Glide
     | ListGlides Glide
-    | -- | On to the first row there is to see, by how far it is scrolled then.
+    | -- | On to a row, by how far the list is scrolled there.
       RowsGlide Glide Double
     | RowsLatch Latch Double
     deriving (Eq, Show)
@@ -251,10 +269,15 @@ data Effect
       AskForPosition
     deriving (Eq, Show)
 
--- | The app as it opens at this time, with these settings and points'
--- documents, and whether there is a service to fetch sheets from.
-started :: Clock -> Bool -> Settings -> Map Int Value -> State
-started clock served settings documents = state{saved = document state, savedPoints = pointDocument <$> state.points}
+-- | The app as it opens at this time, with these settings, points' documents
+-- and routes' documents, and whether there is a service to fetch sheets from.
+started :: Clock -> Bool -> Settings -> Map Int Value -> Map Text Value -> State
+started clock served settings documents routes =
+    state
+        { saved = document state
+        , savedPoints = pointDocument <$> state.plan.points
+        , savedRoutes = routeDocuments state.plan.routes
+        }
     where
         state =
             State
@@ -266,7 +289,12 @@ started clock served settings documents = state{saved = document state, savedPoi
                 , hand = Idle
                 , covered = 0
                 , scrolled = 0
-                , points = fst <$> found
+                , plan =
+                    unplanned
+                        { points = fst <$> found
+                        , routes = (routesFrom routes){current = valueOr unplanned.routes.current settings.currentRoute}
+                        , navigation = valueOr setOut settings.navigation
+                        }
                 , sheets = Map.empty
                 , credits = Map.empty
                 , downloads = noDownloads
@@ -285,13 +313,21 @@ started clock served settings documents = state{saved = document state, savedPoi
                 , notUnderstood = snd <$> found
                 , saved = Map.empty
                 , savedPoints = Map.empty
+                , savedRoutes = Map.empty
                 , unsaved = False
                 }
         camera = valueOr beginning settings.camera
         found = Map.mapMaybe pointFrom documents
 
 document :: State -> Document
-document state = settingsDoc state.hue state.brightness (mapOf state.mode) state.camera
+document state =
+    settingsDoc
+        state.hue
+        state.brightness
+        (mapOf state.mode)
+        state.camera
+        state.plan.routes.current
+        state.plan.navigation
 
 -- | The state after an event, and what the phone is to do. Settings are saved
 -- once the fingers and what they set going have come to rest, but not each time
@@ -301,9 +337,9 @@ step :: State -> Event -> (State, [Effect])
 step before event
     | after.hand `elem` [Idle, Spent]
     , not passing =
-        if Map.null changed && edits == unchanged
+        if changes == Changes{settings = Map.empty, points = unchanged, routes = unchanged}
             then (after{unsaved = False}, others)
-            else (after, Save Changes{settings = changed, points = edits} : others)
+            else (after, Save changes : others)
     | otherwise = (after, others)
     where
         heard = settled (wanting (happened event before))
@@ -321,13 +357,12 @@ step before event
         settled state =
             state
                 { cleared = state.cleared `Set.intersection` active state
-                , mode = onPointPage (keepReviewing state.points) state.mode
-                , notUnderstood = state.notUnderstood `Map.intersection` state.points
+                , mode = onPointPage (keepReviewing (destination state.plan) state.plan.points) state.mode
+                , notUnderstood = state.notUnderstood `Map.intersection` state.plan.points
                   -- Whatever took the finger off it.
-                , scrolled =
-                    if state.hand == Idle && inRows state
-                        then rowHeight * fromIntegral (firstRow state)
-                        else state.scrolled
+                , scrolled = case rolling state of
+                    Just rows | state.hand == Idle -> rows.pitch * fromIntegral (min rows.end (firstRow rows state))
+                    _ -> state.scrolled
                 }
         passing = case event of
             Reported _ -> True
@@ -338,11 +373,13 @@ step before event
             SaveFailed -> True
             Measured _ -> True
             _ -> False
-        now = document after
         drawn state = Map.map (\held -> (held.map, held.kind, held.contours)) state.sheets
-        changed = settingsChanged after.asRead after.saved now
-        nowPoints = pointDocument <$> after.points
-        edits = editsOf after.notUnderstood after.savedPoints nowPoints
+        changes =
+            Changes
+                { settings = settingsChanged after.asRead after.saved (document after)
+                , points = editsOf after.notUnderstood after.savedPoints (pointDocument <$> after.plan.points)
+                , routes = editsOf Map.empty after.savedRoutes (routeDocuments after.plan.routes)
+                }
         others =
             [Refuse | Entered text <- [event], Nothing <- [enteredIn before text]]
                 <> [FindSheets | CameUp <- [event]]
@@ -369,11 +406,12 @@ happened event state = case event of
     CameToFront -> state
     Covered covered -> state{covered}
     Measured elevations -> state{elevations = elevations <> state.elevations}
-    Entered text -> maybe state (withPoints state) (enteredIn state text)
+    Entered text -> maybe state (\(plan, mode) -> state{plan, mode}) (enteredIn state text)
     Saved changes ->
         state
             { saved = changes.settings <> state.saved
             , savedPoints = edited changes.points state.savedPoints
+            , savedRoutes = edited changes.routes state.savedRoutes
             , unsaved = False
             }
     SaveFailed -> state{unsaved = True}
@@ -398,17 +436,18 @@ happened event state = case event of
              in state{camera = pan (mapSize state.size) way state.camera, hand = maybe Idle MapGlides next}
         ListGlides glide ->
             let (way, next) = glideOn now glide
-             in (scrollBy way.y state){hand = maybe Idle ListGlides next}
+             in (scrollOn (-way.y) state){hand = maybe Idle ListGlides next}
         RowsGlide glide end ->
             let (way, next) = glideOn now glide
-                state' = scrollBy way.y state
+                state' = scrollOn (rolled state way) state
                 past = state'.scrolled - end
                 arrived = signum past /= signum (state.scrolled - end)
              in case next of
                     Just on | not arrived -> state'{hand = RowsGlide on end}
                     _ ->
                         state'
-                            { hand = RowsLatch Latch{since = now, past, speed = maybe 0 (negate . (.speed.y)) next} end
+                            { hand =
+                                RowsLatch Latch{since = now, past, speed = maybe 0 (rolled state . (.speed)) next} end
                             }
         RowsLatch latch end ->
             let (past, next) = latchOn now latch
@@ -416,13 +455,21 @@ happened event state = case event of
         _ -> state
     Touched touch -> touched touch state
 
--- | The points and their page after this is entered in its prompt, if it can
+-- | The plan and the mode after this is entered in the open prompt, if it can
 -- take that.
-enteredIn :: State -> Text -> Maybe (Points, PointPage)
-enteredIn state text = pointPageIn state.mode >>= \page -> entered text (state.points, page)
+enteredIn :: State -> Text -> Maybe (Plan, Mode)
+enteredIn state text = case (pointPageIn state.mode, routePageIn state.mode) of
+    (Just page, _) -> do
+        (points, page') <- entered text (state.plan.points, page)
+        pure (withPoints points state.plan, onPointPage (const page') state.mode)
+    (_, Just page) -> do
+        page' <- RoutePage.entered text state.plan page
+        pure (state.plan, onRoutePage (const page') state.mode)
+    _ -> Nothing
 
-withPoints :: State -> (Points, PointPage) -> State
-withPoints state (points, page) = state{points, mode = onPointPage (const page) state.mode}
+onPoints :: State -> (Points, PointPage) -> State
+onPoints state (points, page) =
+    state{plan = withPoints points state.plan, mode = onPointPage (const page) state.mode}
 
 -- | With these sheets, whose credits show from this time on.
 having :: Double -> Map Sheet Held -> State -> State
@@ -521,21 +568,33 @@ touched touch state = case (touch.change, state.hand) of
 
 -- | What a tap on the map does, if anything, by where it is.
 mapTap :: Mode -> Maybe (Point -> State -> State)
-mapTap mode = do
-    page <- pointPageIn mode
-    tap <- tapFor page
-    pure $ \at state -> case tap of
-        ReviewPoint -> withPoints state (state.points, maybe id review (pick (whereIs state) state.points at) page)
-        PlacePoint -> withPoints state (placed (placeAt (mapSize state.size) state.camera at) (state.points, page))
+mapTap mode = case (pointPageIn mode, routePageIn mode) of
+    (Just page, _) -> do
+        tap <- tapFor page
+        pure $ \at state -> case tap of
+            ReviewPoint -> onPoints state (state.plan.points, maybe id review (touches at state) page)
+            PlacePoint -> onPoints state (placed (shows' at state) (state.plan.points, page))
+    (_, Just page) -> Just $ \at state ->
+        let (plan, page') = RoutePage.tapped (shows' at state) (touches at state) (state.plan, page)
+            after = state{plan, mode = onRoutePage (const page') state.mode}
+         in if theRoute plan.routes /= theRoute state.plan.routes && page'.format == RoutePage.Drawing
+                then toEnd after
+                else after
+    _ -> Nothing
+    where
+        touches at state = pick (whereIs state) state.plan.points at
+        shows' at state = placeAt (mapSize state.size) state.camera at
 
 -- | Selects the points in a box, once it is more than a tap.
 boxing :: Point -> Point -> State -> State
 boxing from to state = case boxed =<< pointPageIn state.mode of
     Just with
         | strayed from to ->
-            withPoints
+            onPoints
                 state
-                (state.points, with (Map.keysSet (Map.filter (inside . whereIs state . (.place)) state.points)))
+                ( state.plan.points
+                , with (Map.keysSet (Map.filter (inside . whereIs state . (.place)) state.plan.points))
+                )
     _ -> state
     where
         inside at = between from.x to.x at.x && between from.y to.y at.y
@@ -558,24 +617,26 @@ onTarget touch pressing state = case touch.change of
         here = Map.lookup pressing.finger touch.fingers
         move at =
             dragged
-                (upTo - upFrom)
+                (alongTo - alongFrom)
                 state{hand = OnTarget pressing{trail = (touch.time, at) : take 20 pressing.trail, dragging}}
             where
                 dragging = pressing.dragging || far
                 far = strayed pressing.from at
-                up point = pressing.from.y - point.y
-                upTo = if dragging then up at else 0
-                upFrom
-                    | pressing.dragging, (_, last') : _ <- pressing.trail = up last'
+                along point =
+                    let way = Point{x = point.x - pressing.from.x, y = point.y - pressing.from.y}
+                     in case pressing.target of InRows _ -> rolled state way; _ -> -way.y
+                alongTo = if dragging then along at else 0
+                alongFrom
+                    | pressing.dragging, (_, last') : _ <- pressing.trail = along last'
                     -- A drag counts from where it stopped being a tap.
-                    | dragging = signum (up at) * min slop (abs (up at))
+                    | dragging = signum (along at) * min slop (abs (along at))
                     | otherwise = 0
-        dragged up after
-            | up == 0 = after
+        dragged way after
+            | way == 0 = after
             | otherwise = case pressing.target of
-                InMenu menu -> dragMenu menu up after
-                Scroll -> scrollBy (-up) after
-                InRows _ -> scrollBy (-up) after
+                InMenu menu -> dragMenu menu way after
+                Scroll -> scrollOn way after
+                InRows _ -> scrollOn way after
                 _ -> after
         done after = case after.hand of
             OnTarget now
@@ -588,14 +649,17 @@ onTarget touch pressing state = case touch.change of
             where
                 lifted = after{hand = if Map.size touch.fingers <= 1 then Idle else Spent}
 
--- | How the point menu goes on when a finger lets go of it at this speed: to a
+-- | How a list of rows goes on when a finger lets go of it at this speed: to a
 -- row.
 latching :: Double -> Maybe Point -> State -> Hand
-latching now speed state = RowsGlide (maybe (glideOf now Point{x = 0, y = state.scrolled - end}) thrown speed) end
-    where
-        thrown it = Glide{since = now, speed = it{x = 0}}
-        rests = state.scrolled - maybe 0 (\it -> (reach (thrown it)).y) speed
-        end = max 0 (min (listEnd state) (rowHeight * fromIntegral (round (rests / rowHeight) :: Int)))
+latching now speed state = case rolling state of
+    Nothing -> Idle
+    Just rows -> RowsGlide (maybe (glideOf now (by (end - state.scrolled))) thrown speed) end
+        where
+            by far = Point{x = far * rows.toEnd.x, y = far * rows.toEnd.y}
+            thrown it = Glide{since = now, speed = by (rolled state it)}
+            rests = state.scrolled + maybe 0 (rolled state . reach . thrown) speed
+            end = max 0 (min (listEnd state) (rows.pitch * fromIntegral (round (rests / rows.pitch) :: Int)))
 
 -- | Whether a finger that landed at the first point and is at the second has
 -- gone too far for a tap.
@@ -621,10 +685,11 @@ pressed action state =
         ToggleCenter -> centered
         DeleteMaps -> emptying
         Acquire index -> on index
+        OnRoute ToggleAdding | sawLast -> toEnd
         _ -> id
     )
         state
-            { points
+            { plan
             , mode
             , camera = case (mapOf mode).orientation of
                 NorthUp -> faceNorth state.camera
@@ -632,14 +697,21 @@ pressed action state =
             , scrolled = case action of
                 ToggleLicense -> 0
                 TogglePointMenu -> 0
-                NextPage -> toRow (nextPage (Map.size state.points) (firstRow state))
-                PageBefore -> toRow (pageBefore (firstRow state))
+                ToggleRoute -> 0
+                NextPage
+                    | Just rows <- rolling state ->
+                        toRow rows (nextPage rows.each rows.end (firstRow rows state))
+                PageBefore
+                    | Just rows <- rolling state ->
+                        toRow rows (pageBefore rows.each (firstRow rows state))
                 _ -> state.scrolled
             }
     where
-        (points, mode) = press action (state.points, state.mode)
-        toRow row = rowHeight * fromIntegral row
-        on index now = case Map.lookup index now.points of
+        (plan, mode) = press action (state.plan, state.mode)
+        toRow rows row = rows.pitch * fromIntegral row
+        -- END was next: ADD has a use for it.
+        sawLast = maybe False (\rows -> firstRow rows state >= rows.end - 1) (rolling state)
+        on index now = case Map.lookup index now.plan.points of
             Just point -> now{camera = centerOn (mapSize now.size) point.place now.camera}
             Nothing -> now
         emptying now =
@@ -661,29 +733,63 @@ dragMenu menu up state = case menu of
     where
         column = fromIntegral columnSlots * keyHeight
 
--- | Moves the open list down by these dp.
-scrollBy :: Double -> State -> State
-scrollBy down state = scrollTo (state.scrolled - down) state
+-- | Moves the open list on by these dp.
+scrollOn :: Double -> State -> State
+scrollOn way state = scrollTo (state.scrolled + way) state
+
+toEnd :: State -> State
+toEnd state = scrollTo (listEnd state) state
 
 scrollTo :: Double -> State -> State
-scrollTo down state = state{scrolled = max 0 (min (listEnd state) down)}
+scrollTo far state = state{scrolled = max 0 (min (listEnd state) far)}
 
 -- | How far the open list can be scrolled.
 listEnd :: State -> Double
-listEnd state
-    | inRows state = rowHeight * fromIntegral (lastStart (Map.size state.points))
-    | otherwise = scrollEnd state.size
+listEnd state = case rolling state of
+    Just rows -> rows.pitch * fromIntegral rows.end
+    Nothing -> scrollEnd state.size
 
-inRows :: State -> Bool
-inRows state = case state.mode of PointMenuMode _ _ -> True; _ -> False
+-- | A list that comes to rest on its rows.
+data Rolling = Rolling
+    { pitch :: Double
+      -- ^ From one row to the next, in dp.
+    , each :: Int
+      -- ^ How many show at a time.
+    , end :: Int
+      -- ^ The first row there is to see when it is scrolled all the way.
+    , toEnd :: Point
+      -- ^ Which way a finger takes it there, as a way of 1 dp.
+    }
 
--- | The row nearest to the top of the point menu.
-firstRow :: State -> Int
-firstRow state = round (state.scrolled / rowHeight)
+-- | The one that is open.
+rolling :: State -> Maybe Rolling
+rolling state = case (state.mode, routePageIn state.mode) of
+    (PointMenuMode _ _, _) ->
+        Just
+            Rolling
+                { pitch = keyHeight
+                , each = PointMenu.rowsShown
+                , end = PointMenu.lastStart (Map.size state.plan.points)
+                , toEnd = Point{x = 0, y = -1}
+                }
+    -- It runs up its window.
+    (_, Just _) ->
+        Just
+            Rolling
+                { pitch = keyHeight
+                , each = RoutePage.rowsShown
+                , end = RoutePage.lastStart state.plan
+                , toEnd = Point{x = 0, y = 1}
+                }
+    _ -> Nothing
 
--- | Of the point menu's.
-rowHeight :: Double
-rowHeight = keyHeight
+-- | How far a finger's way takes that list on.
+rolled :: State -> Point -> Double
+rolled state way = maybe 0 (\rows -> way.x * rows.toEnd.x + way.y * rows.toEnd.y) (rolling state)
+
+-- | The row nearest to where it is.
+firstRow :: Rolling -> State -> Int
+firstRow rows state = round (state.scrolled / rows.pitch)
 
 -- | The places of points that there is an elevation to be had for and that
 -- hasn't been asked for, by the archive that has it.
@@ -692,7 +798,7 @@ unmeasured state =
     Map.fromListWith
         (<>)
         [ (archive, Set.singleton point.place)
-        | point <- Map.elems state.points
+        | point <- Map.elems state.plan.points
         , point.place `Set.notMember` state.measured
         , let tile = fst (tileAt (maximum grids) point.place)
         , Just archive <-
@@ -731,16 +837,21 @@ screen state =
         , Shell.scrolled = state.scrolled
         , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing
         , Shell.positionFreshness = freshness state.now state.tracking
-        , Shell.points = state.points
-        , Shell.review = case page' of
-            Just PointPage{format = Adding Placing} -> Just (nextLines (nextIndex state.points))
+        , Shell.points = state.plan.points
+        , Shell.review = case (page', route) of
+            (Just PointPage{format = Adding Placing}, _) -> Just (nextLines (nextIndex state.plan.points))
+            (_, Just RoutePage{format = RoutePage.Drawing}) -> Just (nextLines (nextIndex state.plan.points))
+            (_, Just RoutePage{format = RoutePage.Adding _}) -> Nothing
+            (_, Just RoutePage{picked = Just index}) ->
+                routeLines state.clock here (via state.plan index) index <$> Map.lookup index state.plan.points
             _ -> do
                 index <- reviewed =<< page'
-                said index <$> Map.lookup index state.points
+                said index <$> Map.lookup index state.plan.points
+        , Shell.route = RoutePage.window (state.scrolled / keyHeight) state.plan <$> route
         , Shell.listing = case state.mode of
-            PointMenuMode _ expanded -> Just (listing said expanded (state.scrolled / rowHeight) state.points)
+            PointMenuMode _ expanded -> Just (listing said expanded (state.scrolled / keyHeight) state.plan.points)
             _ -> Nothing
-        , Shell.prompt = promptOf here state.points =<< page'
+        , Shell.prompt = maybe (RoutePage.prompted =<< route) (promptOf here state.plan.points) page'
         , Shell.covered = state.covered
         , Shell.box = case state.hand of
             Boxing from to | strayed from to -> Just (from, to)
@@ -748,14 +859,23 @@ screen state =
         }
     where
         page' = pointPageIn state.mode
+        route = routePageIn state.mode
         here = (.place) <$> state.tracking.fix
         said index point = reviewLines state.clock here (Map.lookup point.place state.elevations) index point
 
 -- | The user's points as the map shows them.
 pointMarks :: State -> [Mark]
-pointMarks state = marks (chromeInk state.hue) (foldMap highlighted page) (maybe id shown page state.points)
+pointMarks state =
+    marks
+        (chromeInk state.hue)
+        (foldMap highlighted page <> foldMap (foldMap Set.singleton . (.picked)) (routePageIn state.mode))
+        (maybe id shown page state.plan.points)
     where
         page = pointPageIn state.mode
+
+-- | The current route as the map shows it.
+routeCourse :: State -> Course
+routeCourse state = course (chromeInk state.hue) ((.place) <$> state.tracking.fix) state.plan
 
 -- | The phone's position as the map shows it: its accuracy only beside the
 -- window that has the number, and only while it says anything.

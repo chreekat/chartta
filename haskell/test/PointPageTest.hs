@@ -135,9 +135,10 @@ tests =
             pressPoint ToggleMany many @?= (numbered [1, 2, 3], page (Just 2) (Deleting Quiet))
             isNothing (boxed (page (Just 2) (Deleting Quiet))) @?= True
         , testCase "one of the points is always there to review while there are any" $ do
-            let kept index = (keepReviewing (numbered [2, 5]) (page index (Deleting Quiet))).reviewing
-            map kept [Nothing, Just 5, Just 3] @?= [Just 2, Just 5, Just 2]
-            (keepReviewing Map.empty (page (Just 3) (Reviewing Quiet))).reviewing @?= Nothing
+            let kept first index = (keepReviewing first (numbered [2, 5]) (page index (Deleting Quiet))).reviewing
+            map (kept Nothing) [Nothing, Just 5, Just 3] @?= [Just 2, Just 5, Just 2]
+            map (kept (Just 5)) [Nothing, Just 2] @?= [Just 5, Just 2]
+            (keepReviewing Nothing Map.empty (page (Just 3) (Reviewing Quiet))).reviewing @?= Nothing
         , testProperty "whatever is pressed, only YES deletes, and only an entry or a tap adds" $
             forAll (elements formats) $ \format -> forAll (listOf action) $ \actions ->
                 let points = numbered [1, 2, 4]

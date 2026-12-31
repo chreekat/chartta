@@ -18,12 +18,16 @@ module Chartta.Mode
     , centerMark
     , backMark
     , onMark
+    , upMark
+    , downMark
     , expandMark
     , mapPage
     , mapOf
     , inUtil
     , pointPageIn
     , onPointPage
+    , routePageIn
+    , onRoutePage
     , showsPosition
     , softKeys
     , press
@@ -49,6 +53,9 @@ import Chartta.PointPage
     , reviewed
     )
 import Chartta.Points (Points, Waypoint (..), indexText, typeName)
+import Chartta.RoutePage (RouteAction (..), RoutePage (..), pressRoute, routePage)
+import Chartta.RoutePage qualified as RoutePage
+import Chartta.Routes (Plan (..), withPoints)
 
 data Mode
     = MapMode MapPage
@@ -94,6 +101,8 @@ data SubPage
       DeletingMaps
     | -- | The points on the map.
       PointSubPage PointPage
+    | -- | The current route.
+      RouteSubPage RoutePage
     deriving (Eq, Show)
 
 -- | A menu over a side column, for dragging in.
@@ -113,7 +122,9 @@ data Action
     | TogglePoint
     | OnPoints PointAction
     | TogglePointMenu
-    | -- | The arrows of the point menu.
+    | ToggleRoute
+    | OnRoute RouteAction
+    | -- | The arrows of the point menu, and of the route's window: on is to its END.
       NextPage
     | PageBefore
     | -- | The key at the row of the point of this number.
@@ -173,11 +184,13 @@ data SoftKeys = SoftKeys
 centerMark :: Text
 centerMark = "⌖"
 
--- | The labels of the keys that page back and on, and of the one that expands
--- a row, drawn as arrows.
-backMark, onMark, expandMark :: Text
+-- | The labels of the keys that page back and on, or up and down, and of the
+-- one that expands a row, drawn as arrows.
+backMark, onMark, upMark, downMark, expandMark :: Text
 backMark = "⇦"
 onMark = "⇨"
+upMark = "⇧"
+downMark = "⇩"
 expandMark = "◁"
 
 -- | The map alone, as it is at first.
@@ -221,6 +234,18 @@ pointPageIn = \case
 onPointPage :: (PointPage -> PointPage) -> Mode -> Mode
 onPointPage change = \case
     MapMode page@MapPage{subPage = PointSubPage points} -> MapMode page{subPage = PointSubPage (change points)}
+    mode -> mode
+
+-- | The ROUTE sub-page, while it is open.
+routePageIn :: Mode -> Maybe RoutePage
+routePageIn = \case
+    MapMode MapPage{subPage = RouteSubPage page} -> Just page
+    _ -> Nothing
+
+-- | Does something to the ROUTE sub-page, while it is open.
+onRoutePage :: (RoutePage -> RoutePage) -> Mode -> Mode
+onRoutePage change = \case
+    MapMode page@MapPage{subPage = RouteSubPage route} -> MapMode page{subPage = RouteSubPage (change route)}
     mode -> mode
 
 -- | A mode's keys, disabled where their action is one of these.
@@ -282,6 +307,7 @@ mapKeys points page =
                 ]
             (_, UtilSubPage) -> [Nothing, Nothing, Nothing, Just (SoftKey "DELETE\nMAPS" Nowhere Plain AskToDeleteMaps)]
             (_, PointSubPage it) -> pointKeys points it
+            (_, RouteSubPage it) -> routeKeys showKey it
             -- In place of L3 and L4, as on the TSD.
             (_, DeletingMaps) ->
                 [ Nothing
@@ -289,23 +315,27 @@ mapKeys points page =
                 , Just (SoftKey "YES" Nowhere Plain DeleteMaps)
                 , Just (SoftKey "NO" Nowhere Plain KeepMaps)
                 ]
-        , right =
-            if page.menu == Just ZoomMenu
-                then []
-                else
-                    [ Just (SoftKey "N-UP" Nowhere (boxedIf (page.orientation == NorthUp)) ToggleNorthUp)
-                    , Just (SoftKey centerMark Nowhere (boxedIf (page.centering == OnPosition)) ToggleCenter)
-                    , Just (SoftKey "ZOOM" Nowhere Plain (Open ZoomMenu))
-                    ]
-                        <> [ key
-                           | inUtil page
-                             -- Beside UTIL.
-                           , key <-
-                                [ Nothing
-                                , Nothing
-                                , Just (SoftKey "FRAME" Nowhere (boxedIf (page.frame == Shown)) ToggleFrame)
-                                ]
-                           ]
+        , right = case (page.menu, page.subPage) of
+            (Just ZoomMenu, _) -> []
+            -- The route's window is between them.
+            (_, RouteSubPage _) ->
+                [Just (SoftKey upMark Nowhere Plain NextPage)]
+                    <> replicate 4 Nothing
+                    <> [Just (SoftKey downMark Nowhere Plain PageBefore)]
+            _ ->
+                [ Just (SoftKey "N-UP" Nowhere (boxedIf (page.orientation == NorthUp)) ToggleNorthUp)
+                , Just (SoftKey centerMark Nowhere (boxedIf (page.centering == OnPosition)) ToggleCenter)
+                , Just (SoftKey "ZOOM" Nowhere Plain (Open ZoomMenu))
+                ]
+                    <> [ key
+                       | inUtil page
+                         -- Beside UTIL.
+                       , key <-
+                            [ Nothing
+                            , Nothing
+                            , Just (SoftKey "FRAME" Nowhere (boxedIf (page.frame == Shown)) ToggleFrame)
+                            ]
+                       ]
         , top = []
         , bottom =
             [ Nothing
@@ -313,15 +343,19 @@ mapKeys points page =
                 if inUtil page
                     then SoftKey "LICENSE" SubPage Plain ToggleLicense
                     else SoftKey "POINT" SubPage (boxedIf inPoint) TogglePoint
-            , Nothing
-            , Just $
-                if inPoint
-                    then SoftKey "PT MENU" SubPage Plain TogglePointMenu
-                    else SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil
+            , if inUtil page then Nothing else Just (SoftKey "ROUTE" SubPage (boxedIf inRoute) ToggleRoute)
+            , if inRoute
+                then Nothing
+                else
+                    Just $
+                        if inPoint
+                            then SoftKey "PT MENU" SubPage Plain TogglePointMenu
+                            else SoftKey "UTIL" SubPage (boxedIf (inUtil page)) ToggleUtil
             ]
         }
     where
         inPoint = case page.subPage of PointSubPage _ -> True; _ -> False
+        inRoute = case page.subPage of RouteSubPage _ -> True; _ -> False
         showKey = SoftKey "SHOW" SubPage (boxedIf (page.subPage == ShowSubPage)) ToggleShow
         boxedIf on = if on then Boxed else Plain
 
@@ -329,7 +363,7 @@ mapKeys points page =
 pointKeys :: Points -> PointPage -> [Maybe SoftKey]
 pointKeys points page = case page.format of
     Reviewing asking ->
-        [ Just (pointKey asking)
+        [ Just (pointKey (OnPoints ToggleAsking) asking (reviewed page))
         , Just (key "ADD" Plain ToggleAdd)
         , Just (key "EDIT" Plain ToggleEdit)
         , Just (key "DEL" Plain AskToDelete)
@@ -341,17 +375,12 @@ pointKeys points page = case page.format of
         , Just (key "EDIT" Boxed ToggleEdit)
         ]
     Deleting asking ->
-        Just (pointKey asking)
+        Just (pointKey (OnPoints ToggleAsking) asking (reviewed page))
             : Nothing
             : answers (case asking of Quiet -> Plain; AskingPoint -> Disabled) Plain
     DeletingMany _ -> Nothing : Nothing : answers Plain Boxed
     where
         key label display action = SoftKey label Nowhere display (OnPoints action)
-        pointKey asking =
-            key
-                (Text.intercalate "\n" ("POINT>" : [indexText index | Just index <- [reviewed page]]))
-                (case asking of Quiet -> Plain; AskingPoint -> Entering)
-                ToggleAsking
         typeKey kind = key (Text.intercalate "\n" ("TYPE>" : [typeName it | Just it <- [kind]]))
         typeKey' = \case
             Placing -> Just (typeKey Nothing Plain ToggleKeying)
@@ -363,14 +392,41 @@ pointKeys points page = case page.format of
             , Just (key "MULTIPLE" many ToggleMany)
             ]
 
--- | The points and the mode after a key press. Another page or sub-page closes an open menu.
-press :: Action -> (Points, Mode) -> (Points, Mode)
-press action (points, mode) = case (mode, action) of
-    (MapMode page@MapPage{subPage = PointSubPage it}, OnPoints act) ->
-        let (points', it') = pressPoint act (points, it) in (points', MapMode page{subPage = PointSubPage it'})
-    _ -> (points, pressed action mode)
+-- | The key that asks for a point's number, which it shows.
+pointKey :: Action -> Asking -> Maybe Int -> SoftKey
+pointKey action asking index =
+    SoftKey
+        (Text.intercalate "\n" ("POINT>" : [indexText it | Just it <- [index]]))
+        Nowhere
+        (case asking of Quiet -> Plain; AskingPoint -> Entering)
+        action
 
--- | What a key that leaves the points alone does.
+-- | The keys at the left of the ROUTE sub-page, given SHOW.
+routeKeys :: SoftKey -> RoutePage -> [Maybe SoftKey]
+routeKeys showKey page =
+    Just
+        <$> [ case page.format of
+                RoutePage.Adding asking -> pointKey (OnRoute ToggleNaming) asking page.picked
+                _ -> showKey
+            , key "ADD" (case page.format of RoutePage.Adding _ -> True; _ -> False) ToggleAdding
+            , key "DRAW" (page.format == RoutePage.Drawing) ToggleDrawing
+            , key "DEL" (page.format == RoutePage.Removing) ToggleRemoving
+            , key "DIR" (page.format == RoutePage.Directing) ToggleDirecting
+            ]
+    where
+        key label on action = SoftKey label Nowhere (if on then Boxed else Plain) (OnRoute action)
+
+-- | The plan and the mode after a key press. Another page or sub-page closes an open menu.
+press :: Action -> (Plan, Mode) -> (Plan, Mode)
+press action (plan, mode) = case (mode, action) of
+    (MapMode page@MapPage{subPage = PointSubPage it}, OnPoints act) ->
+        let (points, it') = pressPoint act (plan.points, it)
+         in (withPoints points plan, MapMode page{subPage = PointSubPage it'})
+    (MapMode page@MapPage{subPage = RouteSubPage it}, OnRoute act) ->
+        (\it' -> MapMode page{subPage = RouteSubPage it'}) <$> pressRoute act (plan, it)
+    _ -> (plan, pressed action mode)
+
+-- | What a key that leaves the plan alone does.
 pressed :: Action -> Mode -> Mode
 pressed action mode = case (mode, action) of
     (MapMode page, ToggleNorthUp) ->
@@ -385,6 +441,12 @@ pressed action mode = case (mode, action) of
         MapMode
             page
                 { subPage = case page.subPage of PointSubPage _ -> NoSubPage; _ -> PointSubPage pointPage
+                , menu = Nothing
+                }
+    (MapMode page, ToggleRoute) ->
+        MapMode
+            page
+                { subPage = case page.subPage of RouteSubPage _ -> NoSubPage; _ -> RouteSubPage routePage
                 , menu = Nothing
                 }
     (MapMode page, TogglePointMenu) -> PointMenuMode page{menu = Nothing} Nothing
@@ -406,6 +468,7 @@ pressed action mode = case (mode, action) of
         MapMode page{subPage = PointSubPage (review index pointPage), centering = Loose}
     -- Not on these pages.
     (MapMode _, OnPoints _) -> mode
+    (MapMode _, OnRoute _) -> mode
     (MapMode _, NextPage) -> mode
     (MapMode _, PageBefore) -> mode
     (MapMode _, Expand _) -> mode

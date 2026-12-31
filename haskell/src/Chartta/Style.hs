@@ -1,36 +1,43 @@
 -- | The map's style, as MapLibre reads it: local files and nothing else
 -- (ARCHITECTURE.md, decision 4).
-module Chartta.Style (style, dimLayer, dimness, Whereabouts (..), hereSource, hereData, pointSource, pointData) where
+module Chartta.Style
+    (style, dimLayer, dimness, Whereabouts (..), hereSource, hereData, pointSource, pointData, courseSource, courseData)
+where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.Aeson.Types (Pair)
+import Data.Bits ((.&.))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Numeric (showHex)
 
 import Chartta.Archive (Kind (..))
 import Chartta.Camera (Place (..))
+import Chartta.Course (Chevron (..), Course (..), chevronName, chevrons)
 import Chartta.Geo (circleAround)
+import Chartta.Look (Color (..))
 import Chartta.Marks (Mark (..), markRight)
 import Chartta.Sheets (Held (..), Sheet, deepest, sheetName)
 import Chartta.Symbols (Symbol (..), ownposName)
 import Chartta.Tracking (Freshness (..))
 
 -- | The sheets, each a file, the finer over the coarser, and over them all a
--- layer that dims them to this brightness. Above that are the user's points and
--- the phone's position: none until 'pointSource' is given 'pointData', and
--- 'hereSource' 'hereData'.
+-- layer that dims them to this brightness. Above that are the current route, the
+-- user's points and the phone's position: none until 'courseSource' is given
+-- 'courseData', 'pointSource' 'pointData', and 'hereSource' 'hereData'.
 style :: Map Sheet Held -> Double -> Value
 style sheets brightness =
     object
         [ "version" .= (8 :: Int)
         , "glyphs" .= ("asset://glyphs/{fontstack}/{range}.pbf" :: Text)
-        , "sources" .= Map.fromList (geoJson hereSource (hereData Nothing) : geoJson pointSource (pointData []) : concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
+        , "sources" .= Map.fromList (geoJson hereSource (hereData Nothing) : geoJson pointSource (pointData []) : geoJson courseSource (collection []) : concat [sources (sheetName sheet) held | (sheet, held) <- Map.toList sheets])
         , "layers"
             .= ( [object ["id" .= ("background" :: Text), "type" .= ("background" :: Text), "paint" .= object ["background-color" .= ("#000000" :: Text)]]]
                     <> concat [layers sheet held | (sheet, held) <- Map.toAscList sheets]
                     <> [dim]
+                    <> courseLayers
                     <> [pointLayer]
                     <> hereLayers
                )
@@ -97,6 +104,31 @@ pointSource = "points"
 pointData :: [Mark] -> Value
 pointData marks = collection [symbolAt mark.place mark.symbol.name | mark <- marks]
 
+-- | The id of the source that the current route is drawn from.
+courseSource :: Text
+courseSource = "course"
+
+-- | GeoJSON for 'courseSource'. The map must have the chevron's symbol.
+courseData :: Course -> Value
+courseData it =
+    collection $
+        [through it.line routeOpacity | length it.line > 1]
+            <> [through [here, there] 1 | Just here <- [it.from], Just there <- [it.target]]
+            <> [ feature
+                    "Point"
+                    (toJSON (coordinates chevron.at))
+                    ["symbol" .= chevronName, "heading" .= chevron.heading, "opacity" .= routeOpacity]
+               | chevron <- chevrons it.line
+               ]
+    where
+        routeOpacity = maybe 1 (const 0.5) it.target :: Double
+        through places opacity =
+            feature
+                "LineString"
+                (toJSON (coordinates <$> places))
+                ["ink" .= css it.ink, "opacity" .= (opacity :: Double)]
+        css (Color argb) = "#" <> Text.justifyRight 6 '0' (Text.pack (showHex (argb .&. 0xffffff) ""))
+
 collection :: [Value] -> Value
 collection features = object ["type" .= ("FeatureCollection" :: Text), "features" .= features]
 
@@ -113,6 +145,36 @@ symbolAt place name = feature "Point" (toJSON (coordinates place)) ["symbol" .= 
 
 coordinates :: Place -> [Double]
 coordinates place = [place.lon, place.lat]
+
+courseLayers :: [Value]
+courseLayers =
+    [ object
+        [ "id" .= ("course/line" :: Text)
+        , "type" .= ("line" :: Text)
+        , "source" .= courseSource
+        , "filter" .= ofShape "LineString"
+        , "paint" .= object ["line-color" .= get "ink", "line-opacity" .= get "opacity", "line-width" .= (2.5 :: Double)]
+        ]
+    , object
+        [ "id" .= ("course/chevrons" :: Text)
+        , "type" .= ("symbol" :: Text)
+        , "source" .= courseSource
+        , "filter" .= ofShape "Point"
+        , "layout"
+            .= object
+                [ "icon-image" .= get "symbol"
+                , "icon-rotate" .= get "heading"
+                , "icon-rotation-alignment" .= ("map" :: Text)
+                , "icon-allow-overlap" .= True
+                , "icon-ignore-placement" .= True
+                ]
+        , "paint" .= object ["icon-opacity" .= get "opacity"]
+        ]
+    ]
+
+-- | The filter for features of a type.
+ofShape :: Text -> Value
+ofShape shape = expression "==" [expression "geometry-type" [], toJSON shape]
 
 pointLayer :: Value
 pointLayer =
@@ -163,7 +225,7 @@ hereLayers =
                 [ "id" .= name
                 , "type" .= kind
                 , "source" .= hereSource
-                , "filter" .= expression "==" [expression "geometry-type" [], toJSON shape]
+                , "filter" .= ofShape shape
                 ]
                     <> how
 

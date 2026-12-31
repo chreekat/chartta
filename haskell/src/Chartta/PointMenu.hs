@@ -71,12 +71,12 @@ rowText index waypoint =
 lastStart :: Int -> Int
 lastStart points = max 0 ((points - 1) `div` rowsShown * rowsShown)
 
--- | The first row of the page after the one that this row is on, for so many
--- points.
-nextPage :: Int -> Int -> Int
-nextPage points row = min (lastStart points) ((row `div` rowsShown + 1) * rowsShown)
+-- | Of a list that shows so many rows at a time and ends once this one is the
+-- first: the first row of the page after the one that a row is on.
+nextPage :: Int -> Int -> Int -> Int
+nextPage each end row = min end ((row `div` each + 1) * each)
 
 -- | The first row of this row's page, or if that is this row, of the page
 -- before.
-pageBefore :: Int -> Int
-pageBefore row = max 0 ((row - 1) `div` rowsShown * rowsShown)
+pageBefore :: Int -> Int -> Int
+pageBefore each row = max 0 ((row - 1) `div` each * each)

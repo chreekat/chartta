@@ -1,7 +1,7 @@
 -- | The app's saved state, in SQLite, readable by every version of the app
 -- and kept whole by every version's writes; ARCHITECTURE.md's decision 8 has
 -- the rule. All values are JSON.
-module Chartta.Store (Store, openStore, closeStore, readSettings, readPoints, write) where
+module Chartta.Store (Store, openStore, closeStore, readSettings, readPoints, readRoutes, write) where
 
 import Control.Exception (bracket, bracketOnError, onException)
 import Control.Monad (void)
@@ -51,12 +51,16 @@ pointTable =
         , fromKey = \case SQLInteger key -> Just (fromIntegral key); _ -> Nothing
         }
 
+routeTable :: Table Text
+routeTable = settingTable{name = "route", keyColumn = "name", valueColumn = "doc"}
+
 -- | Opens the store at a path, and adds the file and the tables it lacks. All
 -- else that is in it stays.
 openStore :: Text -> IO Store
 openStore path = bracketOnError (SQLite.open path) SQLite.close $ \store -> do
     create store settingTable
     create store pointTable
+    create store routeTable
     pure store
     where
         create :: Store -> Table key -> IO ()
@@ -75,6 +79,10 @@ readSettings store = readTable store settingTable
 -- | Every point's document by its number, but for those that are not JSON.
 readPoints :: Store -> IO (Map Int Value)
 readPoints store = readTable store pointTable
+
+-- | Every route's document by its name, but for those that are not JSON.
+readRoutes :: Store -> IO (Map Text Value)
+readRoutes store = readTable store routeTable
 
 readTable :: Ord key => Store -> Table key -> IO (Map key Value)
 readTable store table = bracket (SQLite.prepare store select) SQLite.finalize (go Map.empty)
@@ -101,9 +109,12 @@ write store changes = do
     where
         act = do
             merge settingTable changes.settings
-            merge pointTable changes.points.patches
-            delete pointTable changes.points.deleted
+            edit pointTable changes.points
+            edit routeTable changes.routes
             SQLite.exec store "COMMIT"
+
+        edit :: Table key -> Edits key -> IO ()
+        edit table edits = merge table edits.patches >> delete table edits.deleted
 
         merge :: ToJSON value => Table key -> Map key value -> IO ()
         merge table values = forEach (upsert table) $ \run ->
