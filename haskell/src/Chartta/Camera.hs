@@ -10,6 +10,7 @@ module Chartta.Camera
     , World (..)
     , worldOf
     , placeOf
+    , worldWidth
     , beginning
     , within
     , pan

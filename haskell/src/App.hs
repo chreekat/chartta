@@ -24,7 +24,18 @@ import Chartta.Look (chromeInk)
 import Chartta.Marks (Mark)
 import Chartta.Settings (settingsFrom)
 import Chartta.Shell (Screen (..), drawing, fieldIn)
-import Chartta.State (Effect (..), State (..), moving, pointMarks, routeCourse, screen, started, step, whereabouts)
+import Chartta.State
+    ( Effect (..)
+    , State (..)
+    , moving
+    , pointMarks
+    , routeCourse
+    , screen
+    , sight
+    , started
+    , step
+    , whereabouts
+    )
 import Chartta.State qualified as State
 import Chartta.Store (Store, closeStore, openStore, readPoints, readRoutes, readSettings, write)
 import Chartta.Style (Whereabouts, style)
@@ -304,7 +315,7 @@ present env app = do
             askedBefore = fieldIn =<< known.drawn
         unless (asked == askedBefore && fmap (.hue) known.drawn == Just now.hue) $
             Field.present env window.field askedBefore asked (chromeInk now.hue)
-        camera <- telling window.ready known.camera state.camera (Chart.look env)
+        camera <- telling window.ready known.camera (sight state) (Chart.look env)
         styled <- for window.styled $ \it -> do
             brightness <- telling (Just it.object) it.brightness state.brightness (Chart.dim env)
             let here = whereabouts state

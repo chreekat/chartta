@@ -13,6 +13,7 @@ import Chartta.Mode hiding (press)
 import Chartta.Mode qualified as Mode
 import Chartta.PointPage (Adding (..), Asking (..), Draft (..), Format (..), PointPage (..), Question (..), pointPage)
 import Chartta.Points (PointType (NightStop, Start), Waypoint (..))
+import Chartta.RouteMenu (RoutesAction (..))
 import Chartta.RoutePage (RouteAction (..), RoutePage (..), routePage)
 import Chartta.Routes (unplanned)
 
@@ -125,7 +126,7 @@ tests =
             let page = pressed mapPage [Open ZoomMenu, ToggleRoute]
                 known = [(slot, key.label, key.display) | (slot, Just key) <- zip [1 :: Int ..] (keysOf page).left]
             page @?= MapMode mapPage{subPage = RouteSubPage routePage}
-            labels (keysOf page).bottom @?= [Nothing, Just "POINT", Just "ROUTE", Nothing]
+            labels (keysOf page).bottom @?= [Nothing, Just "POINT", Just "ROUTE", Just "RT MENU"]
             known @?= [(1, "SHOW", Plain), (2, "ADD", Plain), (3, "DRAW", Plain), (4, "DEL", Plain), (5, "DIR", Plain)]
             [(slot, key.action) | (slot, Just key) <- zip [1 :: Int ..] (keysOf page).right] @?= [(1, NextPage), (6, PageBefore)]
             for2 [(ToggleAdding, "ADD"), (ToggleDrawing, "DRAW"), (ToggleRemoving, "DEL"), (ToggleDirecting, "DIR")]
@@ -136,6 +137,18 @@ tests =
             let naming = onRoutePage (\it -> it{picked = Just 7}) (press (OnRoute ToggleNaming) (press (OnRoute ToggleAdding) page))
             take 1 (keysOf naming).left @?= [Just (SoftKey "POINT>\nW07" Nowhere Entering (OnRoute ToggleNaming))]
             press ToggleRoute page @?= MapMode mapPage
+        , testCase "RT MENU has a page of its own: its arrows at B1 and B2, NEW and DELETE at L4 and L5, REVERSE ROUTE at R5" $ do
+            let route = MapMode mapPage{orientation = Free, subPage = RouteSubPage routePage}
+                listed = press ToggleRouteMenu route
+                known = map (fmap (\key -> (key.label, key.display)))
+                left mode = known (drop 3 (keysOf mode).left)
+            known (keysOf listed).bottom @?= [Just (backMark, Plain), Just (onMark, Plain), Just ("ROUTE", Partial), Just ("RT MENU", Boxed)]
+            known (keysOf listed).right @?= [Nothing, Nothing, Nothing, Nothing, Just ("REVERSE\nROUTE", Plain)]
+            left listed @?= [Just ("NEW", Boxed), Just ("DELETE", Plain)]
+            left (press (OnRoutes PickToEmpty) listed) @?= [Just ("NEW", Plain), Just ("DELETE", Boxed)]
+            left (press (OnRoutes (PressColumn "B")) (press (OnRoutes PickToEmpty) listed)) @?= [Just ("YES", Plain), Just ("NO", Plain)]
+            press ToggleRouteMenu listed @?= route
+            press ToggleRoute listed @?= MapMode mapPage{orientation = Free}
         , testCase "PT MENU, in place of UTIL on the POINT sub-page, opens a page of its own with two arrows" $ do
             let point = MapMode mapPage{orientation = Free, subPage = PointSubPage pointPage}
                 listed = press TogglePointMenu point

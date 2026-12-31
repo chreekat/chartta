@@ -13,6 +13,7 @@ import ModeTest qualified
 import PointMenuTest qualified
 import PointPageTest qualified
 import PointsTest qualified
+import RouteMenuTest qualified
 import RoutePageTest qualified
 import RoutesTest qualified
 import SheetsTest qualified
@@ -38,6 +39,7 @@ main =
             , PointMenuTest.tests
             , PointPageTest.tests
             , PointsTest.tests
+            , RouteMenuTest.tests
             , RoutePageTest.tests
             , RoutesTest.tests
             , SheetsTest.tests

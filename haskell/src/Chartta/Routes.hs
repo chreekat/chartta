@@ -18,6 +18,9 @@ module Chartta.Routes
     , removePoint
     , headTo
     , directTo
+    , follow
+    , empty
+    , backwards
     )
 where
 
@@ -176,3 +179,25 @@ directTo :: Int -> Plan -> Plan
 directTo index plan = case elemIndex index (theRoute plan.routes) of
     Just place -> headTo place plan
     Nothing -> plan{navigation = Navigation{leg = plan.navigation.leg, direct = Just index, origin = Nothing}}
+
+-- | Makes the route of this name the current one, or if it is, starts it anew.
+follow :: Text -> Plan -> Plan
+follow name plan =
+    plan
+        { routes = Routes{sequences = plan.routes.sequences, current = name}
+        , navigation = setOut{origin = plan.navigation.origin}
+        }
+
+-- | Takes all points out of the route of this name.
+empty :: Text -> Plan -> Plan
+empty name plan =
+    plan
+        { routes = Routes{sequences = Map.insert name [] plan.routes.sequences, current = plan.routes.current}
+        , navigation = if name == plan.routes.current then plan.navigation{leg = 0} else plan.navigation
+        }
+
+-- | Turns the current route around. Navigation heads to the same point of it.
+backwards :: Plan -> Plan
+backwards plan = rerouted (reverse route) plan.navigation{leg = max 0 (length route - 1 - plan.navigation.leg)} plan
+    where
+        route = theRoute plan.routes

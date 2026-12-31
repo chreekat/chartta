@@ -1,6 +1,6 @@
 -- | How the user's points are drawn on the map, each with its label at its
 -- left, and which one a finger touches.
-module Chartta.Marks (Mark (..), marks, markRight, pick) where
+module Chartta.Marks (Mark (..), marks, markRight, reachOf, pick) where
 
 import Data.List (minimumBy)
 import Data.Map.Strict qualified as Map
@@ -27,6 +27,18 @@ marks ink highlighted points =
     [ Mark{place = point.place, symbol = drawn ink (index `Set.member` highlighted) index point}
     | (index, point) <- Map.toList points
     ]
+
+-- | How far a mark reaches around its place, in dp.
+reachOf :: Mark -> Rect
+reachOf mark =
+    Rect
+        { left = markRight - symbol.size.width
+        , top = -(symbol.size.height / 2)
+        , right = markRight
+        , bottom = symbol.size.height / 2
+        }
+    where
+        symbol = mark.symbol
 
 -- | How far left of its symbol's right edge a mark's place is.
 markRight :: Double
