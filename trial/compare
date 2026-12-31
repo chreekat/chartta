@@ -10,6 +10,7 @@
 # cuts them, to compare the apps on. REPEATS says how many times, MOVES_KIND
 # may be "pinches", and APPS lists the apps: today, trial, and trial+WORD for
 # the trial tuned (own: Haskell follows the fingers) as App.hs's `begin` or `rts` below has it.
+# HASKELL_APK is the Haskell app from haskell/, for the app named haskell. Its settings are cleared.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 trial_apk=$1 today_apk=$2 moves=$3 out=$4
@@ -19,22 +20,29 @@ on_phone=/data/local/tmp/chartta-trial
 repeats=${REPEATS:-3}
 read -ra apps <<< "${APPS:-trial today}"
 
-package() { if [[ $1 = trial* ]]; then echo net.chreekat.chartta.maptrial; else echo net.chreekat.chartta.trial; fi; }
-activity() { if [[ $1 = trial* ]]; then echo "$(package trial)/.MainActivity"; else echo "$(package today)/net.chreekat.chartta.MainActivity"; fi; }
+package() {
+    case $1 in
+        trial*) echo net.chreekat.chartta.maptrial ;;
+        haskell) echo net.chreekat.chartta.haskell ;;
+        today) echo net.chreekat.chartta.trial ;;
+    esac
+}
+activity() { if [[ $1 = today ]]; then echo "$(package today)/net.chreekat.chartta.MainActivity"; else echo "$(package "$1")/.MainActivity"; fi; }
 files() { echo "/sdcard/Android/data/$(package "$1")/files"; }
 
 adb shell "rm -rf $on_phone; mkdir -p $on_phone"
-trap 'adb shell "rm -rf $on_phone; setprop debug.katdroid.rts \"\"; setprop debug.katdroid.gc \"\"; am force-stop $(package trial); am force-stop $(package today)"' EXIT
+trap 'adb shell "rm -rf $on_phone; setprop debug.katdroid.rts \"\"; setprop debug.katdroid.gc \"\"; am force-stop $(package trial); am force-stop $(package today); am force-stop $(package haskell)"' EXIT
 adb push "$moves" $on_phone/moves
 adb shell chmod 755 $on_phone/moves
 timeout 180 adb install -r -g "$trial_apk"
 timeout 180 adb install -r -g "$today_apk"
+if [ -n "${HASKELL_APK:-}" ]; then timeout 180 adb install -r -g "$HASKELL_APK"; fi
 for set in "$@"; do adb push "${set#*=}" "$on_phone/${set%%=*}" | tail -1; done
 python3 "$here/store.py" "$out/chartta.sqlite"
 adb push "$out/chartta.sqlite" $on_phone/chartta.sqlite
 
 # Android lets an app make its own directory there, so each has run once.
-for app in trial today; do
+for app in trial today ${HASKELL_APK:+haskell}; do
     adb shell am start -W -n "$(activity $app)" > /dev/null
     sleep 4
     adb shell am force-stop "$(package $app)"
@@ -44,7 +52,14 @@ done
 lay() {
     local to
     to=$(files "$1")
-    if [[ $1 = trial* ]]; then
+    if [[ $1 = haskell ]]; then
+        # It opens where it was left, so every run starts it afresh.
+        adb shell pm clear "$(package haskell)" > /dev/null
+        adb shell am start -W -n "$(activity haskell)" > /dev/null
+        sleep 4
+        adb shell am force-stop "$(package haskell)"
+        adb shell "rm -rf $to/maps && mkdir $to/maps && cp -r $on_phone/$2 $to/maps/1 && chmod -R 777 $to/maps"
+    elif [[ $1 = trial* ]]; then
         adb shell "rm -rf $to/maps && cp -r $on_phone/$2 $to/maps && chmod -R 777 $to/maps"
     else
         adb shell "rm -rf $to/maps $to/chartta.sqlite* && mkdir $to/maps && cp -r $on_phone/$2 $to/maps/1 && cp $on_phone/chartta.sqlite $to/ && chmod -R 777 $to/maps $to/chartta.sqlite"
