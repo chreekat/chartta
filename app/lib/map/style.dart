@@ -208,8 +208,8 @@ List<Object?> _everyContour(int nth) => [
 /// on every fifth, and those ones' heights.
 final List<OsmLayer> contourLayers = [
   for (final (id, nth, width, rgb) in [
-    ('contour', 1, 0.7, 0xb38659),
-    ('index_contour', 5, 1.4, 0x915828),
+    ('contour', 1, 0.7, 0xc09a78),
+    ('index_contour', 5, 1.1, 0xa87450),
   ])
     (
       layer: {
@@ -241,7 +241,7 @@ final List<OsmLayer> contourLayers = [
       // As wide as MapLibre draws one, a quarter of the size.
       'paint': {'text-halo-width': 2.75},
     },
-    colors: {'text-color': 0x915828, 'text-halo-color': 0xf4f1e8},
+    colors: {'text-color': 0x8f5a35, 'text-halo-color': 0xf4f1e8},
   ),
 ];
 
@@ -390,7 +390,7 @@ final List<OsmLayer> osmLayers = [
         'line-dasharray': [4, 2],
       },
     },
-    colors: {'line-color': 0x8a6a3a},
+    colors: {'line-color': 0x2f2f2f},
   ),
   (
     layer: {

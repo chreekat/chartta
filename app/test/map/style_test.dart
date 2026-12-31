@@ -66,7 +66,7 @@ void main() {
     final lines = contourLayersOf('9/1/2/contours', brightness: 0.5);
     expect(
       (lines.first['paint']! as Map)['line-color'],
-      colorText(dimmed(0xb38659, .5)),
+      colorText(dimmed(0xc09a78, .5)),
     );
     expect(lines.map((layer) => layer['source']).toSet(), {'9/1/2/contours'});
     final ids = [

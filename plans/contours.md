@@ -89,8 +89,8 @@ lines too
 **(verified)**. On OS maps the numbers read uphill; whether MapLibre can do
 that is untried, and the first version does without.
 
-**Brown, dimmed with the rest of the map.** USGS's browns to start: 0xb38659,
-and 0x915828 for the heavier lines.
+**Pale brown, thin and unbroken, dimmed with the rest of the map.** Nothing a
+walker follows is brown: tracks are dashed near-black, paths dashed red.
 
 **Always on.** There is no key to turn them off.
 
