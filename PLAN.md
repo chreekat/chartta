@@ -158,7 +158,7 @@ map went wasn't logged, and the author's chartta ran in the background. A
 changed label was on the phone 1.3 to 2 s after it was saved, with the
 workstation busy.
 
-### 3. It knows where you are (passed 2026-12-31, but for the walk)
+### 3. It knows where you are (passed 2026-12-31, the walk skipped)
 
 1. The phone's position is on the map, with its accuracy and age, and the
    crosshairs keep the map on it.
@@ -170,7 +170,8 @@ It takes one source of positions at a time. katdroid's GPS app listens to
 all of them, and a rough network position between GPS ones could count as
 reaching a waypoint.
 
-Demo: a walk with the phone in a pocket.
+Demo: a walk with the phone in a pocket. The author chose to skip it, as no
+fault was suspected and everyday use would show one.
 
 ### 4. The map comes by itself (passed 2026-12-31, but for airplane mode)
 
@@ -201,7 +202,7 @@ halfway.
 
 Demo: plan a day's stops by hand.
 
-### 6. Routes (passed 2026-12-31, but for the walk)
+### 6. Routes (passed 2026-12-31, the walk skipped)
 
 1. ADD, DRAW, DEL, DIR and REVERSE edit the current route, drawn with its
    chevrons.
@@ -209,7 +210,8 @@ Demo: plan a day's stops by hand.
 3. Navigation works along the route: next waypoint, magnetic heading,
    closing speed and time left.
 
-Demo: draw a route and walk its first legs.
+Demo: draw a route and walk its first legs. The walk was skipped, as in
+milestone 3.
 
 ### 7. It replaces the Flutter app
 
