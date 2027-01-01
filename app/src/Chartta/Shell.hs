@@ -25,7 +25,7 @@ import Numeric (showFFloat)
 
 import Chartta.Camera (Point (..), Size (..))
 import Chartta.Closing (Ahead (..))
-import Chartta.Credits (Credit (..), credits)
+import Chartta.Credits (Credit (..))
 import Chartta.Drawing (Rect (..), Shape (..), Stroke (..), letterSize, letterWidth, lineAscent, lineHeight)
 import Chartta.Look (Color (..), black, chromeInk, faded, gridSquare, white)
 import Chartta.Mode
@@ -67,6 +67,8 @@ data Screen = Screen
     , gridStatus :: Text
     , mapPercent :: Maybe Int
       -- ^ How much of the map on its way is here.
+    , credits :: [Credit]
+      -- ^ What the LICENSE page lists.
     , advisories :: [Text]
     , position :: Maybe [Text]
       -- ^ The lines of the window that says where the phone is.
@@ -181,7 +183,7 @@ pieces screen
             [ if page.grid == Shown then Just (gridLines size) else Nothing
             , drawnBox ink <$> screen.box
             , if page.grid == Shown then Just (statusWindow size ink 0 screen.gridStatus) else Nothing
-            , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.scrolled); _ -> Nothing
+            , case screen.mode of LicenseMode _ -> Just (licenses size ink screen.credits screen.scrolled); _ -> Nothing
             ]
             <> [menuPiece menu | MapMode MapPage{menu = Just menu} <- [screen.mode]]
             <> [ question size ink 2 ["YES", "NO"] "DEL"
@@ -930,15 +932,15 @@ strip size ink advisories =
         clearAt = size.width - edgeMargin - textInset - textWidth clear
 
 -- | The LICENSE page, over the whole display but for the bottom row.
-licenses :: Size -> Color -> Double -> Piece
-licenses size ink scrolled =
+licenses :: Size -> Color -> [Credit] -> Double -> Piece
+licenses size ink credits scrolled =
     Piece
         [ Box whole 0 (Just black) Nothing
         , Box window 8 (Just black) (Just (Stroke ink boxWidth))
         , Inside
             view
             [ Words Point{x, y} letterSize ink Nothing line
-            | (y', line) <- creditLines view
+            | (y', line) <- creditLines credits view
             , let y = view.top + y' - scrolled
                   x = view.left + if line == title then (view.right - view.left - textWidth line) / 2 else 0
             , y + rowHeight > view.top
@@ -979,8 +981,8 @@ licenseView size =
         pad = lineHeight letterSize - lineAscent letterSize
 
 -- | The lines of the LICENSE page, each with how far down it is.
-creditLines :: Rect -> [(Double, Text)]
-creditLines view = (0, title) : go rowHeight credits
+creditLines :: [Credit] -> Rect -> [(Double, Text)]
+creditLines credits view = (0, title) : go rowHeight credits
     where
         go _ [] = []
         go from (credit : rest) =
@@ -992,9 +994,9 @@ creditLines view = (0, title) : go rowHeight credits
                         (wrapped (floor ((view.right - view.left) / letterWidth letterSize)))
                         [credit.use, credit.owner, credit.license, credit.url]
 
--- | How far the licenses can be scrolled on a display of this size.
-scrollEnd :: Size -> Double
-scrollEnd size = max 0 (maximum (fst <$> creditLines view) + rowHeight - (view.bottom - view.top))
+-- | How far these licenses can be scrolled on a display of this size.
+scrollEnd :: Size -> [Credit] -> Double
+scrollEnd size credits = max 0 (maximum (fst <$> creditLines credits view) + rowHeight - (view.bottom - view.top))
     where
         view = licenseView size
 

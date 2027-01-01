@@ -63,11 +63,13 @@ import Chartta.Documents
 import Chartta.Downloads
     ( Coming (..)
     , Downloads (..)
+    , Need (..)
     , Needed
     , Piece (..)
     , askAnew
     , comes
     , ended
+    , learned
     , mapPercent
     , neededBy
     , noDownloads
@@ -140,7 +142,7 @@ import Chartta.RoutePage qualified as RoutePage
 import Chartta.Routes (Plan (..), Routes (..), destination, setOut, theRoute, unplanned, via, withPoints)
 import Chartta.Settings (Settings, offLimitsOf, settingsChanged, settingsDoc, startingPage, valueOr)
 import Chartta.Settings qualified as Settings
-import Chartta.Sheets (Held (..), Sheet (..), grids)
+import Chartta.Sheets (Held (..), Part, Sheet (..), creditsOf, grids)
 import Chartta.Shell
     ( Screen (Screen)
     , Target (..)
@@ -273,6 +275,9 @@ data Event
       Came Int Int
     | -- | It ended at this time, and that is now there of its sheet.
       Fetched Double Int (Either Failure Held)
+    | -- | The service said at this time which archives it has of the sheet it
+      -- was asked about, by their hashes, and that is now known of the phone's.
+      Learned Double Int (Either Failure (Map Part Text, Held))
     | -- | The elevations there are, of those asked for.
       Measured (Map Place Double)
     | -- | The app has the user's attention, as also after a question of
@@ -293,6 +298,12 @@ data Effect
       DrawSheets
     | -- | Fetch this piece and no other, telling of it by this number.
       Fetch Int Piece
+    | -- | The same for one that the phone has an older one of, unless the
+      -- network is paid for by the byte.
+      Renew Int Piece
+    | -- | Ask what the service has of this sheet, telling what was 'Learned' by
+      -- this number.
+      AskAbout Int Sheet
     | -- | Fetch nothing, delete all sheets, and keep new ones elsewhere.
       EmptyMaps
     | -- | Tell the elevations of these places, by the archive that has them.
@@ -391,6 +402,7 @@ step before event
         fetching state =
             state.served && state.found && state.hand `elem` [Idle, Spent] && case event of
                 Fetched _ _ _ -> True
+                Learned _ _ _ -> True
                 _ -> state.inSight
         settled state =
             state
@@ -408,6 +420,7 @@ step before event
             Ticked _ _ -> True
             Came _ _ -> True
             Fetched _ _ _ -> True
+            Learned _ _ _ -> True
             Saved _ -> True
             SaveFailed -> True
             Measured _ -> True
@@ -428,7 +441,10 @@ step before event
                 <> [FindSheets | CameUp <- [event]]
                 <> [EmptyMaps | after.emptied /= before.emptied]
                 <> [DrawSheets | drawn after /= drawn before]
-                <> [ Fetch after.downloads.number coming.piece
+                <> [ case coming.need of
+                        Lacking -> Fetch after.downloads.number coming.piece
+                        Unsure -> AskAbout after.downloads.number coming.piece.sheet
+                        Older -> Renew after.downloads.number coming.piece
                    | after.downloads.number /= before.downloads.number
                    , Just coming <- [after.downloads.coming]
                    ]
@@ -473,6 +489,16 @@ happened event state = case event of
                 now
                 (either (const id) (Map.insert coming.piece.sheet) outcome state.sheets)
                 state{downloads = ended now (either Just (const Nothing) outcome) state.downloads}
+        | otherwise -> state
+    Learned now number outcome
+        | number == state.downloads.number
+        , Just coming <- state.downloads.coming -> case outcome of
+            Left why -> state{downloads = ended now (Just why) state.downloads}
+            Right (hashes, held) ->
+                having
+                    now
+                    (Map.insert coming.piece.sheet held state.sheets)
+                    state{downloads = learned now hashes state.downloads}
         | otherwise -> state
     Framed now -> case state.hand of
         MapGlides glide ->
@@ -813,7 +839,7 @@ scrollTo far state = state{scrolled = max 0 (min (listEnd state) far)}
 listEnd :: State -> Double
 listEnd state = case rolling state of
     Just rows -> rows.pitch * fromIntegral rows.end
-    Nothing -> scrollEnd state.size
+    Nothing -> scrollEnd state.size (creditsOf (Map.elems state.sheets))
 
 -- | A list that comes to rest on its rows.
 data Rolling = Rolling
@@ -914,6 +940,9 @@ screen state =
         , Shell.brightness = state.brightness
         , Shell.gridStatus = gridStatus (gridSquare state.size * metersPerDp state.camera / 1000)
         , Shell.mapPercent = mapPercent state.downloads
+        , credits = case state.mode of
+            LicenseMode _ -> creditsOf (Map.elems state.sheets)
+            _ -> []
         , Shell.advisories = advisoryText <$> Set.toList (active state `Set.difference` state.cleared)
         , Shell.scrolled = state.scrolled
         , Shell.position = if showsPosition state.mode then positionLines state.now state.tracking else Nothing

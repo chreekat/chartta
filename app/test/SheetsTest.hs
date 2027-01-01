@@ -4,17 +4,19 @@ import Data.Aeson (Value (..), decode, encode)
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as ByteString
 import Data.Foldable (toList)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import System.Directory
     ( createDirectory
     , createDirectoryIfMissing
     , getTemporaryDirectory
     , listDirectory
     , removePathForcibly
+    , setModificationTime
     )
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO (hClose, openTempFile)
@@ -22,6 +24,7 @@ import Test.Tasty (TestTree, testGroup, withResource)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 
 import Chartta.Archive
+import Chartta.Credits (Attribution (..), Credit (..))
 import Chartta.Sheets
 import Chartta.Style
 
@@ -64,10 +67,37 @@ tests =
                 found <- sheetsUnder root
                 found
                     @?= Map.fromList
-                        [ (world, Held{map = root </> "10/0/0/0/map.pmtiles", kind = Vector, contours = Nothing, elevation = Nothing})
-                        , (fine, Held{map = root </> "10/9/290/122/map.pmtiles", kind = Raster, contours = Nothing, elevation = Nothing})
-                        , (fine{row = 125}, Held{map = root </> "10/9/290/125/map.pmtiles", kind = Vector, contours = Just (root </> "10/9/290/125/contours.pmtiles"), elevation = Just (root </> "10/9/290/125/elevation.pmtiles")})
+                        [ (world, Held{map = root </> "10/0/0/0/map.pmtiles", kind = Vector, contours = Nothing, elevation = Nothing, origins = Map.empty})
+                        , (fine, Held{map = root </> "10/9/290/122/map.pmtiles", kind = Raster, contours = Nothing, elevation = Nothing, origins = Map.empty})
+                        , (fine{row = 125}, Held{map = root </> "10/9/290/125/map.pmtiles", kind = Vector, contours = Just (root </> "10/9/290/125/contours.pmtiles"), elevation = Just (root </> "10/9/290/125/elevation.pmtiles"), origins = Map.empty})
                         ]
+        , withResource temporary removePathForcibly $ \directory ->
+            testCase "the newest archive that the app can draw is held, and the older ones can be deleted" $ do
+                root <- (</> "superseded") <$> directory
+                let its = root </> "10/9/290/122"
+                    put name seconds content = do
+                        createDirectoryIfMissing True its
+                        ByteString.writeFile (its </> name) content
+                        setModificationTime (its </> name) (posixSecondsToUTCTime seconds)
+                    mapNow = fmap (takeFileName . (.map)) . Map.lookup fine <$> sheetsUnder root
+                put "map.pmtiles" 1 (header 1)
+                put "map.json" 1 "{\"sha256\":\"a\",\"credits\":[]}"
+                put "map-b.pmtiles" 2 (header 1)
+                put "map-b.json" 2 "half"
+                put "map-c.pmtiles" 3 (header 0)
+                put "b.part" 3 ""
+                mapNow >>= (@?= Just "map-b.pmtiles")
+                fmap (.origins) . Map.lookup fine <$> sheetsUnder root >>= (@?= Just Map.empty)
+                deleteSuperseded root
+                sort <$> listDirectory its >>= (@?= ["b.part", "map-b.json", "map-b.pmtiles"])
+        , testCase "data is credited once for all it is used for, and anyone's that may be there where nobody is credited" $ do
+            let us = Attribution{owner = "Us", license = "Free", url = "us.example"}
+                from credits = Origin{sha256 = "a", credits}
+                sheet = (held Vector){contours = Just "/contours", origins = Map.fromList [(MapPart, from [us]), (ContoursPart, from [us])]}
+                uses sheets = (.use) <$> creditsOf sheets
+            uses [sheet] @?= ["CHARTTA", "MAP, CONTOURS", "MAP LETTERING"]
+            uses [] @?= ["CHARTTA", "MAP LETTERING"]
+            assertBool "the rest" ("ELEVATION, WALES" `elem` uses [sheet, held Vector])
         , withResource temporary removePathForcibly $ \directory ->
             testCase "a new directory of sheets is the newest, empty and the only one left, whatever the clock says" $ do
                 root <- (</> "maps") <$> directory
@@ -122,7 +152,7 @@ tests =
 
 -- | A sheet of a kind, without contours.
 held :: Kind -> Held
-held kind = Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing}
+held kind = Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing, origins = Map.empty}
 
 layersOf :: Map Sheet Held -> [KeyMap.KeyMap Value]
 layersOf sheets = case decode (encode (style sheets 0.5)) of

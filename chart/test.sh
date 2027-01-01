@@ -62,12 +62,14 @@ done
 # The app, its map already begun.
 resumed() { grep -c '"status":206' "$tmp/log" || true; }
 before=$(resumed)
-mkdir "$tmp/app"
-head -c 5000 "$map" >"$tmp/app/${object##*/}.part"
+app=$tmp/app/6/36/15
+mkdir -p "$app"
+head -c 5000 "$map" >"$app/${object##*/}.part"
 (cd ../app && cabal run --offline -v0 fetch -- "http://localhost:$port" secret 6 36 15 "$tmp/app")
-cmp "$tmp/app/map.pmtiles" "$map" || fail 'the app has the map'
-cmp "$tmp/app/contours.pmtiles" "$contours" || fail 'the app has the contours'
-cmp "$tmp/app/elevation.pmtiles" "$elevation" || fail 'the app has the elevation'
-[ "$(ls "$tmp/app" | wc -l)" = 3 ] || fail 'the app leaves no parts behind'
+for kind in map contours elevation; do
+  cmp "$app/$kind-$(sha256sum "${!kind}" | cut -d' ' -f1).pmtiles" "${!kind}" || fail "the app has the $kind"
+done
+# Each with what the manifest said of it.
+[ "$(ls "$app" | wc -l)" = 6 ] || fail 'the app leaves no parts behind'
 [ "$(resumed)" -gt "$before" ] || fail 'the app resumes'
 echo PASS

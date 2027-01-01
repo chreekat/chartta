@@ -11,8 +11,8 @@ import CameraTest (AnyCamera (..))
 import Chartta.Archive (Kind (..))
 import Chartta.Camera
 import Chartta.Downloads
-import Chartta.Fetch (Failure (..), Part (..))
-import Chartta.Sheets (Held (..), Sheet (..))
+import Chartta.Fetch (Failure (..))
+import Chartta.Sheets (Held (..), Origin (..), Part (..), Sheet (..))
 
 world, coarse, fine, beside :: Sheet
 world = Sheet{zoom = 0, column = 0, row = 0}
@@ -52,7 +52,11 @@ arrives kind phone' = case phone'.downloads.coming of
             }
     where
         with part before =
-            let there = maybe Held{map = "map", kind, contours = Nothing, elevation = Nothing} id before
+            let there =
+                    maybe
+                        Held{map = "map", kind, contours = Nothing, elevation = Nothing, origins = Map.empty}
+                        id
+                        before
              in case part of
                     MapPart -> there
                     ContoursPart -> there{contours = Just "contours"}
@@ -67,11 +71,11 @@ later seconds phone' = phone'{now = phone'.now + seconds}
 asked :: Phone -> Maybe Piece
 asked phone' = (.piece) <$> phone'.downloads.coming
 
--- | All that is asked for while each arrives.
+-- | All that is asked for while each arrives, until the phone lacks nothing.
 order :: Kind -> Needed -> Phone -> [Piece]
-order kind needed phone' = case asked next of
-    Nothing -> []
-    Just piece -> piece : order kind needed (arrives kind next)
+order kind needed phone' = case next.downloads.coming of
+    Just Coming{need = Lacking, piece} -> piece : order kind needed (arrives kind next)
+    _ -> []
     where
         next = wanting needed phone'
 
@@ -147,7 +151,7 @@ tests =
             let needed = Needed{center = [coarse, fine], all = [coarse, fine]}
                 failed = fails NotServed (wanting needed (fails Damaged (wanting needed empty)))
             trouble Map.empty needed failed.downloads @?= Just NotServed
-            trouble (Map.singleton fine Held{map = "", kind = Vector, contours = Nothing, elevation = Nothing}) needed failed.downloads
+            trouble (Map.singleton fine Held{map = "", kind = Vector, contours = Nothing, elevation = Nothing, origins = Map.empty}) needed failed.downloads
                 @?= Just Damaged
         , testCase "a sheet on its way is put off for one needed in its place or at the center, but not for one elsewhere" $ do
             let first = wanting (needs [fine]) empty
@@ -159,6 +163,31 @@ tests =
             number back @?= 3
             number (wanting Needed{center = [fine], all = [fine, beside]} back) @?= 3
             number (wanting (needs [beside, fine]) back) @?= 3
+        , testCase "what the service has of a sheet held is asked once a day, after all that the phone lacks" $ do
+            let asking = wanting (needs [world, beside]) having{held = Map.insert beside (sheetWith "old") having.held}
+                known = learns (Map.singleton MapPart "old") asking
+            wants (wanting (needs [world, fine]) having) @?= Just (Lacking, Piece fine MapPart)
+            wants asking @?= Just (Unsure, Piece world MapPart)
+            let all' = learns Map.empty (wanting (needs [world]) having)
+            wants (wanting (needs [world]) (later 86399 all')) @?= Nothing
+            wants (wanting (needs [world]) (later 86400 all')) @?= Just (Unsure, Piece world MapPart)
+            wants (wanting (needs [world]) known) @?= Nothing
+        , testCase "another map than the one held is asked for, once, and is no news while it comes" $ do
+            let older = wanting (needs [world]) (learns (Map.singleton MapPart "new") (wanting (needs [world]) having))
+            wants older @?= Just (Older, Piece world MapPart)
+            mapPercent (comes 42 older.downloads) @?= Nothing
+            wants (wanting (needs [world, fine]) older) @?= Just (Lacking, Piece fine MapPart)
+            -- Even if the app can't draw it, and so still holds the other.
+            let undrawn = older{downloads = ended older.now Nothing older.downloads}
+            wants (wanting (needs [world]) undrawn) @?= Nothing
+        , testCase "nothing newer coming is no trouble, and is tried again after an hour, or anew" $
+            for2 [NoAnswer, KeyRefused, Metered] $ \why -> do
+                let failed = fails why (wanting (needs [world]) having)
+                    center = Needed{center = [world, fine], all = []}
+                trouble failed.held center failed.downloads @?= Nothing
+                wants (wanting (needs [world]) (later 3599 failed)) @?= Nothing
+                wants (wanting (needs [world]) (later 3600 failed)) @?= Just (Unsure, Piece world MapPart)
+                wants (wanting (needs [world]) failed{downloads = askAnew failed.downloads}) @?= Just (Unsure, Piece world MapPart)
         , testCase "contours are put off for a map" $ do
             let contours = wanting (needs [fine]) (arrives Vector (wanting (needs [fine]) empty))
             asked contours @?= Just (Piece fine ContoursPart)
@@ -166,3 +195,15 @@ tests =
         ]
     where
         for2 = flip mapM_
+        -- A phone that lacks nothing of the overview.
+        having = empty{held = Map.singleton world (sheetWith "old")}
+        sheetWith sha256 =
+            Held
+                { map = "map"
+                , kind = Vector
+                , contours = Just "contours"
+                , elevation = Just "elevation"
+                , origins = Map.singleton MapPart Origin{sha256, credits = []}
+                }
+        learns hashes phone' = phone'{downloads = learned phone'.now hashes phone'.downloads}
+        wants phone' = (\coming -> (coming.need, coming.piece)) <$> phone'.downloads.coming
