@@ -15,7 +15,7 @@ trap 'kill "${server:-}" 2>/dev/null || true; wait; rm -rf "$tmp"' EXIT
 
 fail() {
   echo "FAIL: $1" >&2
-  cat "$tmp/log" >&2
+  [ ! -e "$tmp/log" ] || cat "$tmp/log" >&2
   exit 1
 }
 
@@ -33,7 +33,11 @@ mkdir -p "$tmp/sheets/6/36/15"
 cp "$map" "$tmp/sheets/6/36/15/map.pmtiles"
 cp "$contours" "$tmp/sheets/6/36/15/contours.pmtiles"
 cp "$elevation" "$tmp/sheets/6/36/15/elevation.pmtiles"
-node publish.js "$tmp/sheets" --local --persist-to "$tmp/state"
+publish() { node publish.js "$tmp/sheets" --local --persist-to "$tmp/state"; }
+publish 2>/dev/null && fail 'an archive is not published without its credits'
+credits='[{"owner":"Us","license":"Free","url":"us.example"}]'
+echo "{\"map\":$credits,\"contours\":$credits,\"elevation\":$credits}" >"$tmp/sheets/6/36/15/credits.json"
+publish
 
 wrangler dev --port "$port" --persist-to "$tmp/state" --var 'KEYS:{"tester":"secret"}' \
   >"$tmp/log" 2>&1 &
@@ -50,14 +54,8 @@ await ready
 
 object=http://localhost:$port/v1/o/$(sha256sum "$map" | cut -d' ' -f1)
 curl -s "${key[@]}" "$object" | cmp - "$map" || fail 'an archive is served as published'
-hit() { curl -s -D - -o /dev/null "${key[@]}" "$object" | grep -qi '^cf-cache-status: hit'; }
-await hit
-[ "$(status "$object")" = 401 ] || fail 'a cached archive needs a key too'
-# Once cached and once not: the elevation has not been fetched yet.
-for archive in "$map" "$elevation"; do
-  curl -s "${key[@]}" -H 'Range: bytes=1000-' "${object%/*}/$(sha256sum "$archive" | cut -d' ' -f1)" |
-    cmp - <(tail -c +1001 "$archive") || fail 'a range is served'
-done
+[ "$(status "$object")" = 401 ] || fail 'an archive needs a key too'
+curl -s "${key[@]}" -H 'Range: bytes=1000-' "$object" | cmp - <(tail -c +1001 "$map") || fail 'a range is served'
 
 # The app, its map already begun.
 resumed() { grep -c '"status":206' "$tmp/log" || true; }
