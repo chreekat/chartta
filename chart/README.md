@@ -64,8 +64,21 @@ it on a small sheet; its head says how.
 
 ## On Cloudflare
 
-Once, with `chartta.fi` a zone of the account: `wrangler login`,
-`wrangler r2 bucket create chart`, `wrangler deploy`, and `wrangler secret
-put KEYS` for the keys, as JSON by holder's name. Publishing is the same
-command with `--remote` for `--local`. Wrangler uploads files of up to
-315 MB.
+Served at `https://chart.<subdomain>.workers.dev`, the subdomain being the
+account's. Once, with R2 turned on in the account's dashboard:
+
+```sh
+wrangler login
+wrangler r2 bucket create chart
+wrangler deploy             # asks for a subdomain if the account has none
+wrangler secret put KEYS    # as JSON by holder's name: {"me":"<openssl rand -hex 32>"}
+```
+
+Publishing is the same command with `--remote` for `--local`. Wrangler
+uploads files of up to 315 MB.
+
+`wrangler tail` shows each request, with what the cache made of it: fetching
+an archive twice reads `MISS`, then `HIT`. `wrangler dev` has no such cache.
+
+Nothing here knows its own address, and the app is told it. Another one is a
+`routes` entry in `wrangler.jsonc` and a `wrangler deploy`.

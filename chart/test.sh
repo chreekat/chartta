@@ -54,14 +54,8 @@ await ready
 
 object=http://localhost:$port/v1/o/$(sha256sum "$map" | cut -d' ' -f1)
 curl -s "${key[@]}" "$object" | cmp - "$map" || fail 'an archive is served as published'
-hit() { curl -s -D - -o /dev/null "${key[@]}" "$object" | grep -qi '^cf-cache-status: hit'; }
-await hit
-[ "$(status "$object")" = 401 ] || fail 'a cached archive needs a key too'
-# Once cached and once not: the elevation has not been fetched yet.
-for archive in "$map" "$elevation"; do
-  curl -s "${key[@]}" -H 'Range: bytes=1000-' "${object%/*}/$(sha256sum "$archive" | cut -d' ' -f1)" |
-    cmp - <(tail -c +1001 "$archive") || fail 'a range is served'
-done
+[ "$(status "$object")" = 401 ] || fail 'an archive needs a key too'
+curl -s "${key[@]}" -H 'Range: bytes=1000-' "$object" | cmp - <(tail -c +1001 "$map") || fail 'a range is served'
 
 # The app, its map already begun.
 phone=$tmp/phone/9/290/122
@@ -80,7 +74,7 @@ done
 [ "$(ls "$phone" | wc -l)" = 6 ] || fail 'the app leaves no parts behind'
 grep -q '"status":206' "$tmp/log" || fail 'the app resumes'
 
-# A newer map, once the edge lets go of the old manifest.
+# A newer map.
 newer=$contours
 cp "$newer" "$tmp/sheets/9/290/122/map.pmtiles"
 publish

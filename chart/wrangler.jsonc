@@ -2,8 +2,15 @@
   "name": "chart",
   "main": "worker.js",
   "compatibility_date": "2026-10-30",
-  "routes": [{ "pattern": "chart.chartta.fi", "custom_domain": true }],
-  "workers_dev": false,
+  // Served at chart.<the account's subdomain>.workers.dev. A domain of its own
+  // is "routes": [{ "pattern": "<domain>", "custom_domain": true }], once the
+  // domain is a zone of the account; the two can serve side by side.
+  "workers_dev": true,
+  "cache": { "enabled": true },
+  "exports": {
+    "default": { "type": "worker", "cache": { "enabled": false } },
+    "Objects": { "type": "worker", "cache": { "enabled": true } }
+  },
   "r2_buckets": [{ "binding": "CHART", "bucket_name": "chart" }],
   // The secret KEYS holds each key by its holder's name, as JSON.
   "observability": { "enabled": true }

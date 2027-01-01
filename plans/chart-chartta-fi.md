@@ -124,13 +124,20 @@ or disable the CDN. The Developer Platform "can be used to host
 content", subject to temporary limits if requests put an undue burden
 on its network **(verified: the Service-Specific Terms, updated
 2026-12-14)**. So the Worker runs on the paid plan, which makes this
-arrangement unambiguously the one the terms ask for. R2 speaks the S3
+arrangement unambiguously the one the terms ask for; until others than
+the author use it, the free plan will do. R2 speaks the S3
 API and the Worker is one function in JavaScript, so leaving costs a
 rewrite of that function and a bulk copy.
 
 **Every object is at most 512 MB**, the largest file Cloudflare caches
-below its Enterprise plan; the Worker's Cache API has the same limit,
-and a Worker's response has none **(verified)**.
+below its Enterprise plan; the cache in front of a Worker has the same
+limit, and a Worker's response has none **(verified)**.
+
+**The address is a `workers.dev` one while prototyping**, and a domain's
+later, which takes that domain's whole DNS on Cloudflare. The cache is the
+one Cloudflare puts in front of a Worker's entrypoint, which works at
+either address **(verified: Cloudflare's announcement)**; the Cache API is
+only said to work on a domain of one's own.
 
 ## Alternatives considered
 
