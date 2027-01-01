@@ -11,7 +11,7 @@ of a Flutter app.
 
 ## Status
 
-`haskell/` is the app. It shows an OpenStreetMap overview of the world, and
+`app/` is the app. It shows an OpenStreetMap overview of the world, and
 over it, where `pipeline/` has built one, a detailed map that it fetches as the
 map is zoomed in: today MML's raster `maastokartta` of one test area. The code
 and its tests describe what the app does.
@@ -21,9 +21,9 @@ used only by the pipeline, on the laptop.
 ## Running it
 
 You need an x86_64 Linux laptop with Nix (flakes enabled) and an Android
-phone, 11 or newer. Each of `haskell/`, `pipeline/` and `chart/` is a Nix
+phone, 11 or newer. Each of `app/`, `pipeline/` and `chart/` is a Nix
 flake, whose dev shell brings everything else. The app is built with
-[katdroid](https://github.com/chreekat/katdroid), whose cache `haskell/`
+[katdroid](https://github.com/chreekat/katdroid), whose cache `app/`
 names: accept it (`--accept-flake-config`), or GHC is built anew.
 
 The detailed map of the test area (Pallas-Yllästunturi) is built from
@@ -51,7 +51,7 @@ deployed yet.
 
 Tests of the pipeline: `dart test` there.
 
-The app is built in `haskell/`. Under development it goes by "chartta hs", an
+The app is built in `app/`. Under development it goes by "chartta hs", an
 app of its own beside the one in use:
 
 ```sh
@@ -115,7 +115,7 @@ server.
 On the phone, turn on Developer options (Settings, About phone, tap Build
 number seven times), then Settings, System, Developer options, Wireless
 debugging. Pair once: "Pair device with pairing code" on
-the phone, then `bin/phone pair <code>` from `haskell/`'s dev shell. After that adb
+the phone, then `bin/phone pair <code>` from `app/`'s dev shell. After that adb
 connects by itself whenever wireless debugging is on; the phone turns it
 off while it sleeps, and the port changes each time, so `adb mdns
 services` then `adb connect <ip:port>` brings it back.
