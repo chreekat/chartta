@@ -1,4 +1,0 @@
-# The plugin as flake.nix patches it.
-dependency_overrides:
-  maplibre_native:
-    path: vendor/maplibre_native

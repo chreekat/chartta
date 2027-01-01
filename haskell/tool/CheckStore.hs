@@ -1,6 +1,5 @@
--- | Says whether the app understands all that is in a store, another build's
--- or the Flutter app's, and would write it back the same. It tells of no place
--- or label. Give it a copy: it adds the tables that the store lacks.
+-- | Says whether the app understands all that is in a store of another build's,
+-- and would write it back the same. It tells of no place or label. Give it a copy: it adds the tables that the store lacks.
 module Main (main) where
 
 import Control.Monad (unless)

@@ -97,7 +97,7 @@ Nothing is ever deleted, so every object any manifest ever named stays
 fetchable, however old the manifest a client holds. Publish is a
 one-shot program that runs where the release was built.
 
-**It lives in this repository**, in `chart/` beside `app/` and
+**It lives in this repository**, in `chart/` beside the app and
 `pipeline/`: the Worker and publish.
 
 **Permission is one check at the edge, a hole to fill later.** Every

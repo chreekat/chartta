@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
-# Publishes a small sheet to a Worker on this machine and fetches them
-# with curl and with either app's own code. Needs app/'s dev shell for `dart`
-# and haskell/'s for `cabal`, besides this one's: `nix develop path:../app -c
-# nix develop ../haskell -c nix develop path:. -c ./test.sh`.
-# APPS=haskell leaves the first of them out.
+# Publishes a small sheet to a Worker on this machine and fetches it with curl
+# and with the app's own code. Needs haskell/'s dev shell for `cabal`, besides
+# this one's: `nix develop ../haskell -c nix develop path:. -c ./test.sh`.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 port=${PORT:-8799}
 manifest=http://localhost:$port/v1/sheets/6/36/15.json
-map=$PWD/../app/test/map/osm.pmtiles
-elevation=$PWD/../app/test/elevation/taivaskero.pmtiles
-contours=$PWD/../app/test/map/contours.pmtiles
+map=$PWD/test/osm.pmtiles
+elevation=$PWD/../haskell/test/taivaskero.pmtiles
+contours=$PWD/test/contours.pmtiles
 tmp=$(mktemp -d)
 trap 'kill "${server:-}" 2>/dev/null || true; wait; rm -rf "$tmp"' EXIT
 
@@ -61,19 +59,15 @@ for archive in "$map" "$elevation"; do
     cmp - <(tail -c +1001 "$archive") || fail 'a range is served'
 done
 
-# Either app, its map already begun.
-flutter() { (cd ../app && dart run tool/fetch.dart "$manifest" secret "$1"); }
-haskell() { (cd ../haskell && cabal run --offline -v0 fetch -- "http://localhost:$port" secret 6 36 15 "$1"); }
-for app in ${APPS:-flutter haskell}; do
-  resumed() { grep -c '"status":206' "$tmp/log" || true; }
-  before=$(resumed)
-  mkdir "$tmp/$app"
-  head -c 5000 "$map" >"$tmp/$app/${object##*/}.part"
-  "$app" "$tmp/$app"
-  cmp "$tmp/$app/map.pmtiles" "$map" || fail "the $app app has the map"
-  cmp "$tmp/$app/contours.pmtiles" "$contours" || fail "the $app app has the contours"
-  cmp "$tmp/$app/elevation.pmtiles" "$elevation" || fail "the $app app has the elevation"
-  [ "$(ls "$tmp/$app" | wc -l)" = 3 ] || fail "the $app app leaves no parts behind"
-  [ "$(resumed)" -gt "$before" ] || fail "the $app app resumes"
-done
+# The app, its map already begun.
+resumed() { grep -c '"status":206' "$tmp/log" || true; }
+before=$(resumed)
+mkdir "$tmp/app"
+head -c 5000 "$map" >"$tmp/app/${object##*/}.part"
+(cd ../haskell && cabal run --offline -v0 fetch -- "http://localhost:$port" secret 6 36 15 "$tmp/app")
+cmp "$tmp/app/map.pmtiles" "$map" || fail 'the app has the map'
+cmp "$tmp/app/contours.pmtiles" "$contours" || fail 'the app has the contours'
+cmp "$tmp/app/elevation.pmtiles" "$elevation" || fail 'the app has the elevation'
+[ "$(ls "$tmp/app" | wc -l)" = 3 ] || fail 'the app leaves no parts behind'
+[ "$(resumed)" -gt "$before" ] || fail 'the app resumes'
 echo PASS
