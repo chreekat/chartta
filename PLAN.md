@@ -74,8 +74,8 @@ same shapes as the keys.
 on the desktop against the local chart service. Whether it finds Android's TLS certificates is untried. The
 fallback is Android's client.
 
-**Code goes in `haskell/`, beside the Flutter app's `app/`.** It takes the
-name `app/` once that is deleted.
+**Code goes in `haskell/`, beside the Flutter app's `app/`.** It took the
+name `app/` once that was deleted.
 
 ## Milestones
 

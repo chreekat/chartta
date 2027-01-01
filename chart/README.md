@@ -41,7 +41,7 @@ that shows the whole bucket to anyone who reaches the port, without a key.
 The [root README](../README.md) says how the app is told of it.
 
 `cabal run fetch -- <service URL> <key> <zoom> <column> <row> <directory>` in
-`haskell/` fetches a sheet with the app's code and no phone. `./test.sh` runs
+`app/` fetches a sheet with the app's code and no phone. `./test.sh` runs
 all of it on a small sheet; its head says how.
 
 ## On Cloudflare

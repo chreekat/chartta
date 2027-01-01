@@ -1,8 +1,8 @@
 #!/bin/sh
 # Refuses Haskell that tilia would format otherwise. To use it:
 #   git config core.hooksPath .githooks
-git diff --cached --quiet --diff-filter=d -- 'haskell/*.hs' && exit 0
-cd "$(git rev-parse --show-toplevel)/haskell" || exit 1
+git diff --cached --quiet --diff-filter=d -- 'app/*.hs' && exit 0
+cd "$(git rev-parse --show-toplevel)/app" || exit 1
 if command -v tilia > /dev/null; then
     tilia check --must-not-decline
 else

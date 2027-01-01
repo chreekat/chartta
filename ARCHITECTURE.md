@@ -80,7 +80,7 @@ over gestures so the design language in DESIGN.md is enforceable.
 
 ## Repository layout
 
-    haskell/    the app
+    app/        the app
     chart/      serves the app its archives, as chart.chartta.fi
     bin/        laptop tools for reaching the phone
     pipeline/   turns official map data into the archives the app reads

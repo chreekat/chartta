@@ -192,7 +192,7 @@
       checks.${system} = {
         tests = pkgs.runCommand "tests" { nativeBuildInputs = [ ghc pkgs.cabal-install ]; } ''
           cp -r --no-preserve=mode ${sources} sources
-          cd sources/haskell
+          cd sources/app
           # Empty, for a cabal that asks no package index.
           export HOME=$TMPDIR CABAL_CONFIG=$TMPDIR/config
           touch $CABAL_CONFIG
@@ -203,7 +203,7 @@
 
         format = pkgs.runCommand "format" { nativeBuildInputs = [ ghc tilia ]; } ''
           cp -r --no-preserve=mode ${sources} sources
-          cd sources/haskell
+          cd sources/app
           export LANG=C.UTF-8
           tilia check --no-cache --no-downloads --must-not-decline
           touch $out
