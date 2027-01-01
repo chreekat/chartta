@@ -33,8 +33,7 @@ holds what the app needs of it, and nothing more:
 
 Only a sheet of the finest grid has an `elevation`, and `contours` are missing
 where there is no ground. The app asks for `path`, resumes and shows progress by `size`, and checks
-what it got against `sha256`. `credits` say whose the data is; the app does not
-read them yet.
+what it got against `sha256`. `credits` say whose the data is.
 
 ## On this machine, and a phone on its adb
 
