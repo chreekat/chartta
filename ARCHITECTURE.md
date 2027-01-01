@@ -19,9 +19,10 @@ over gestures so the design language in DESIGN.md is enforceable.
 
 ## Decisions
 
-1. **Flutter, Dart, Android first.** One language for the UI and the
-   logic behind it, hot reload, widget tests, and a self-contained Nix
-   toolchain. The root README keeps the comparison that picked it.
+1. **Haskell, built with katdroid, Android first.** One language for what
+   the app shows and the logic behind it, a saved edit running on the phone
+   in about a second, and a toolchain that is all in Nix and free to
+   redistribute. What only Android can do is a few small Java classes.
 
 2. **Web Mercator (EPSG:3857) inside the app.** MML serves its tiles in
    it **(verified)**, and every mapping library speaks it natively.
@@ -52,19 +53,21 @@ over gestures so the design language in DESIGN.md is enforceable.
    where muscle memory is enforceable: the functions are testable, and
    their output is the layout.
 
-6. **Plain Dart for state and dependencies.** State lives in the widget
-   that owns it; no dependency-injection or state-management framework
-   until plain Dart hurts. The domain code imports neither Flutter nor
-   MapLibre and names no engine's coordinate type, so it can grow without
-   the engine; conversion happens at the edge.
+6. **A pure core with a thin Android edge.** The core is one state and a
+   pure step: an event in, the next state and the effects out. What is on
+   the screen is another pure function of the state: the soft keys and
+   windows are a drawing that Haskell computes, as data, and one Java view
+   plays it back. The edge turns Android's calls into events and performs
+   the effects. So all that the app decides is tested without a phone. The
+   cost is that screen readers see none of the keys.
 
-7. **MapLibre Native via the `maplibre` Flutter package.** The map ends
-   in vector tiles of our own, MapLibre is the one candidate that draws
-   them, and it draws the raster today. Its gestures can be cut down as
-   DESIGN.md asks **(inferred from the plugin's API)**. The cost is a
-   native library downloaded at build time, outside Nix and hot reload,
-   and a patch of ours (`app/README.md`). The root README has the
-   prototypes' measurements.
+7. **MapLibre's Android library, called from Haskell.** The map ends in
+   vector tiles of our own, MapLibre draws them and the raster, and it is as
+   smooth as its Flutter package was **(verified on the phone,
+   2026-12-31)**. All its gestures are off: the core owns the camera, so
+   that DESIGN.md's gestures are the only ones. What is tied to a place, such
+   as waypoints, labels and routes, is a layer of the map, as Android views
+   come off it in a fast swipe **(verified)**. Nix builds the app with it.
 
 8. **Every version reads every version's saved state.** Any build must
    open a store any other build wrote, older or newer, and never damage
@@ -72,11 +75,12 @@ over gestures so the design language in DESIGN.md is enforceable.
    tolerate what is missing or unknown, writes merge only what changed,
    and where a build cannot read a value it does less instead of
    failing or overwriting. A corpus of stores, one per format and never
-   edited, is read by the tests. `app/lib/store/` has the means.
+   edited, is read by the tests. `Chartta.Store`, `Chartta.Settings` and
+   `Chartta.Documents` have the means.
 
 ## Repository layout
 
-    app/        the Flutter app
+    haskell/    the app
     chart/      serves the app its archives, as chart.chartta.fi
     bin/        laptop tools for reaching the phone
     pipeline/   turns official map data into the archives the app reads
@@ -86,5 +90,5 @@ over gestures so the design language in DESIGN.md is enforceable.
 - **License.** The app is [AGPL-3.0](LICENSE), so GPL-3.0 and more permissive
   dependencies are fine; every dependency's license is still checked
   before it is added.
-- **Testing.** The domain code is pure functions, tested as data; the
-  shell and soft keys by widget tests.
+- **Testing.** The core is pure functions, tested as data, its screen and
+  touches too. What only a phone can show is checked on one.

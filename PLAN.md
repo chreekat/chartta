@@ -8,6 +8,10 @@ enough.
 The project ends with one app. If everything works, the Flutter app is
 dropped. If the Haskell app is too slow, it is dropped instead.
 
+It was fast enough, and the Flutter app was dropped on 2027-01-01. What is
+below was written while that was "today's app". The last steps are in
+milestone 7.
+
 ## Context
 
 chartta is a Flutter app: 10,893 lines of Dart and 5,567 lines of tests. Of
@@ -50,8 +54,8 @@ effects.
 
 **The core is tested on the desktop.** It has a cabal file and a tasty
 suite, and ghcid runs both without a phone. The Dart tests are ported with
-each piece, as its specification. The stores in `app/test/store/corpus/` are
-read as they are.
+each piece, as its specification. The Flutter app's corpus of stores is
+read as it is.
 
 **Soft keys and windows are a drawing that Haskell computes.** It is a list
 of texts, lines and shapes with positions. One small Java view plays it back
@@ -67,12 +71,11 @@ chartta's symbols and inverse-video labels go in as images made from the
 same shapes as the keys.
 
 **Downloads use Haskell's own HTTP client.** The same code can then be run
-on the desktop against the local chart service, as `app/tool/fetch.dart`
-does now. Whether it finds Android's TLS certificates is untried. The
+on the desktop against the local chart service. Whether it finds Android's TLS certificates is untried. The
 fallback is Android's client.
 
-**Code goes in `haskell/`, beside `app/`.** It takes the name `app/` when
-the Flutter app is deleted.
+**Code goes in `haskell/`, beside the Flutter app's `app/`.** It takes the
+name `app/` once that is deleted.
 
 ## Milestones
 
@@ -222,7 +225,8 @@ milestone 3.
 2. How the phone is given its service and key without adb is settled.
 3. The author uses it for real for a while, and what turns up is fixed.
 4. The Flutter app is deleted, and README.md and ARCHITECTURE.md describe
-   the Haskell one.
+   the Haskell one. Done 2027-01-01, ahead of 2 and 3 as the author chose,
+   after the two were compared feature by feature and nothing was missing.
 
 Demo: the update, on the author's phone.
 

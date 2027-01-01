@@ -38,16 +38,11 @@ X_LOCAL_EXPLORER=false wrangler dev --no-bundle
 Without that variable, wrangler also serves a page at `/cdn-cgi/explorer/`
 that shows the whole bucket to anyone who reaches the port, without a key.
 
-Then, from `app/`'s dev shell:
+The [root README](../README.md) says how the app is told of it.
 
-```sh
-adb reverse tcp:8787 tcp:8787
-flutter run --dart-define=CHART=http://localhost:8787 --dart-define=CHART_KEY=secret
-```
-
-`dart run tool/fetch.dart <manifest URL> <key> <directory>` in `app/`
-fetches a sheet with the app's code and no phone. `./test.sh` runs all of
-it on a small sheet; its head says how.
+`cabal run fetch -- <service URL> <key> <zoom> <column> <row> <directory>` in
+`haskell/` fetches a sheet with the app's code and no phone. `./test.sh` runs
+all of it on a small sheet; its head says how.
 
 ## On Cloudflare
 

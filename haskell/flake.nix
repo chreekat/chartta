@@ -18,13 +18,13 @@
       pkgs = import nixpkgs { inherit system; };
       inherit (katdroid.lib.${system}) haskellApp maplibre;
 
-      # As the Flutter app has it.
+      # The labels' typeface.
       charttaMono =
         pkgs.runCommand "chartta-mono"
           { nativeBuildInputs = [ (pkgs.python3.withPackages (packages: [ packages.fonttools ])) ]; }
           ''
             mkdir $out
-            python3 ${../app/tool/chartta_mono.py} ${pkgs.noto-fonts}/share/fonts/noto/NotoSansMono.ttf \
+            python3 ${./tool/chartta_mono.py} ${pkgs.noto-fonts}/share/fonts/noto/NotoSansMono.ttf \
               $out/CharttaMono-Bold.ttf
           '';
 
@@ -64,7 +64,8 @@
         { name, id, label, debuggable ? false }:
         appWith {
           inherit name;
-          # The Flutter app's own, so that Android lets either replace the other.
+          # As the Flutter app before it had, so that Android lets that one's last
+          # build take the place back.
           versionCode = 1;
           manifest = pkgs.runCommand "AndroidManifest.xml" { } ''
             sed -e 's/package="net.chreekat.chartta.haskell"/package="${id}"/' \
@@ -74,16 +75,16 @@
           '';
         };
 
-      # Takes the Flutter app's place. For the phone it needs the key that that
-      # one is signed with: `update.sign`.
+      # The app that is in use. For the phone it needs the key that the one there
+      # is signed with: `update.sign`.
       update = as {
         name = "chartta-update";
         id = "net.chreekat.chartta";
         label = "chartta";
       };
 
-      # The same step, tried on a copy of the data in an app of its own: adb
-      # reaches the data of the first, as it does the Flutter app's.
+      # An update, tried on a copy of the data in an app of its own: adb reaches
+      # the data of the first.
       rehearsal = {
         before = as {
           name = "chartta-rehearsal-before";
@@ -100,7 +101,6 @@
 
       appWith = changed: haskellApp ({
         name = "chartta";
-        # Later than the Flutter app's, or Android wouldn't take it as an update.
         versionCode = 2;
         versionName = builtins.head (builtins.match ".*\nversion: ([0-9.]+)\n.*" (builtins.readFile ./chartta.cabal));
         manifest = ./AndroidManifest.xml;
@@ -124,7 +124,7 @@
         appAssets = pkgs.runCommand "assets" { } ''
           mkdir -p $out/glyphs $out/licenses
           cp ${charttaMono}/CharttaMono-Bold.ttf $out
-          cp -r --no-preserve=mode ${../app/assets/glyphs/NotoSansRegular} $out/glyphs/NotoSansRegular
+          cp -r --no-preserve=mode ${./assets/NotoSansRegular} $out/glyphs/NotoSansRegular
           # MapLibre draws nothing of a tile that needs a range without a file.
           for i in $(seq 0 255); do
             range=$out/glyphs/NotoSansRegular/$((i * 256))-$((i * 256 + 255)).pbf
@@ -132,7 +132,7 @@
           done
           cp -r ${maplibre.licenses} $out/licenses/maplibre
           # Of both typefaces.
-          cp ${../app/assets/glyphs/OFL.txt} $out/licenses/Noto-OFL.txt
+          cp ${./assets/Noto-OFL.txt} $out/licenses/Noto-OFL.txt
           cp ${../LICENSE} $out/licenses/chartta.txt
         '';
         androidLibraries = maplibre.libraries;
@@ -163,8 +163,6 @@
         root = ./..;
         fileset = pkgs.lib.fileset.unions [
           ../LICENSE
-          ../app/test/elevation/taivaskero.pmtiles
-          ../app/test/store/corpus
           ./LICENSE
           ./chartta.cabal
           ./tilia.toml
@@ -240,6 +238,9 @@
           ghc
           pkgs.cabal-install
           tilia
+          # For bin/phone, with the adb that installs the app.
+          katdroid.inputs.nixpkgs.legacyPackages.${system}.android-tools
+          pkgs.python3
         ];
       };
     };

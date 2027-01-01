@@ -183,8 +183,7 @@ speedOf lifted trail = case takeWhile (\(at, _) -> lifted - at <= window) trail 
     _ -> Nothing
 
 -- | How far a swipe takes what it moves until this time, and how it goes on.
--- It slows as in the Flutter app, measured on the Pixel 6a: by e every 0.2 s,
--- from 2,580 dp/s some 510 dp in 1.1 s.
+-- It slows by e every 0.2 s: from 2,580 dp/s some 510 dp in 1.1 s.
 glideOn :: Double -> Glide -> (Point, Maybe Glide)
 glideOn now glide = (Point{x = way glide.speed.x speed.x, y = way glide.speed.y speed.y}, next)
     where
@@ -213,7 +212,7 @@ data Latch = Latch{since, past, speed :: Double}
     deriving (Eq, Show)
 
 -- | How far past its row a list is at this time, and how it goes on: over the
--- row and back if it came in fast, as in the Flutter app.
+-- row and back if it came in fast.
 latchOn :: Double -> Latch -> (Double, Maybe Latch)
 latchOn now latch
     | abs past < 0.3 && abs speed < 3 = (0, Nothing)

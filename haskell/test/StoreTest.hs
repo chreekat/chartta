@@ -107,9 +107,9 @@ tests =
             startingPage read' @?= mapPage{grid = Hidden}
         , testCase "every store in the corpus reads with this build" $ do
             let corpus name = do
-                    sql <- Text.readFile ("../app/test/store/corpus/" <> name)
+                    sql <- Text.readFile ("test/corpus/" <> name)
                     withStore sql (fmap settingsFrom . readSettings)
-            names <- filter ((== ".sql") . takeExtension) <$> listDirectory "../app/test/store/corpus"
+            names <- filter ((== ".sql") . takeExtension) <$> listDirectory "test/corpus"
             for_ names $ \name -> do
                 read' <- corpus name
                 (name, offLimitsOf read', read'.camera == NotUnderstood) @?= (name, Set.empty, False)
@@ -123,9 +123,9 @@ tests =
             nav <- corpus "003-nav.sql"
             nav.hue @?= Known 200
             (nav.currentRoute, nav.navigation) @?= (Known "B", Known setOut{leg = 1, origin = Just Place{lat = 68, lon = 24}})
-            routes <- (`withStore` readRoutes) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
+            routes <- (`withStore` readRoutes) =<< Text.readFile "test/corpus/003-nav.sql"
             routesFrom routes @?= (noRoutes{Routes.sequences = Map.insert "B" [1, 2, 4] noRoutes.sequences}, Set.empty)
-            points <- (`withStore` readPoints) =<< Text.readFile "../app/test/store/corpus/003-nav.sql"
+            points <- (`withStore` readPoints) =<< Text.readFile "test/corpus/003-nav.sql"
             fmap pointFrom points
                 @?= Map.fromList
                     [ (index, Just (Waypoint{place = Place{lat, lon}, label, kind}, Set.empty))

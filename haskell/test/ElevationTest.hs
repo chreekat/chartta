@@ -16,7 +16,7 @@ import Chartta.Tiles (Span (..), Tile (..))
 
 -- | See README.md beside it.
 taivaskero :: FilePath
-taivaskero = "../app/test/elevation/taivaskero.pmtiles"
+taivaskero = "test/taivaskero.pmtiles"
 
 tests :: TestTree
 tests =
