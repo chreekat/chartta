@@ -1,6 +1,6 @@
 -- | The thread that fetches sheets, one archive at a time, and what else is
 -- done to their files.
-module Phone.Sheets (Fetcher, fetcher, sheetsNow, fetch, askAbout, metered, emptied, stop) where
+module Phone.Sheets (Fetcher, fetcher, sheetsNow, fetch, askAbout, savingData, emptied, stop) where
 
 import Application (note, onMain)
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread)
@@ -16,6 +16,7 @@ import Control.Exception
     )
 import Data.Foldable (traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.Int (Int32)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -108,13 +109,17 @@ asking its tell ask = case its.service of
                     ask manager service directory
             onMain (`tell` outcome)
 
--- | Whether the phone's network is paid for by the byte, as far as Android
--- knows.
-metered :: Env -> Object -> IO Bool
-metered env context = do
+-- | Whether Data Saver is on, and limits this app on the network that the phone
+-- is on: it doesn't on one that isn't metered.
+savingData :: Env -> Object -> IO Bool
+savingData env context = do
     name <- JNI.string env "connectivity"
     manager <- JNI.call env context "getSystemService" "(Ljava/lang/String;)Ljava/lang/Object;" [L name] :: IO Object
-    JNI.call env manager "isActiveNetworkMetered" "()Z" []
+    metered <- JNI.call env manager "isActiveNetworkMetered" "()Z" []
+    status <- JNI.call env manager "getRestrictBackgroundStatus" "()I" [] :: IO Int32
+    pure (metered && status == restrictBackgroundStatusEnabled)
+    where
+        restrictBackgroundStatusEnabled = 3
 
 -- | Takes a while: Android has some 150 certificates, a file each.
 clientMade :: Fetcher -> IO Manager

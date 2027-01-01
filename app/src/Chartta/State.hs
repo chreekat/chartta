@@ -298,8 +298,8 @@ data Effect
       DrawSheets
     | -- | Fetch this piece and no other, telling of it by this number.
       Fetch Int Piece
-    | -- | The same for one that the phone has an older one of, unless the
-      -- network is paid for by the byte.
+    | -- | The same for one that the phone has an older one of, unless
+      -- Data Saver is to hold it back.
       Renew Int Piece
     | -- | Ask what the service has of this sheet, telling what was 'Learned' by
       -- this number.

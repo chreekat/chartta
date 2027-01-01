@@ -44,7 +44,7 @@ over gestures so the design language in DESIGN.md is enforceable.
    others lie over it with the detail of a place. A display that needs a sheet the phone lacks has it fetched,
    whole and to keep, while the map draws what there is: rendering never
    waits on the network. A newer one replaces it only once whole, and
-   comes only over a network that isn't paid for by the byte. Where a sheet is not to be had, an advisory
+   waits while Data Saver limits the phone's data. Where a sheet is not to be had, an advisory
    says so.
 
 5. **Modes are a sum type.** The TSD page model is a state machine: each

@@ -279,7 +279,7 @@ tests =
             renew @?= [Renew 2 Piece{sheet = world, part = MapPart}]
             (renewing.sheets Map.! world).map @?= "/old"
             snd (step renewing (Fetched 3 2 (Right (held "/new")))) @?= [DrawSheets]
-            snd (step renewing (Fetched 3 2 (Left Metered))) @?= []
+            snd (step renewing (Fetched 3 2 (Left DataSaved))) @?= []
         , testCase "nothing is fetched where there is no service, or before the phone's sheets are known" $ do
             let first = started noon True (settingsFrom Map.empty) Map.empty Map.empty
                 without = started noon False (settingsFrom Map.empty) Map.empty Map.empty

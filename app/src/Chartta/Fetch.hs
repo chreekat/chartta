@@ -92,8 +92,8 @@ data Failure
     | Damaged
     | -- | The phone couldn't write it.
       NotWritten
-    | -- | It can wait for a network that isn't paid for by the byte.
-      Metered
+    | -- | It can wait until Data Saver lets the phone use data freely.
+      DataSaved
     deriving (Eq, Show, Enum, Bounded)
 
 newtype Failed = Failed Failure

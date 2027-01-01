@@ -181,7 +181,7 @@ tests =
             let undrawn = older{downloads = ended older.now Nothing older.downloads}
             wants (wanting (needs [world]) undrawn) @?= Nothing
         , testCase "nothing newer coming is no trouble, and is tried again after an hour, or anew" $
-            for2 [NoAnswer, KeyRefused, Metered] $ \why -> do
+            for2 [NoAnswer, KeyRefused, DataSaved] $ \why -> do
                 let failed = fails why (wanting (needs [world]) having)
                     center = Needed{center = [world, fine], all = []}
                 trouble failed.held center failed.downloads @?= Nothing

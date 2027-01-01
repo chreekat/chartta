@@ -290,8 +290,8 @@ perform env app = \case
     Fetch number piece -> fetching number piece
     Renew number piece -> do
         window <- readIORef app.window
-        metered <- maybe (pure True) (Sheets.metered env . (.activity)) window
-        if metered then fetched number env (Left Metered) else fetching number piece
+        saving <- maybe (pure True) (Sheets.savingData env . (.activity)) window
+        if saving then fetched number env (Left DataSaved) else fetching number piece
     AskAbout number sheet ->
         Sheets.askAbout
             app.fetcher
