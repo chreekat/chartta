@@ -1,24 +1,55 @@
 -- | Whose the app is, and the data and lettering it shows, and under which
 -- licenses.
-module Chartta.Credits (Credit (..), credits) where
+module Chartta.Credits (Credit (..), Attribution (..), creditsFor) where
 
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
+import Data.List (nub)
 import Data.Text (Text)
+import Data.Text qualified as Text
 
 -- | A work in the app: what the app takes from it, whose it is, its license,
 -- and where to read more.
 data Credit = Credit{use, owner, license, url :: Text}
     deriving (Eq, Show)
 
--- | The app itself, then every work it may show, whichever sheets the phone
--- has.
-credits :: [Credit]
-credits =
+-- | Whose the data of an archive is, as the service that it came from says.
+data Attribution = Attribution{owner, license, url :: Text}
+    deriving (Eq, Show)
+
+instance FromJSON Attribution where
+    parseJSON = withObject "attribution" $ \o -> Attribution <$> o .: "owner" <*> o .: "license" <*> o .: "url"
+
+instance ToJSON Attribution where
+    toJSON whose = object ["owner" .= whose.owner, "license" .= whose.license, "url" .= whose.url]
+
+-- | The app itself, then the data it has, given the use of each archive and
+-- whose that is, and its lettering. What is there for several uses is credited
+-- once. Where an archive doesn't say whose it is, it may be anyone's that it
+-- could have come from.
+creditsFor :: [(Text, [Attribution])] -> [Credit]
+creditsFor archives =
     [ Credit
         "CHARTTA"
         "© 2026 Bryan Richter."
         "GNU Affero General Public License 3.0"
         "github.com/chreekat/chartta"
-    , Credit
+    ]
+        <> [ Credit (Text.intercalate ", " uses) whose.owner whose.license whose.url
+           | whose <- nub (concatMap snd archives)
+           , let uses = nub [use | (use, all') <- archives, whose `elem` all']
+           ]
+        <> (if any (null . snd) archives then unsaid else [])
+        <> [ Credit
+                "MAP LETTERING"
+                "Noto Sans, © 2022 The Noto Project Authors."
+                "SIL Open Font License 1.1"
+                "scripts.sil.org/OFL"
+           ]
+
+-- | Every work that a service ever had sheets of without saying so.
+unsaid :: [Credit]
+unsaid =
+    [ Credit
         "MAP, OVERVIEW AND OUTSIDE FINLAND"
         "© OpenStreetMap contributors. Tiles by Protomaps."
         "Open Database License (ODbL) 1.0"
@@ -70,11 +101,6 @@ credits =
         \COPERNICUS by the European Union and ESA; all rights reserved."
         "Copernicus full, free and open license"
         "dataspace.copernicus.eu"
-    , Credit
-        "MAP LETTERING"
-        "Noto Sans, © 2022 The Noto Project Authors."
-        "SIL Open Font License 1.1"
-        "scripts.sil.org/OFL"
     ]
     where
         ccBy = "Creative Commons Attribution 4.0 International (CC BY 4.0)"

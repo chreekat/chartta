@@ -1,6 +1,6 @@
 -- | The thread that fetches sheets, one archive at a time, and what else is
 -- done to their files.
-module Phone.Sheets (Fetcher, fetcher, sheetsNow, fetch, emptied, stop) where
+module Phone.Sheets (Fetcher, fetcher, sheetsNow, fetch, askAbout, metered, emptied, stop) where
 
 import Application (note, onMain)
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread)
@@ -17,16 +17,30 @@ import Control.Exception
 import Data.Foldable (traverse_)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Map.Strict (Map)
+import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import JNI (Env)
+import JNI (Env, Object, Value (..))
+import JNI qualified
 import Network.HTTP.Client (Manager)
 import System.FilePath ((</>))
 
 import Chartta.Certificates (androids, certificatesIn, clientTrusting)
 import Chartta.Downloads (Piece (..))
 import Chartta.Fetch (Failure (..), Service, fetchPart)
-import Chartta.Sheets (Held, Sheet, deleteOld, heldIn, newest, sheetName, sheetsUnder, startAnew)
+import Chartta.Fetch qualified as Fetch
+import Chartta.Sheets
+    ( Held
+    , Part
+    , Sheet
+    , deleteOld
+    , deleteSuperseded
+    , heldIn
+    , newest
+    , sheetName
+    , sheetsUnder
+    , startAnew
+    )
 
 data Fetcher = Fetcher
     { service :: Maybe Service
@@ -46,8 +60,9 @@ fetcher service root = do
     client <- newIORef Nothing
     thread <- newIORef Nothing
     let its = Fetcher{service, client, root, thread}
-    -- What the app left undone when it last ended.
-    its <$ deleting its
+    -- What the app left undone when it last ended, and what its map could still
+    -- have been reading then.
+    its <$ deleting its (deleteOld root >> deleteSuperseded root)
 
 sheetsNow :: Fetcher -> IO (Map Sheet Held)
 sheetsNow its = sheetsUnder its.root
@@ -55,7 +70,34 @@ sheetsNow its = sheetsUnder its.root
 -- | Fetches this piece, and nothing else any more. The main thread then hears
 -- how many percent of it are here, and how it ended.
 fetch :: Fetcher -> Piece -> (Env -> Int -> IO ()) -> (Env -> Either Failure Held -> IO ()) -> IO ()
-fetch its piece came ended = case its.service of
+fetch its piece came ended = asking its ended $ \manager service directory ->
+    fetchPart
+        manager
+        service
+        piece.sheet
+        piece.part
+        (directory </> Text.unpack (sheetName piece.sheet))
+        (\percent -> onMain (\env -> came env percent))
+        >>= either (pure . Left) (const (maybe (Left NotUnderstood) Right <$> heldIn directory piece.sheet))
+
+-- | Asks what the service has of a sheet that the phone has, and does nothing
+-- else any more. The main thread then hears that, and what is known of the
+-- phone's.
+askAbout :: Fetcher -> Sheet -> (Env -> Either Failure (Map Part Text, Held) -> IO ()) -> IO ()
+askAbout its sheet learned = asking its learned $ \manager service directory ->
+    Fetch.askAbout manager service sheet directory
+        >>= either
+            (pure . Left)
+            (\hashes -> maybe (Left NotUnderstood) (Right . (hashes,)) <$> heldIn directory sheet)
+
+-- | Asks something of the service, if there is one, in place of all else, given
+-- the directory of sheets. The main thread then hears what came of it.
+asking
+    :: Fetcher
+    -> (Env -> Either Failure a -> IO ())
+    -> (Manager -> Service -> FilePath -> IO (Either Failure a))
+    -> IO ()
+asking its tell ask = case its.service of
     Nothing -> pure ()
     Just service -> do
         directory <- maybe (made its) pure =<< newest its.root
@@ -63,17 +105,16 @@ fetch its piece came ended = case its.service of
             outcome <-
                 unmask . caught (pure (Left NoAnswer)) $ do
                     manager <- maybe (clientMade its) pure =<< readIORef its.client
-                    fetchPart
-                        manager
-                        service
-                        piece.sheet
-                        piece.part
-                        (directory </> Text.unpack (sheetName piece.sheet))
-                        (\percent -> onMain (\env -> came env percent))
-                        >>= either
-                            (pure . Left)
-                            (const (maybe (Left NotUnderstood) Right <$> heldIn directory piece.sheet))
-            onMain (`ended` outcome)
+                    ask manager service directory
+            onMain (`tell` outcome)
+
+-- | Whether the phone's network is paid for by the byte, as far as Android
+-- knows.
+metered :: Env -> Object -> IO Bool
+metered env context = do
+    name <- JNI.string env "connectivity"
+    manager <- JNI.call env context "getSystemService" "(Ljava/lang/String;)Ljava/lang/Object;" [L name] :: IO Object
+    JNI.call env manager "isActiveNetworkMetered" "()Z" []
 
 -- | Takes a while: Android has some 150 certificates, a file each.
 clientMade :: Fetcher -> IO Manager
@@ -87,15 +128,14 @@ clientMade its = do
 -- | Has the sheets that come from now on go to a new directory, and deletes
 -- the others.
 emptied :: Fetcher -> IO ()
-emptied its = made its >> deleting its
+emptied its = made its >> deleting its (deleteOld its.root)
 
 made :: Fetcher -> IO FilePath
 made its = startAnew its.root . floor . (* 1e6) =<< getPOSIXTime
 
--- | Deletes all sheets but those of the newest directory, and can't be ended
--- before that is done.
-deleting :: Fetcher -> IO ()
-deleting its = instead its (\_ -> uninterruptibleMask_ (caught (pure ()) (deleteOld its.root)))
+-- | Does this deletion, and can't be ended before it is done.
+deleting :: Fetcher -> IO () -> IO ()
+deleting its deletion = instead its (\_ -> uninterruptibleMask_ (caught (pure ()) deletion))
 
 -- | Does this on a thread of its own, once the one before it has ended. It can
 -- be ended where it lets itself be, given what does.

@@ -32,7 +32,7 @@ import Chartta.Closing (Ahead (..))
 import Chartta.Documents (Changes (..), Edits (..))
 import Chartta.Downloads (Piece (..))
 import Chartta.Drawing (Rect (..))
-import Chartta.Fetch (Failure (..), Part (..))
+import Chartta.Fetch (Failure (..))
 import Chartta.Hand (Change (..), Touch (..))
 import Chartta.Mode
 import Chartta.PointMenu (Listing (..), Row (..))
@@ -40,7 +40,7 @@ import Chartta.PointPage (reviewed)
 import Chartta.Points (Waypoint (..))
 import Chartta.Routes (Navigation (..), Plan (..), Routes (..), setOut, theRoute)
 import Chartta.Settings (settingsDoc, settingsFrom)
-import Chartta.Sheets (Held (..), Sheet (..))
+import Chartta.Sheets (Held (..), Part (..), Sheet (..))
 import Chartta.Shell (Screen (..), fieldIn)
 import Chartta.State
 import Chartta.Style (Whereabouts (..))
@@ -64,7 +64,7 @@ sheetOf :: Kind -> Map Sheet Held
 sheetOf kind =
     Map.singleton
         Sheet{zoom = 0, column = 0, row = 0}
-        Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing}
+        Held{map = "/sheet", kind, contours = Nothing, elevation = Nothing, origins = Map.empty}
 
 -- | The state after these events, and all that was saved on the way.
 after :: [Event] -> State -> (State, [Map Text Value])
@@ -268,6 +268,18 @@ tests =
             snd (step away (Fetched 9 1 (Left Interrupted))) @?= [Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
             snd (step failed (Reported (fixed 100 here))) @?= []
             snd (step failed CameUp) @?= [FindSheets, Fetch 2 Piece{sheet = Sheet{zoom = 6, column = 36, row = 15}, part = MapPart}]
+        , testCase "what the service has of a sheet held is asked, and the newer map that it has drawn once it came" $ do
+            let held path = Held{map = path, kind = Vector, contours = Just "/contours", elevation = Nothing, origins = Map.empty}
+                world = Sheet{zoom = 0, column = 0, row = 0}
+                (_, asking) = step up (Found 1 (Map.singleton world (held "/old")))
+                up = (fst (after [Resized Size{width = 411.4, height = 866.3}, CameUp] (started noon True (settingsFrom Map.empty) Map.empty Map.empty))){camera = Camera{center = Place{lat = 0, lon = 0}, zoom = 3, bearing = 0}}
+                asked = fst (step up (Found 1 (Map.singleton world (held "/old"))))
+                (renewing, renew) = step asked (Learned 2 1 (Right (Map.singleton MapPart "new", held "/old")))
+            [effect | effect <- asking, effect `elem` [DrawSheets, AskAbout 1 world]] @?= [DrawSheets, AskAbout 1 world]
+            renew @?= [Renew 2 Piece{sheet = world, part = MapPart}]
+            (renewing.sheets Map.! world).map @?= "/old"
+            snd (step renewing (Fetched 3 2 (Right (held "/new")))) @?= [DrawSheets]
+            snd (step renewing (Fetched 3 2 (Left Metered))) @?= []
         , testCase "nothing is fetched where there is no service, or before the phone's sheets are known" $ do
             let first = started noon True (settingsFrom Map.empty) Map.empty Map.empty
                 without = started noon False (settingsFrom Map.empty) Map.empty Map.empty
@@ -489,7 +501,7 @@ tests =
             let points = Map.singleton 1 (object ["lat" .= (68 :: Double), "lon" .= (24.1 :: Double)])
                 place = Place{lat = 68, lon = 24.1}
                 (state, _) = after [Resized Size{width = 411.4, height = 866.3}, CameUp] (started noon True (settingsFrom Map.empty) points Map.empty)
-                sheet elevation = Map.singleton Sheet{zoom = 9, column = 290, row = 122} Held{map = "/sheet", kind = Vector, contours = Nothing, elevation}
+                sheet elevation = Map.singleton Sheet{zoom = 9, column = 290, row = 122} Held{map = "/sheet", kind = Vector, contours = Nothing, elevation, origins = Map.empty}
                 asks effects = [places | Measure places <- effects]
                 (without, none) = step state (Found 1 (sheet Nothing))
                 (asking, once) = step without (Found 2 (sheet (Just "/heights")))

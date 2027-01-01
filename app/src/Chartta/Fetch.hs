@@ -2,23 +2,28 @@
 module Chartta.Fetch
     ( Service (..)
     , serviceIn
-    , Part (..)
-    , fileName
     , Failure (..)
     , Served (..)
     , servedIn
     , fetchPart
+    , askAbout
     )
 where
 
 import Control.Exception (Exception, IOException, bracket, handle, throwIO, try)
 import Control.Monad (guard, unless, when)
 import Crypto.Hash (Digest, SHA256, hashFinalize, hashInit, hashUpdate)
-import Data.Aeson (FromJSON (..), eitherDecodeStrict, withObject, (.:), (.:?))
+import Data.Aeson (FromJSON (..), eitherDecodeStrict, encode, withObject, (.!=), (.:), (.:?))
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.Types (parseMaybe)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
+import Data.ByteString.Lazy qualified as Lazy
+import Data.Foldable (for_)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
@@ -34,12 +39,32 @@ import Network.HTTP.Client
     , withResponse
     )
 import Network.HTTP.Types (Status (..))
-import System.Directory (createDirectoryIfMissing, doesFileExist, getFileSize, removeFile, renameFile)
-import System.FilePath ((</>))
+import System.Directory
+    ( createDirectoryIfMissing
+    , doesDirectoryExist
+    , doesFileExist
+    , getFileSize
+    , listDirectory
+    , removeFile
+    , renameFile
+    )
+import System.FilePath (takeExtension, (</>))
 import System.IO (Handle, IOMode (..), hClose, openBinaryFile)
 import System.Timeout (timeout)
 
-import Chartta.Sheets (Sheet, sheetName)
+import Chartta.Credits (Attribution)
+import Chartta.Sheets
+    ( Held (..)
+    , Origin (..)
+    , Part (..)
+    , Sheet
+    , archiveFile
+    , filesOf
+    , heldIn
+    , originFile
+    , partName
+    , sheetName
+    )
 
 -- | Where the sheets come from, and the key to show there.
 data Service = Service{url :: Request, key :: Text}
@@ -54,17 +79,6 @@ serviceIn json = do
     where
         named = withObject "service" $ \o -> (,) <$> o .: "url" <*> o .: "key"
 
--- | Which of a sheet's archives, the most needed first.
-data Part = MapPart | ContoursPart | ElevationPart
-    deriving (Eq, Ord, Show, Enum, Bounded)
-
--- | What the phone keeps it as, in its sheet's directory.
-fileName :: Part -> FilePath
-fileName = \case
-    MapPart -> "map.pmtiles"
-    ContoursPart -> "contours.pmtiles"
-    ElevationPart -> "elevation.pmtiles"
-
 -- | Why an archive didn't come.
 data Failure
     = KeyRefused
@@ -78,6 +92,8 @@ data Failure
     | Damaged
     | -- | The phone couldn't write it.
       NotWritten
+    | -- | It can wait for a network that isn't paid for by the byte.
+      Metered
     deriving (Eq, Show, Enum, Bounded)
 
 newtype Failed = Failed Failure
@@ -92,12 +108,15 @@ data Served = Served
       -- ^ Of its bytes, in hex.
     , size :: Integer
       -- ^ How many they are.
+    , credits :: [Attribution]
     }
     deriving (Eq, Show)
 
 instance FromJSON Served where
     parseJSON = withObject "archive" $ \o -> do
-        served <- Served <$> o .: "path" <*> o .: "sha256" <*> o .: "size"
+        credits <- o .:? "credits" .!= []
+        served <-
+            Served <$> o .: "path" <*> o .: "sha256" <*> o .: "size" <*> pure (mapMaybe (parseMaybe parseJSON) credits)
         -- The path must stay on the service, which alone is shown the key, and
         -- the hash becomes a file's name.
         unless ("/" `Text.isPrefixOf` served.path) (fail "not a path")
@@ -115,17 +134,14 @@ servedIn part manifest = do
     where
         archive = withObject "manifest" $ \o -> do
             always <- o .: "map"
-            case part of
-                MapPart -> pure (Just always)
-                ContoursPart -> o .:? "contours"
-                ElevationPart -> o .:? "elevation"
+            if part == MapPart then pure (Just always) else o .:? Key.fromText (partName part)
 
 -- | How long the service may stay silent, in microseconds.
 patience :: Int
 patience = 30_000_000
 
--- | Fetches an archive of a sheet into this directory, where it appears under
--- its 'fileName' only once it is whole, and tells whenever another percent of
+-- | Fetches an archive of a sheet into this directory of its own, where it appears as
+-- its 'archiveFile' only once it is whole, and tells whenever another percent of
 -- it is there. After a failure, or an exception from another thread, the next
 -- try takes up where this left off.
 fetchPart :: Manager -> Service -> Sheet -> Part -> FilePath -> (Int -> IO ()) -> IO (Either Failure ())
@@ -141,13 +157,58 @@ fetchPart manager service sheet part directory tell = do
         . handle (\(_ :: HttpException) -> Left <$> lost)
         . handle (\(Failed why) -> if why == NoAnswer then Left <$> lost else pure (Left why))
         $ do
-            manifest <- get manager service ("/v1/sheets/" <> sheetName sheet <> ".json") 0 (const whole)
+            manifest <- manifestOf manager service sheet
             served <- either (throwIO . Failed) pure (servedIn part manifest)
             writing (createDirectoryIfMissing True directory)
             -- Named by its hash, so that only its own bytes are ever added.
             let partial = directory </> Text.unpack served.sha256 <> ".part"
             complete manager service served partial gain
-            Right <$> writing (renameFile partial (directory </> fileName part))
+            let file = directory </> archiveFile part served.sha256
+            writing (renameFile partial file)
+            Right <$> noted file Origin{sha256 = served.sha256, credits = served.credits}
+
+-- | Asks which archives the service has of a sheet, and tells their hashes:
+-- none if it has no such sheet any more. Given the directory of all sheets, it
+-- takes the service's word for whose the archives are that the phone has the
+-- same of, and deletes what has come of any other.
+askAbout :: Manager -> Service -> Sheet -> FilePath -> IO (Either Failure (Map Part Text))
+askAbout manager service sheet directory =
+    handle (\(_ :: IOException) -> pure (Left NoAnswer))
+        . handle (\(_ :: HttpException) -> pure (Left NoAnswer))
+        . handle (\(Failed why) -> pure (if why == NotServed then Right Map.empty else Left why))
+        $ do
+            manifest <- manifestOf manager service sheet
+            served <- either (throwIO . Failed) pure (Map.fromList . concat <$> traverse (named manifest) [minBound ..])
+            held <- writing (heldIn directory sheet)
+            for_ held $ \its -> for_ (Map.toList (filesOf its)) $ \(part, file) -> do
+                let before = Map.lookup part its.origins
+                sha256 <- maybe (withFile file ReadMode sha256Of) (pure . (.sha256)) before
+                let credits = case Map.lookup part served of
+                        Just archive | archive.sha256 == sha256 -> archive.credits
+                        _ -> maybe [] (.credits) before
+                    after = Origin{sha256, credits}
+                when (before /= Just after) (noted file after)
+            dropParts [served'.sha256 | served' <- Map.elems served]
+            pure (Right ((.sha256) <$> served))
+    where
+        named manifest part = case servedIn part manifest of
+            Right served -> Right [(part, served)]
+            Left NotServed -> Right []
+            Left why -> Left why
+        dropParts kept = writing $ do
+            let its = directory </> Text.unpack (sheetName sheet)
+            there <- doesDirectoryExist its
+            names <- if there then listDirectory its else pure []
+            for_ names $ \name ->
+                when (takeExtension name == ".part" && Text.pack name `notElem` ((<> ".part") <$> kept)) $
+                    removeFile (its </> name)
+
+-- | Keeps what is known of the archive at this path.
+noted :: FilePath -> Origin -> IO ()
+noted file = writing . Lazy.writeFile (originFile file) . encode
+
+manifestOf :: Manager -> Service -> Sheet -> IO ByteString
+manifestOf manager service sheet = get manager service ("/v1/sheets/" <> sheetName sheet <> ".json") 0 (const whole)
     where
         whole body = ByteString.concat <$> chunks
             where
@@ -171,17 +232,17 @@ complete manager service served partial gain = do
     hash <- withFile partial ReadMode sha256Of
     size <- writing (getFileSize partial)
     when (size < served.size) (throwIO (Failed NoAnswer))
-    unless (hash == Text.unpack served.sha256) $ do
+    unless (hash == served.sha256) $ do
         writing (removeFile partial)
         throwIO (Failed Damaged)
 
-sha256Of :: Handle -> IO String
+sha256Of :: Handle -> IO Text
 sha256Of file = go hashInit
     where
         go context =
             writing (ByteString.hGet file 65536) >>= \chunk ->
                 if ByteString.null chunk
-                    then pure (show (hashFinalize context :: Digest SHA256))
+                    then pure (Text.pack (show (hashFinalize context :: Digest SHA256)))
                     else go $! hashUpdate context chunk
 
 -- | Hands over the answer to a request for this path from this byte on: from

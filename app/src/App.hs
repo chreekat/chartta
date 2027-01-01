@@ -20,7 +20,7 @@ import System.Directory (doesDirectoryExist)
 
 import Chartta.Camera (Camera)
 import Chartta.Course (Course)
-import Chartta.Fetch (serviceIn)
+import Chartta.Fetch (Failure (..), serviceIn)
 import Chartta.Look (chromeInk)
 import Chartta.Marks (Mark)
 import Chartta.Settings (settingsFrom)
@@ -287,12 +287,16 @@ perform env app = \case
         now <- sinceStart env
         goOn env app (State.Found now found)
     DrawSheets -> restyled env app
-    Fetch number piece ->
-        Sheets.fetch
+    Fetch number piece -> fetching number piece
+    Renew number piece -> do
+        window <- readIORef app.window
+        metered <- maybe (pure True) (Sheets.metered env . (.activity)) window
+        if metered then fetched number env (Left Metered) else fetching number piece
+    AskAbout number sheet ->
+        Sheets.askAbout
             app.fetcher
-            piece
-            (\env' percent -> goOn env' app (State.Came number percent))
-            (\env' outcome -> sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome))
+            sheet
+            (\env' outcome -> sinceStart env' >>= \now -> goOn env' app (State.Learned now number outcome))
     EmptyMaps -> Sheets.emptied app.fetcher
     Measure places -> Elevation.measure places (\env' found -> goOn env' app (State.Measured found))
     FollowPosition -> onActivity $ \activity -> do
@@ -304,6 +308,9 @@ perform env app = \case
     AskForPosition -> onActivity (Position.ask env)
     where
         onActivity act = readIORef app.window >>= traverse_ (act . (.activity))
+        fetching number piece =
+            Sheets.fetch app.fetcher piece (\env' percent -> goOn env' app (State.Came number percent)) (fetched number)
+        fetched number env' outcome = sinceStart env' >>= \now -> goOn env' app (State.Fetched now number outcome)
 
 -- | Tells the window what it doesn't show yet, if anyone can see it: a phone
 -- in a pocket has nothing to draw.

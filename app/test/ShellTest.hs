@@ -41,6 +41,7 @@ shownWith lines' mode =
         , brightness = 0.7
         , gridStatus = "3.7KM"
         , mapPercent = Just 7
+        , credits = []
         , advisories = []
         , listing = case mode of
             PointMenuMode _ open -> Just (listing (\_ _ -> ["A", "B", "C"]) open 0 reviewable)
@@ -203,11 +204,12 @@ tests =
             targetAt screen (middleOf clear) @?= Just ClearAdvisories
             targetAt screen (middleOf off) @?= Just Dead
         , testCase "the LICENSE page can be scrolled to the last credit, clear of the keys" $ do
-            let page = shown (LicenseMode mapPage)
-                end = page{scrolled = scrollEnd page.size}
+            let credits = creditsFor [("MAP", [])]
+                page = (shown (LicenseMode mapPage)){credits}
+                end = page{scrolled = scrollEnd page.size credits}
                 lines' credit = concatMap (wrapped 46) [credit.use, credit.owner, credit.license, credit.url]
             key <- place page "UTIL"
-            assertBool "there is more than fits" (scrollEnd page.size > 0)
+            assertBool "there is more than fits" (scrollEnd page.size credits > 0)
             for_ (lines' (last credits)) $ \line -> do
                 rect <- place end line
                 assertBool (show line) (rect.bottom < key.top - 8)
