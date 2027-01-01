@@ -59,7 +59,8 @@ over gestures so the design language in DESIGN.md is enforceable.
    windows are a drawing that Haskell computes, as data, and one Java view
    plays it back. The edge turns Android's calls into events and performs
    the effects. So all that the app decides is tested without a phone. The
-   cost is that screen readers see none of the keys.
+   cost is that screen readers see none of the keys, and that text is of a
+   fixed size, whatever Android's font size setting says.
 
 7. **MapLibre's Android library, called from Haskell.** The map ends in
    vector tiles of our own, MapLibre draws them and the raster, and it is as
