@@ -93,7 +93,7 @@ executable check-store
     main-is: CheckStore.hs
     build-depends: chartta
 
--- What flake.nix builds for the phone, with katdroid. It is here for tilia,
+-- What flake.nix builds for the phone, with readydroid. It is here for tilia,
 -- which formats only what a component has.
 library phone
     import: shared

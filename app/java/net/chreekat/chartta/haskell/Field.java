@@ -14,7 +14,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import katdroid.HaskellListener;
+import readydroid.HaskellListener;
 
 /**
  * Where text is typed for a prompt that Haskell drew: see Phone/Field.hs. It

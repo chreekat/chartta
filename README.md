@@ -23,7 +23,7 @@ used only by the pipeline, on the laptop.
 You need an x86_64 Linux laptop with Nix (flakes enabled) and an Android
 phone, 11 or newer. Each of `app/`, `pipeline/` and `chart/` is a Nix
 flake, whose dev shell brings everything else. The app is built with
-[katdroid](https://github.com/chreekat/katdroid), whose cache `app/`
+[readydroid](https://github.com/chreekat/readydroid), whose cache `app/`
 names: accept it (`--accept-flake-config`), or GHC is built anew.
 
 The detailed map of the test area (Pallas-Yllästunturi) is built from
