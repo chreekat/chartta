@@ -1,22 +1,22 @@
 {
   description = "chartta: the app in Haskell";
 
-  # Without katdroid's cache, GHC is built anew.
+  # Without readydroid's cache, GHC is built anew.
   nixConfig = {
-    extra-substituters = [ "https://katdroid.cachix.org" ];
-    extra-trusted-public-keys = [ "katdroid.cachix.org-1:yoH55WQfq+OknjbmG/+jgN0qVg1RlIxcDyFGjhad55w=" ];
+    extra-substituters = [ "https://readydroid.cachix.org" ];
+    extra-trusted-public-keys = [ "readydroid.cachix.org-1:p/O5RUsaDaUvVN2C9NOVuIEoXbrwfG786d/Qs6ICqaY=" ];
   };
 
-  inputs.katdroid.url = "github:chreekat/katdroid";
-  # For all but what runs on the phone, which katdroid builds from its own.
+  inputs.readydroid.url = "github:chreekat/readydroid";
+  # For all but what runs on the phone, which readydroid builds from its own.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
   outputs =
-    { nixpkgs, katdroid, ... }:
+    { nixpkgs, readydroid, ... }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      inherit (katdroid.lib.${system}) haskellApp maplibre;
+      inherit (readydroid.lib.${system}) haskellApp maplibre;
 
       # The labels' typeface.
       charttaMono =
@@ -239,7 +239,7 @@
           pkgs.cabal-install
           tilia
           # For bin/phone, with the adb that installs the app.
-          katdroid.inputs.nixpkgs.legacyPackages.${system}.android-tools
+          readydroid.inputs.nixpkgs.legacyPackages.${system}.android-tools
           pkgs.python3
         ];
       };

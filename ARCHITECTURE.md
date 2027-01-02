@@ -19,7 +19,7 @@ over gestures so the design language in DESIGN.md is enforceable.
 
 ## Decisions
 
-1. **Haskell, built with katdroid, Android first.** One language for what
+1. **Haskell, built with readydroid, Android first.** One language for what
    the app shows and the logic behind it, a saved edit running on the phone
    in about a second, and a toolchain that is all in Nix and free to
    redistribute. What only Android can do is a few small Java classes.

@@ -6,7 +6,7 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.location.LocationRequest;
 import android.os.Build;
-import katdroid.HaskellListener;
+import readydroid.HaskellListener;
 
 /** Tells Haskell what Android says of the phone's position: see Phone/Position.hs. */
 public final class Positions extends HaskellListener implements LocationListener {

@@ -1,6 +1,6 @@
 # Plan: chartta in Haskell
 
-Build chartta again in Haskell on katdroid, one visible piece at a time,
+Build chartta again in Haskell on readydroid, one visible piece at a time,
 beside the Flutter app until it can take its place. The first milestone is a
 trial on the Pixel, because the main unknown is whether the map draws fast
 enough.
@@ -18,7 +18,7 @@ chartta is a Flutter app: 10,893 lines of Dart and 5,567 lines of tests. Of
 the app, 6,061 lines import neither Flutter, MapLibre nor a phone plugin.
 They are functions over data, and carry over to Haskell almost as they are.
 
-katdroid can now build what chartta needs: SQLite, GPS in a foreground
+readydroid can now build what chartta needs: SQLite, GPS in a foreground
 service, a MapLibre map, and saved edits running on the phone in about a
 second.
 
@@ -36,7 +36,7 @@ ms. Milestone 1 has since shown that it is fast enough.
 
 ## Non-goals
 
-- Making katdroid usable by others, Haskellers or not, with a clean line
+- Making readydroid usable by others, Haskellers or not, with a clean line
   between its base and the Haskell layer on it. That is a project of its
   own, if the Haskell app is kept.
 - New features or a new design along the way.
@@ -66,7 +66,7 @@ field, for its keyboard.
 
 **Everything tied to a place on Earth is a layer of the map.** That covers
 waypoints, their labels, route lines, chevrons and the phone's position. In
-katdroid's trial, Android views came off the map in one of two fast swipes.
+readydroid's trial, Android views came off the map in one of two fast swipes.
 chartta's symbols and inverse-video labels go in as images made from the
 same shapes as the keys.
 
@@ -84,7 +84,7 @@ one run per milestone.
 
 ### 1. The map is fast enough (passed 2026-12-31)
 
-A throwaway trial, made from katdroid's map app.
+A throwaway trial, made from readydroid's map app.
 
 1. It draws the Pallas area over the world overview, once from OpenStreetMap
    vector sheets and once from MML's raster, in chartta's style. A route of
@@ -130,7 +130,7 @@ The trial is on the branch `map-trial`, in `trial/`.
 
 ### 2. chartta opens (passed 2026-12-31)
 
-1. katdroid lets an app set its signing key and version.
+1. readydroid lets an app set its signing key and version.
 2. `haskell/` has the core, its tests and the ghcid loop, and builds an APK
    that installs beside the Flutter app.
 3. The map draws the sheets already on the phone, takes only chartta's
@@ -169,7 +169,7 @@ workstation busy.
 3. The position window and the location advisories show, with location off,
    refused or lost.
 
-It takes one source of positions at a time. katdroid's GPS app listens to
+It takes one source of positions at a time. readydroid's GPS app listens to
 all of them, and a rough network position between GPS ones could count as
 reaching a waypoint.
 

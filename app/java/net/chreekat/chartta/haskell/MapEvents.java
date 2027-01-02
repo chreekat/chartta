@@ -1,7 +1,7 @@
 package net.chreekat.chartta.haskell;
 
 import android.content.Context;
-import katdroid.HaskellListener;
+import readydroid.HaskellListener;
 import org.maplibre.android.maps.MapLibreMap;
 import org.maplibre.android.maps.MapView;
 import org.maplibre.android.maps.OnMapReadyCallback;

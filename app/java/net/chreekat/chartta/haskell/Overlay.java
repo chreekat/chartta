@@ -7,7 +7,7 @@ import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
-import katdroid.HaskellListener;
+import readydroid.HaskellListener;
 
 /**
  * Shows a drawing that Haskell made and tells it of the fingers: see
