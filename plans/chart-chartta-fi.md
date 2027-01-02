@@ -27,7 +27,7 @@ run up.
 - Publishing a release uploads only what no earlier release had, and an
   archive that did not change keeps its URL.
 - A newer archive costs a client that has an older one only about what
-  changed between them.
+  changed between them, and no more space than the archive itself.
 - Any client ever written can read what the service serves today.
 - Every archive is served with its licenses and attribution.
 - Serving costs about the same for a thousand people as for ten.
@@ -63,42 +63,45 @@ permission and compatibility.
 with a `map.pmtiles`, maybe a `contours.pmtiles` and an
 `elevation.pmtiles`, and a `credits.json` saying whose the data of each
 is. Another kind of data is another file. Delivery asks that every
-archive be at most 512 MB, the reason below.
+archive be at most 512 MB, the reason below, and looks inside one only to
+make a diff.
 
-**A release's archives are unpacked**: PMTiles with nothing compressed
-inside, neither tiles nor directories, each distinct tile once, in the
-order of tile ids. Gzip spreads a small edit over the whole tile, so a
-diff of archives of gzipped tiles is mostly whole tiles. It is the
-unpacked archive that a client keeps and reads, and its SHA-256 is its
-identity. That costs the client about 1.5 times the space.
+**A release holds only what its clients draw**, as space on a phone is
+scarce. Protomaps' tiles have much else: shops, names of roads, places'
+names in dozens of languages. The pipeline cuts that out. What a client
+comes to need later, it gets as an update.
 
-**What travels is zstd**: an archive whole, or as a diff, which is the
-same archive compressed with an older one as its dictionary (`zstd
---patch-from`). Applying a diff is decompressing it with the old archive
-at hand. Sizes in MB, of the overview and three sheets of southwest
-England at zoom 9, to the build of 2027-01-02 **(verified: each diff
-rebuilt its archive byte for byte)**:
+**An update is a diff, tile by tile.** Gzip spreads a small edit over a
+whole tile, so the diff is of the tiles unpacked: for each tile that
+differs, the new one compressed by zstd with the old one as its
+dictionary. Beside them it has the tiles that went, and the new archive's
+header and metadata. A client copies the tiles that stayed as they are,
+still gzipped, and unpacks, patches and gzips the others, one at a time,
+into a new archive beside the old. So it needs the memory of a tile, and
+the space of one more archive until the old one goes, as a whole
+download does.
 
-| what | MB |
-|---|---|
-| gzipped archives | 105.5 |
-| unpacked archives, as kept | 156.7 |
-| whole, as zstd | 88.1 |
-| diff from 6 days before | 0.42 |
-| diff from 5 months before | 5.3 |
+Sizes in MB, of the overview and three sheets of southwest England at
+zoom 9, to the build of 2027-01-02 **(verified, but for the small parts of
+a diff that are not tiles)**:
+
+| what | all of Protomaps' | only what the app draws |
+|---|---|---|
+| archives, as fetched and kept | 105.5 | 80.0 |
+| diff from 6 days before | 0.37 | 0.21 |
+| diff from 5 months before | 4.84 | 3.15 |
 
 **Publish decides which diffs there are.** It makes one from each
 earlier release it is given, for each archive that differs, and the
-manifest names a diff only if it is smaller than the whole. A client
-whose archive the manifest names no diff from takes the whole.
+manifest names a diff only if it is smaller than the archive. A client
+whose archive has no diff named takes the new one whole.
 
-**Objects are immutable and content-addressed.** Whatever travels is
-stored under the SHA-256 of its bytes. Nothing at such a path ever
-changes, so it is cached forever at every layer (`Cache-Control: public,
-max-age=31536000, immutable`), a client can check what it got against
-the name it asked for, and an interrupted download resumes with a range
-request. What a client rebuilt from a diff it checks against the
-archive's own hash, and takes the whole if they differ.
+**Objects are immutable and content-addressed.** An archive or a diff is
+stored under the SHA-256 of its bytes. Nothing at such a path ever changes, so
+it is cached forever at every layer (`Cache-Control: public,
+max-age=31536000, immutable`), an unchanged archive across releases is
+one object, a client can check what it got against the name it asked
+for, and an interrupted download resumes with a range request.
 
 **One small mutable thing per sheet: its manifest.** A JSON document
 saying which archives it has: at least each one's object path, hash and
@@ -115,16 +118,20 @@ need a new path prefix and serving both.
     /v1/sheets/<zoom>/<column>/<row>.json    mutable, short TTL
     /v1/o/<sha256>                           immutable, forever
 
-An archive's member of the manifest gains `unpacked`, beside the
-`path`, `sha256` and `size` of a gzipped archive that older clients read:
+An archive's member of the manifest names the diffs to it, by the
+`sha256` of the archive each starts from, and the hash of its contents:
 
-    "unpacked": {
-      "sha256": "<of the unpacked archive>", "size": 75209898,
-      "whole": { "path": "/v1/o/…", "size": 40758691 },
-      "from": {
-        "<sha256 of an older unpacked archive>": { "path": "/v1/o/…", "size": 132496 }
-      }
+    "map": {
+      "path": "/v1/o/…", "sha256": "…", "size": 35814453, "credits": […],
+      "contents": "…",
+      "from": { "<an older archive's sha256>": { "path": "/v1/o/…", "size": 50684 } }
     }
+
+`contents` is the SHA-256 of the archive's tiles unpacked, in the order of
+their ids, each after its id and length. A client checks what it made
+from a diff against it, and takes the archive whole if they differ. So
+the client's gzip need not give the bytes that the pipeline's did, and the
+client still knows its archive by the `sha256` that the manifest gave.
 
 A sheet nobody made has no manifest: the 404 tells a client there is
 nothing to fetch there, with no list of what exists to keep.
@@ -134,10 +141,8 @@ change, say to put a license class in it, without an old client
 noticing.
 
 **Publish uploads only new objects, then the manifest.** Objects first,
-manifest last, so no manifest names an object that is not there. An
-archive whose hash the sheet's manifest already names is unchanged, and
-is neither compressed nor uploaded again: another version of zstd may
-pack the same archive into other bytes.
+manifest last, so no manifest names an object that is not there. What
+the sheet's manifest already names is not uploaded again.
 Nothing is ever deleted, so every object any manifest ever named stays
 fetchable, however old the manifest a client holds. Publish is a
 one-shot program that runs where the release was built.
@@ -189,16 +194,21 @@ only said to work on a domain of one's own.
 - **Serving tiles, not archives** (a tile server or PMTiles over HTTP).
   A client wanting an archive would make thousands of requests for it,
   and the edge's hit rate would become every request's latency.
-- **Diffs of the gzipped archives.** Clients keep less, and the diffs are
-  16 MB instead of 0.42 after 6 days, and 69 instead of 5.4 after 5 months
-  **(verified, on those sheets and two at zoom 6)**.
+- **Diffs of the gzipped archives.** Nothing to unpack, but they are 16 MB
+  after 6 days and 69 after 5 months **(verified, on those sheets and two
+  at zoom 6)**.
+- **Archives with nothing compressed inside**, sent and diffed as zstd.
+  Applying a diff is one call of a library and a first download is 17%
+  smaller, but the archives take 1.5 times the space on the phone
+  **(verified)**.
+- **Whole archives as zstd too, gzipped by the client.** It would take about
+  12% off a first download **(verified, on what the app draws)**, for
+  gzipping every tile on the phone and a second copy of each archive in
+  the bucket for older clients. It can be added to the manifest later.
 - **Fetching only the changed tiles**, by ranges of the new archive. It
   needs no diffs made ahead and works from any old version, but takes many
   requests, and the changed tiles are 23 MB after 6 days **(verified, on
-  the same sheets)**.
-- **Gzipped tiles on the client, unpacked only to apply a diff.** It saves
-  the space, but the client must then gzip to the very bytes that
-  publish did, which ties both to one version of one library.
+  the sheets of the first alternative)**.
 - **Mutable paths per archive** (`/fi/9/290/131.pmtiles`). Every
   publish needs a purge, a stale edge serves a mix of releases, and a
   client cannot tell an update from the same bytes.
@@ -261,12 +271,12 @@ Each ends in something that can be shown with `curl` or the app.
    and comparing hashes; nothing else tells it.
    - chart.chartta.fi serves the test area's archives from the edge to
      the app on a phone; a second fetch is a cache hit.
-2. **A release published.** Publish takes a release of unpacked archives
-   and uploads only its new objects, manifest last.
+2. **A release published.** The pipeline's sheets hold only what the app
+   draws, and publish uploads only a release's new objects, manifest last.
+   - The app draws the same map from archives about a quarter smaller.
    - A second publish of the same release uploads nothing.
-   - The app on a phone draws a sheet it fetched whole as zstd, and an
-     older app still fetches the gzipped one.
 3. **An update as a diff.** Publish takes the earlier releases too.
    - A phone with last week's sheet has today's after fetching well under a
-     tenth of it, and the archive has the hash the manifest names.
+     tenth of it, and its contents have the hash the manifest names.
    - A phone whose version has no diff fetches the whole.
+   - An older app, which knows nothing of diffs, still updates.
